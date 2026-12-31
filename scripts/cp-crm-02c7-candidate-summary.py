@@ -6,15 +6,26 @@ import statistics
 import sys
 
 root=Path(sys.argv[1]); trials={}
+# Separate fresh-context acceptance remains mandatory in both arms.
+for total in (138,31):
+    for width in (1440,390):
+        for repeat in (1,2):
+            baseline=root.parent/'board-preflight'/f'rail-{total}-{width}-{repeat}.log'
+            candidate=root/f'preflight-{total}-{width}-{repeat}.log'
+            for f in (baseline,candidate):
+                lines=f.read_text().splitlines()
+                for marker in ('COUNT_SELECTION_ACCEPTANCE','TRUSTED_RAIL_ACCEPTANCE','BOARD_TEAM_LAYOUT_MOUNT_PASS'):
+                    assert any(l.startswith(marker+' ') for l in lines),f
+
 for f in root.glob('02c7-bc-*.log'):
     lines=f.read_text().splitlines()
     assert any(l.startswith('BOARD_TEAM_LAYOUT_MOUNT_PASS') for l in lines),f
-    assert any(l.startswith('COUNT_SELECTION_ACCEPTANCE') for l in lines),f
+    assert any(l.startswith('TIMING_COUNT_ACCEPTANCE') for l in lines),f
     d=next(json.loads(l.split(' ',1)[1]) for l in lines if l.startswith('ACTUAL_BOARD_NOOP_SCREEN'))
     assert d['mode']==d['run'].split('-')[1] and len(d['samples'])==17,f
     acceptance=next(json.loads(l.split(' ',1)[1]) for l in lines if l.startswith('BOARD_TEAM_LAYOUT_MOUNT_PASS'))
     for key in ('rpcCounts','coreArgs','navigationMs'): d[key]=acceptance[key]
-    assert any(l.startswith('TRUSTED_RAIL_ACCEPTANCE') for l in lines),f
+    assert not any(l.startswith('TRUSTED_RAIL_ACCEPTANCE') for l in lines),f
     trials[d['total'],d['width'],d['run']]=d
 assert len(trials)==48,len(trials)
 assert len({x['revision'] for x in trials.values()})==1

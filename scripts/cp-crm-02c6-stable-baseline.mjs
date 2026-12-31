@@ -169,9 +169,26 @@ try{
  }else{
   await page.locator('#search-board-items').focus();await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>document.activeElement?.hasAttribute('data-mb71-options')),true);
  }
- // Functional acceptance follows timed operations, so it cannot bias timing.
+ // Counts are validated in both lanes. Selection and horizontal rail gestures
+ // run only in an independent fresh context, never after the timed burst.
  const countState=await page.evaluate(({first,second,zero})=>[first,second,zero].map(id=>{const b=document.querySelector('[data-r135-count="'+id+'"]');return b&&{text:b.textContent,hidden:b.hidden,label:b.getAttribute('aria-label')};}),{first:items[0].id,second:items[FIRST].id,zero:items[1].id});
  assert.deepEqual(countState,[{text:'3',hidden:false,label:'3 subitems'},{text:'1',hidden:false,label:'1 subitem'},{text:'0',hidden:true,label:'0 subitems'}]);
+ if(preflight){
+ const railSnapshot=async(stage)=>console.log('FUNCTIONAL_GEOMETRY '+JSON.stringify(await page.evaluate(stage=>{
+  const describe=e=>e?{tag:e.tagName,id:e.id,cls:typeof e.className==='string'?e.className:null,role:e.getAttribute('role')}:null;
+  const rail=document.querySelector('[data-board-horizontal-rail]'),r=rail?.getBoundingClientRect();
+  return {stage,focus:describe(document.activeElement),railTarget:r?describe(document.elementFromPoint(r.x+Math.min(20,r.width/2),r.y+r.height/2)):null,rails:[...document.querySelectorAll('[data-board-horizontal-rail],.board-group-scroll')].map(e=>({left:e.scrollLeft,max:e.scrollWidth-e.clientWidth,clientWidth:e.clientWidth,scrollWidth:e.scrollWidth,clientHeight:e.clientHeight})),scrollY,events:window.__functionalEvents||[],syncEvents:window.__syncEvents||[]};
+ },stage)));
+ await page.evaluate(()=>{
+  window.__functionalEvents=[];
+  for(const type of ['pointerdown','pointerup','click','keydown','keyup','scroll','focusin','focusout','change'])document.addEventListener(type,e=>{
+   if(window.__functionalEvents.length>=300)return;
+   const target=e.target,rail=target?.closest?.('[data-board-horizontal-rail],.board-group-scroll');
+   window.__functionalEvents.push({type,t:performance.now(),trusted:e.isTrusted,key:e.key??null,x:e.clientX??null,y:e.clientY??null,target:target?.tagName??null,targetClass:typeof target?.className==='string'?target.className:null,rail:!!rail,left:rail?.scrollLeft??null,focus:document.activeElement?.className??null});
+  },{capture:true,passive:true});
+ });
+ await railSnapshot('before-selection');
+ const beforeGestureReads=calls.length;
  const selection=page.locator('[data-board-select-item="'+items[0].id+'"]');
  const selectionGeometry=()=>selection.evaluate(el=>({rowY:el.getBoundingClientRect().y,hostWidth:document.querySelector('.mb71-search').getBoundingClientRect().width,toolbarHeight:document.querySelector('.board-customize-toolbar').getBoundingClientRect().height}));
  const beforeSelection=await selectionGeometry();
@@ -180,13 +197,20 @@ try{
  assert.equal(await page.evaluate(()=>window.__selectionChanges),1);
  if(width===390){const after=await selectionGeometry();assert.ok(Math.abs(beforeSelection.rowY-after.rowY)<=1);assert.equal(after.hostWidth,beforeSelection.hostWidth);assert.equal(after.toolbarHeight,beforeSelection.toolbarHeight);}
  const rail=page.locator('[data-board-horizontal-rail]');
+ await railSnapshot('selected');
  await rail.press('ArrowRight');await page.waitForFunction(()=>{const r=document.querySelector('[data-board-horizontal-rail]'),x=r.scrollLeft;return Math.abs(x-40)<=1&&[...document.querySelectorAll('.board-group-scroll')].every(e=>Math.abs(e.scrollLeft-Math.min(x,e.scrollWidth-e.clientWidth))<=1);},null,{timeout:4000});
  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
  assert.ok(await rail.evaluate(el=>Math.abs(el.scrollLeft-40)<=1));
+ await railSnapshot('right-settled');
  await rail.press('ArrowLeft');await page.waitForFunction(()=>[...document.querySelectorAll('[data-board-horizontal-rail],.board-group-scroll')].every(e=>e.scrollLeft===0),null,{timeout:4000});
+ await railSnapshot('zero-synced');
  assert.equal(await selection.isChecked(),true);await selection.press('Space');assert.equal(await selection.isChecked(),false);assert.equal(await selection.evaluate(el=>el.closest('tr').classList.contains('board-row-selected')),false);
+ await railSnapshot('restored');
+ console.log('FUNCTIONAL_GESTURE_RPC '+JSON.stringify(calls.slice(beforeGestureReads)));
+ assert.equal(calls.length,beforeGestureReads,'No additional RPC during fresh functional gestures');
  console.log('TRUSTED_RAIL_ACCEPTANCE '+JSON.stringify(await page.evaluate(()=>[...document.querySelectorAll('[data-board-horizontal-rail],.board-group-scroll')].map(e=>({left:e.scrollLeft,max:e.scrollWidth-e.clientWidth})))));
  console.log('COUNT_SELECTION_ACCEPTANCE '+JSON.stringify({counts:countState,selectionRestored:true}));
+ }else console.log('TIMING_COUNT_ACCEPTANCE '+JSON.stringify({counts:countState}));
  const reads=calls.filter(x=>x.loaded).map(x=>x.rpc);
  const syncEvents=await page.evaluate(()=>window.__syncEvents||[]);
  const coreTimeline=calls.filter(x=>x.loaded&&['wm_get_board_shell','wm_get_board_items_page','wm_board_group_view_read'].includes(x.rpc));
@@ -207,6 +231,6 @@ try{
  assert.equal(await page.locator('link[data-aps-board-team-theme],link[data-aps-board-essentials]').count(),0);
  const navigationMs=await page.evaluate(start=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(performance.now()-start)))),navigationStart);
  console.log('BOARD_TEAM_LAYOUT_MOUNT_PASS '+JSON.stringify({width,...actual,navigationMs,coreArgs:coreTimeline.map(({rpc,args})=>({rpc,args})),reads:reads.length,rpcCounts:Object.fromEntries([...new Set(reads)].sort().map(name=>[name,reads.filter(r=>r===name).length]))}));
- }catch(e){console.log('FIXTURE_FAILURE',e.message,JSON.stringify(calls.slice(-25).map(x=>x.rpc)),errors);throw e}finally{await context.close();}
+ }catch(e){if(process.env.PREFLIGHT==='1')console.log('FUNCTIONAL_FAILURE_GEOMETRY '+JSON.stringify(await page.evaluate(()=>({focus:{tag:document.activeElement?.tagName,id:document.activeElement?.id,cls:document.activeElement?.className},rail:[...document.querySelectorAll('[data-board-horizontal-rail],.board-group-scroll')].map(el=>({left:el.scrollLeft,max:el.scrollWidth-el.clientWidth,clientWidth:el.clientWidth,scrollWidth:el.scrollWidth,clientHeight:el.clientHeight,rect:el.getBoundingClientRect().toJSON()})),scrollY,events:window.__functionalEvents||[],syncEvents:window.__syncEvents||[]})).catch(error=>({snapshotError:error.message}))));console.log('FIXTURE_FAILURE',e.message,JSON.stringify(calls.slice(-25)),errors);throw e}finally{await context.close();}
  }
 }finally{await browser.close();}

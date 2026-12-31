@@ -1,4 +1,4 @@
-name: CP-CRM-PERF-02C.10 same-runner gated diagnostic
+name: CP-CRM-PERF-02C.11 separated functional and timing diagnostic
 on:
   push:
     branches: [diagnostic/cp-crm-perf-02c7-aa-20270101]
@@ -9,7 +9,7 @@ jobs:
   diagnostic:
     if: github.ref == 'refs/heads/diagnostic/cp-crm-perf-02c7-aa-20270101'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -31,7 +31,7 @@ jobs:
           test "$(git rev-parse HEAD)" = 790c5888113a1d9245b29bb793cf395a4fa0d2a6
           cp ../diagnostic/scripts/cp-crm-02c6-stable-baseline.mjs ../diagnostic/scripts/cp-crm-02c7-aa-summary.py ../diagnostic/scripts/cp-crm-02c7-candidate-summary.py scripts/
           node --check scripts/cp-crm-02c6-stable-baseline.mjs
-      - name: Preflight trusted selection and horizontal rail at both viewports
+      - name: Fresh-context baseline functional qualification
         working-directory: fixture
         run: |
           set -euo pipefail
@@ -41,10 +41,13 @@ jobs:
           node scripts/board-inline-autosave-browser.mjs > artifacts/board-preflight/baseline-autosave.log 2>&1
           for total in 31 138; do
             for width in 1440 390; do
-              PREFLIGHT=1 TOTAL=$total WIDTH=$width RUN=preflight node scripts/cp-crm-02c6-stable-baseline.mjs > "artifacts/board-preflight/rail-${total}-${width}.log" 2>&1
-              grep -q '^COUNT_SELECTION_ACCEPTANCE ' "artifacts/board-preflight/rail-${total}-${width}.log"
-              grep -q '^TRUSTED_RAIL_ACCEPTANCE ' "artifacts/board-preflight/rail-${total}-${width}.log"
-              grep -q '^BOARD_TEAM_LAYOUT_MOUNT_PASS ' "artifacts/board-preflight/rail-${total}-${width}.log"
+              for repeat in 1 2; do
+                log="artifacts/board-preflight/rail-${total}-${width}-${repeat}.log"
+                PREFLIGHT=1 TOTAL=$total WIDTH=$width RUN="preflight-$repeat" node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
+                grep -q '^COUNT_SELECTION_ACCEPTANCE ' "$log"
+                grep -q '^TRUSTED_RAIL_ACCEPTANCE ' "$log"
+                grep -q '^BOARD_TEAM_LAYOUT_MOUNT_PASS ' "$log"
+              done
             done
           done
       - name: Observe runner and serial A/A controls
@@ -79,7 +82,7 @@ jobs:
             done
           done
           python3 scripts/cp-crm-02c7-aa-summary.py artifacts/board-aa
-      - name: Six matched candidate pairs after the A/A sentinel passes
+      - name: Fresh-context candidate qualification then six matched timing pairs
         working-directory: fixture
         run: |
           set -euo pipefail
@@ -99,14 +102,20 @@ jobs:
           sha256sum frontend/app.js "$CANDIDATE_SOURCE" > artifacts/board-candidate/source-hashes.txt
           for total in 31 138; do
             for width in 1440 390; do
-              PERF_APP_SOURCE="$CANDIDATE_SOURCE" PREFLIGHT=1 TOTAL=$total WIDTH=$width RUN=preflight node scripts/cp-crm-02c6-stable-baseline.mjs > "artifacts/board-candidate/preflight-$total-$width.log" 2>&1
-              grep -q '^BOARD_TEAM_LAYOUT_MOUNT_PASS ' "artifacts/board-candidate/preflight-$total-$width.log"
+              for repeat in 1 2; do
+                log="artifacts/board-candidate/preflight-$total-$width-$repeat.log"
+                PERF_APP_SOURCE="$CANDIDATE_SOURCE" PREFLIGHT=1 TOTAL=$total WIDTH=$width RUN="preflight-$repeat" node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
+                grep -q '^COUNT_SELECTION_ACCEPTANCE ' "$log"
+                grep -q '^TRUSTED_RAIL_ACCEPTANCE ' "$log"
+                grep -q '^BOARD_TEAM_LAYOUT_MOUNT_PASS ' "$log"
+              done
             done
           done
           # Existing full autosave model against the exact disposable candidate.
           cp frontend/app.js "$RUNNER_TEMP/app-original.js"
           trap 'cp "$RUNNER_TEMP/app-original.js" frontend/app.js' EXIT
           cp "$CANDIDATE_SOURCE" frontend/app.js
+          node scripts/board-team-layout-mount-browser.mjs > artifacts/board-candidate/original-rail-max.log 2>&1
           node scripts/board-inline-autosave-browser.mjs > artifacts/board-candidate/autosave.log 2>&1
           cp "$RUNNER_TEMP/app-original.js" frontend/app.js
           trap - EXIT
@@ -131,7 +140,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: cp-crm-perf-02c10-gated-diagnostic
+          name: cp-crm-perf-02c11-gated-diagnostic
           path: |
             fixture/artifacts/board-preflight/
             fixture/artifacts/board-aa/
