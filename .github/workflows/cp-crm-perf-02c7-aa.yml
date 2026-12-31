@@ -1,0 +1,63 @@
+name: CP-CRM-PERF-02C.7 isolated A/A benchmark
+on:
+  push:
+    branches: [diagnostic/cp-crm-perf-02c7-aa-20270101]
+    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02c6-stable-baseline.mjs', 'scripts/cp-crm-02c7-aa-summary.py']
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    if: github.ref == 'refs/heads/diagnostic/cp-crm-perf-02c7-aa-20270101'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install locked fixture and pinned Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps --only-shell chromium
+          node --check scripts/cp-crm-02c6-stable-baseline.mjs
+      - name: Observe runner and serial A/A controls
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/board-aa
+          export REVISION=$(git rev-parse HEAD)
+          {
+            echo "revision=$REVISION"
+            node --version
+            npm --version
+            npx --no-install playwright --version
+            uname -r
+            nproc
+            taskset -cp $$
+            lscpu | grep -E '^(Architecture|CPU\(s\)|Model name|Hypervisor vendor):' || true
+            cat /proc/loadavg /proc/pressure/cpu /proc/pressure/memory
+            for f in /sys/fs/cgroup/cpu.max /sys/fs/cgroup/cpu.stat /sys/fs/cgroup/cpuset.cpus.effective; do if test -r "$f"; then echo "$f"; cat "$f"; fi; done
+          } > artifacts/board-aa/runner.txt
+          for t in 138 31; do
+            for w in 1440 390; do
+              for p in 1 2 3; do
+                if [ "$p" = 2 ]; then arms='B A'; else arms='A B'; fi
+                for arm in $arms; do
+                  echo "A/A $t $w pair=$p arm=$arm"
+                  { date -u +%FT%TZ; cat /proc/loadavg /proc/pressure/cpu; } >> artifacts/board-aa/runner.txt
+                  TOTAL=$t WIDTH=$w RUN="$p-$arm" node scripts/cp-crm-02c6-stable-baseline.mjs > "artifacts/board-aa/02c6-aa-$t-$w-$p-$arm.log" 2>&1
+                  sleep 2
+                done
+              done
+            done
+          done
+          python3 scripts/cp-crm-02c7-aa-summary.py artifacts/board-aa
+      - name: Preserve aggregate diagnostics and numeric logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cp-crm-perf-02c7-aa
+          path: artifacts/board-aa/
+          if-no-files-found: warn
+          retention-days: 7
