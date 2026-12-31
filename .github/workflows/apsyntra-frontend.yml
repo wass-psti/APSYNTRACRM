@@ -111,6 +111,7 @@ on:
       - "scripts/cp-crm-release-coordinator.mjs"
       - "scripts/cp-crm-release-regression-plan.mjs"
       - "scripts/cp-crm-release-intent.sh"
+      - "scripts/cp-crm-verify-rollback-assets.sh"
       - "scripts/cp02-workspace-application-routing-browser.mjs"
       - "scripts/cp-crm-ui-restore-01-mobile-browser.mjs"
       - "scripts/cp-crm-cf-04h-rollback-failure-simulation.mjs"
@@ -408,6 +409,7 @@ jobs:
           node --check scripts/cp-ft-ui07-browser.mjs
           node --check scripts/cp-ft-ui07-real-browser.mjs
           node --check scripts/cp-crm-cf-04h-rollback-failure-simulation.mjs
+          bash -n scripts/cp-crm-verify-rollback-assets.sh
           node --check frontend/fueltrans/station-owner-review08.js
           node --check frontend/fueltrans/station-staging08.js
           node --check scripts/cp-ft-ui08-browser.mjs
@@ -783,19 +785,14 @@ jobs:
           WRANGLER_SEND_METRICS: 'false'
 
       - name: Verify production availability after rollback
+        id: cloudflare_rollback_availability
         if: failure() && steps.cloudflare_rollback.outcome == 'success' && github.ref == 'refs/heads/main'
         shell: bash
         env:
           EXPECTED_ROOT_SHA256: ${{ steps.cloudflare_rollback_preflight.outputs.root_sha256 }}
           EXPECTED_APP_SHA256: ${{ steps.cloudflare_rollback_preflight.outputs.app_sha256 }}
         run: |
-          set -euo pipefail
-          base='https://apsyntracrm.watchdog-521.workers.dev'
-          root_sha="$(curl --fail --silent --show-error --retry 5 --retry-delay 5 "$base/APSYNTRACRM/" | sha256sum | awk '{print $1}')"
-          app_sha="$(curl --fail --silent --show-error --retry 5 --retry-delay 5 "$base/APSYNTRACRM/frontend/app.js" | sha256sum | awk '{print $1}')"
-          test "$root_sha" = "$EXPECTED_ROOT_SHA256" || { echo "::error::Rollback root asset did not match the pre-deployment production asset."; exit 1; }
-          test "$app_sha" = "$EXPECTED_APP_SHA256" || { echo "::error::Rollback app.js did not match the pre-deployment production asset."; exit 1; }
-          echo "The previous Worker version was restored and both primary assets match their pre-deployment SHA-256 fingerprints."
+          bash scripts/cp-crm-verify-rollback-assets.sh
 
       - name: Record production delivery disposition
         if: always() && github.ref == 'refs/heads/main'
@@ -805,6 +802,7 @@ jobs:
           DEPLOY_OUTCOME: ${{ steps.cloudflare_deploy.outcome }}
           HOSTED_OUTCOME: ${{ steps.cloudflare_hosted_acceptance.outcome }}
           ROLLBACK_OUTCOME: ${{ steps.cloudflare_rollback.outcome }}
+          ROLLBACK_AVAILABILITY: ${{ steps.cloudflare_rollback_availability.outcome }}
         run: |
           {
             echo "### Production delivery disposition"
@@ -813,6 +811,7 @@ jobs:
             echo "Deployment: ${DEPLOY_OUTCOME:-not executed}"
             echo "Hosted verification: ${HOSTED_OUTCOME:-not executed}"
             echo "Rollback: ${ROLLBACK_OUTCOME:-not executed}"
+            echo "Rollback availability: ${ROLLBACK_AVAILABILITY:-not executed}"
           } >> "$GITHUB_STEP_SUMMARY"
 
   disposable-postgres:
