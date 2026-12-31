@@ -7,7 +7,8 @@ import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {chromium} from 'playwright';
 import {TradeLinkDomainClient} from '../frontend/tradelink-domain-client.js';
-import {renderTradeLinkDocumentRepository,initialTradeLinkDraftView,initialTradeLinkDraftListFilters} from '../frontend/tradelink-draft-workspace.js';
+import {initialTradeLinkDraftView,initialTradeLinkDraftListFilters} from '../frontend/tradelink-draft-workspace.js';
+import {renderTradeLinkApplication} from '../frontend/tradelink-application.js';
 import {renderTradeLinkSavedDocumentOutput} from '../frontend/tradelink-saved-document-output.js';
 import {formatTradeLinkAmount,calculateTradeLinkAmounts,formatTradeLinkCommercialTotal} from '../frontend/tradelink-finance.js';
 import {TRADELINK_BOARD_ID} from '../frontend/tradelink-board-items.js';
@@ -198,7 +199,7 @@ try{
     const filters={...initialTradeLinkDraftListFilters(),...queryArgs};
     const view={...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',sharedVisibility:true,rows:result.rows,listFilters:filters,
      listPage:{server:true,appliedFilters:filters,pageIndex:0,totalCount:result.totalCount,history:[],limit:50,cursor:null,nextCursor:result.nextCursor,hasMore:result.hasMore}};
-    await page.setContent('<html data-aps-monday-theme="'+theme+'"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><main class="tl-reference-portal">'+renderTradeLinkDocumentRepository({detail,workspaceId:workspace,view,canManage,canReview,canCreate:canManage})+'</main></body></html>');
+    await page.setContent('<html data-aps-monday-theme="'+theme+'"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div id="app">'+renderTradeLinkApplication({detail,section:'documents',workspaceId:workspace,draftView:view,canManage,canReview,canCreate:canManage})+'</div></body></html>');
     await page.addStyleTag({content:css});
     assert.equal(await page.evaluate(()=>window.innerWidth),width,'Rendered layout viewport must match the configured desktop/mobile width');
     const header=page.locator('th.tl-ref-total-amount');
@@ -214,6 +215,49 @@ try{
     const geometry=await page.locator('.tl-records-scroll').evaluate(el=>({width:el.clientWidth,total:el.scrollWidth}));
     assert.ok(geometry.width>0&&geometry.total>=geometry.width);
     if(width<500)assert.ok(geometry.total>geometry.width,'Mobile table must remain horizontally scrollable');
+    // Test the actual fixed-table geometry, not just the DOM label. A stale
+    // stylesheet must also retain the width hint on the header during rollout.
+    async function checkAmountGeometry(){
+     const layout=await page.locator('.tl-records-scroll').evaluate(scroll=>{
+      const table=scroll.querySelector('table'),head=table.querySelector('th.tl-ref-total-amount');
+      scroll.scrollLeft+=head.getBoundingClientRect().left-scroll.getBoundingClientRect().left-Math.max(0,(scroll.clientWidth-head.getBoundingClientRect().width)/2);
+      const rect=el=>el.getBoundingClientRect();
+      const inside=(node,cell)=>{
+       const range=document.createRange();range.selectNodeContents(node);
+       return [...range.getClientRects()].every(r=>r.left>=rect(cell).left-1&&r.right<=rect(cell).right+1);
+      };
+      const h=rect(head),prev=rect(head.previousElementSibling),next=rect(head.nextElementSibling),clip=rect(scroll);
+      const rowChecks=[...table.querySelectorAll('tbody tr:not([hidden])')].map(row=>{
+       const cell=row.querySelector('.tl-ref-total-amount'),status=cell.nextElementSibling;
+       const c=rect(cell),s=rect(status);
+       return Math.abs(c.left-h.left)<1&&Math.abs(c.right-h.right)<1&&
+        c.width>=240&&c.right<=s.left+1&&inside(cell,cell);
+      });
+      const sample=table.querySelector('tbody tr:not([hidden]) .tl-ref-total-amount');
+      const original=sample.textContent;
+      sample.textContent='999,999,999,999,999,999,999.99\u00a0USD';
+      const largeFits=inside(sample,sample);sample.textContent=original;
+      return {scrolled:scroll.scrollLeft,headerWidth:h.width,prevRight:prev.right,headLeft:h.left,
+       headRight:h.right,nextLeft:next.left,headerVisible:h.left>=clip.left-1&&h.right<=clip.right+1,
+       titleFits:inside(head,head),rows:rowChecks.every(Boolean),largeFits};
+     });
+     assert.ok(layout.headerWidth>=240&&layout.prevRight<=layout.headLeft+1&&layout.headRight<=layout.nextLeft+1,JSON.stringify(layout));
+     assert.ok(layout.titleFits&&layout.rows&&layout.largeFits,JSON.stringify(layout));
+     if(width<500)assert.ok(layout.scrolled>0&&layout.headerVisible,JSON.stringify(layout));
+    }
+    await checkAmountGeometry();
+    // Cached earlier CSS + revised renderer: mimic an already mounted table
+    // during a stylesheet refresh; do not replace the table or make a request.
+    const oldStyle=await page.addStyleTag({content:css.replace(/ min-width:1708px;\s*table-layout:fixed;/,' min-width:1328px; table-layout:fixed;').replace(/\.tl-reference-portal \.tl-document-repository \.tl-records-table \.tl-ref-total-amount\{[^}]*\}/,'')});
+    await page.locator('head style').first().evaluate(el=>el.disabled=true);
+    // Reproduce the original column collapse under the old stylesheet before
+    // restoring the new renderer's width hint on the existing mounted table.
+    const oldWidth=await header.evaluate(el=>{const actions=el.closest('tr').lastElementChild;el.removeAttribute('width');actions.classList.remove('tl-ref-actions-column');const width=el.getBoundingClientRect().width;actions.classList.add('tl-ref-actions-column');el.setAttribute('width','248');return width;});
+    if(width<500&&canManage)assert.ok(oldWidth<240,'Old fixed-width register must reproduce a collapsed total column: '+oldWidth);
+    console.log('TL column geometry',JSON.stringify({role:canManage?'manager':canReview?'reviewer':'user',width,theme,oldWidth,newWidth:await header.evaluate(el=>el.getBoundingClientRect().width)}));
+    await checkAmountGeometry();
+    await oldStyle.evaluate(el=>el.remove());
+    await page.locator('head style').first().evaluate(el=>el.disabled=false);
     assert.deepEqual(lane.calls,['tl03_documents_query'],'Rendering must not add per-row signed reads');
    }
    await context.close();
