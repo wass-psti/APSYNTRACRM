@@ -11409,6 +11409,7 @@ async function refreshFundTrackerRegistryQuiet(seq,{shellChanged=false}={}){
  const companyCode=state.frtRouteCompanyCode,searchQuery=state.frtSearchQuery;
  const registerLimit=frtRegisterLimit(searchQuery),runId=++state.frtFinanceRunId;
  const scope=frtRouteScope,hash=location.hash,token=auth.accessToken;
+ const registerFilters=frtRegisterFilters(),filterScope=JSON.stringify([registerFilters,state.frtRegisterCompany]);
  const current=()=>runId===state.frtFinanceRunId&&seq===routeSerial&&
   auth.isSignedIn&&auth.userId===identity&&auth.accessToken===token&&
   state.context?.user_id===identity&&state.context?.workspace_id===workspace&&state.frtFinance===previous&&
@@ -11416,10 +11417,11 @@ async function refreshFundTrackerRegistryQuiet(seq,{shellChanged=false}={}){
   state.frtFinanceView==='tracker'&&!state.frtArchivedView&&
   !parseFundTrackerApplicationRoute(location.hash)?.record&&!state.frtFinanceDetailId&&!state.frtFinanceDetailBusy&&
   state.frtRouteCompanyCode===companyCode&&state.frtSearchQuery===searchQuery&&
-  frtRegisterLimit(searchQuery)===registerLimit&&!state.frtFinanceBusy;
+  frtRegisterLimit(searchQuery)===registerLimit&&!state.frtFinanceBusy&&
+  JSON.stringify([frtRegisterFilters(),state.frtRegisterCompany])===filterScope;
  const result=await fundTracker.snapshot({companyCode,includeIntercompany:false,
   searchQuery,includeAllCompanies:true,includeOpex:false,
-  opexRange:state.frtOpexRange||null,registerLimit,registerFilters:frtRegisterFilters()});
+  opexRange:state.frtOpexRange||null,registerLimit,registerFilters});
  if(!current())return false;
  // A blocked signed result is not interchangeable with an unchanged one.
  // Fail closed even if an editor opened during the signed read.
