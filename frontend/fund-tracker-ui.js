@@ -43,6 +43,7 @@ export function renderFundTrackerNative({
   updatedAt = 0,
   archiveCount = null,
   bannerHidden = false,
+  opexRefreshPaused = null,
   onRegistryModel = null,
 } = {}) {
   const role =
@@ -97,6 +98,7 @@ export function renderFundTrackerNative({
       updatedAt,
       archiveCount,
       bannerHidden,
+      opexRefreshPaused,
       onRegistryModel,
     }) +
     "</main>" +

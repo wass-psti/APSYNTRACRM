@@ -163,7 +163,7 @@ export async function searchFRTRequestsReadOnly({auth,api,query,limit=20}={}){
  return rows.slice(0,limit);
 }
 
-export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeIntercompany=false,searchQuery='',includeAllCompanies=false,registerLimit=100,opexRange=null,includeOpex=false,registerFilters=null}={}){
+export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeIntercompany=false,searchQuery='',includeAllCompanies=false,registerLimit=100,opexRange=null,includeOpex=false,registerFilters=null,scopeOnly=false}={}){
  const result=denied('UNVERIFIED_SIGNED_CONTEXT');
  const search=typeof searchQuery==='string'?searchQuery.trim().slice(0,120):'';
  if(!auth||!api)return denied('SIGNED_AUTH_AND_API_REQUIRED');
@@ -175,6 +175,15 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
      context?.profile?.status!=='active')
    return denied('SIGNED_CONTEXT_INVALID');
 
+  // Paused OPEX still verifies signed membership and company scope, using
+  // the same bootstrap and final identity checks as a complete financial read.
+  const stillCurrent=async()=>{
+   const second=await auth.getVerifiedUser();
+   const after=await api.context();
+   return second?.id===user.id&&auth.userId===user.id&&
+    after?.user_id===user.id&&after?.workspace_id===context.workspace_id&&
+    after?.profile?.status==='active';
+  };
   const bootstrap=await api.rpc('frt_bootstrap',{p_workspace_id:context.workspace_id});
   const membership=bootstrap?.membership;
   if(membership?.user_id!==user.id||
@@ -192,11 +201,18 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
    seen.add(c.code);
    companies.push({code:c.code,name:c.name});
   }
-  if(!companies.length)return {...result,status:'PASS',reason:null,
-   role:membership.role,companies,summary:null,companyCode:null};
+  if(!companies.length){
+   if(scopeOnly===true&&!await stillCurrent())return denied('SIGNED_CONTEXT_CHANGED');
+   return {...result,status:'PASS',reason:null,
+    role:membership.role,companies,summary:null,companyCode:null};
+  }
   const selected=companyCode===null?companies[0].code:companyCode;
   if(!companyPattern.test(selected||'')||!seen.has(selected))
    return denied('UNAUTHORIZED_COMPANY_SELECTION');
+  if(scopeOnly===true){
+   if(!await stillCurrent())return denied('SIGNED_CONTEXT_CHANGED');
+   return {...result,status:'PASS',reason:null,role:membership.role,companies,companyCode:selected};
+  }
 
   const facets=includeAllCompanies&&registerFilters?{...registerFilters,perspectiveCompany:selected}:null;
   const readRows=code=>readFRTRegisterRows({filters:facets,api,workspaceId:context.workspace_id,companyCode:code,search,limit:registerLimit,loadCompany:loadFRTCompanyRequests});
@@ -285,11 +301,7 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
     register={status:'UNAVAILABLE',requests:[],limitedCompanies:[],totalCount:null,companyCounts:{}};
    }
   }
-  const second=await auth.getVerifiedUser();
-  const after=await api.context();
-  if(second?.id!==user.id||auth.userId!==user.id||
-     after?.user_id!==user.id||after?.workspace_id!==context.workspace_id||
-     after?.profile?.status!=='active')return denied('SIGNED_CONTEXT_CHANGED');
+  if(!await stillCurrent())return denied('SIGNED_CONTEXT_CHANGED');
   return {status:'PASS',reason:null,role:membership.role,companies,companyCode:selected,
    summary:Object.fromEntries(keys.map(k=>[k,dashboard[k]])),requests,
    analytics,analyticsStatus,aging,agingStatus,icSnapshot,icStatus,
