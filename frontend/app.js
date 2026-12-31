@@ -16920,8 +16920,9 @@ async function action(name,button){
        // The signed background refresh already advanced to this exact target.
        // Reconfirm the original same-session receipt and reject any intervening
        // third-workspace selection before touching preferences or shell state.
+       const selectionToken=auth.accessToken;
        await workspaceLifecycleClient.reconfirmAlreadySelected(receipt,state.context);
-       if(auth.userId!==actor||state.context?.user_id!==actor||
+       if(auth.userId!==actor||auth.accessToken!==selectionToken||state.context?.user_id!==actor||
           state.context?.workspace_id!==receipt.workspaceId||state.context?.profile?.status!=='active')
         throw new ApiError('The verified workspace selection receipt is invalid.',409);
       }
