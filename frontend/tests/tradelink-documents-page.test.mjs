@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {TRADELINK_BOARD_ID} from '../tradelink-board-items.js';
 import {TradeLinkDomainClient} from '../tradelink-domain-client.js';
-import {renderTradeLinkDocumentRepository,initialTradeLinkDraftView} from '../tradelink-draft-workspace.js';
+import {renderTradeLinkDocumentRepository,initialTradeLinkDraftView,reconcileTradeLinkSavedListing} from '../tradelink-draft-workspace.js';
+import {validTradeLinkCommercialTotal,formatTradeLinkCommercialTotal,calculateTradeLinkAmounts,formatTradeLinkAmount} from '../tradelink-finance.js';
 
 const actor='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const workspace='00000000-0000-4000-8000-000000000001';
@@ -285,4 +286,71 @@ test('All Documents distinguishes an authorized empty result from pending, faile
  const managerEmpty=renderTradeLinkDocumentRepository({detail,workspaceId:workspace,
   canManage:true,view:{...base,status:'AUTHORIZED_READ',rows:[]}});
  assert.match(managerEmpty,/No documents match the current TradeLink workspace filters/);
+});
+
+test('signed commercial totals are optional, exact, currency-bound, and have no extra RPC',async()=>{
+ const quoted={...row,commercialTotal:{currency:'USD',amount:'12345.67'}};
+ const esi={...row,documentType:'esi',assignedStage:undefined,commercialTotal:{currency:'SGD',amount:'0.00'}};
+ const {client,calls}=signedClient({rpc:async()=>({...finalPage,rows:[quoted,esi],totalCount:2})});
+ const result=await client.searchPage();
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].name,'tl03_documents_query');
+ assert.deepEqual(result.rows.map(r=>r.commercialTotal),[quoted.commercialTotal,esi.commercialTotal]);
+ for(const commercialTotal of [
+  {currency:'XXX',amount:'1.23'},{currency:'PHP',amount:0},
+  {currency:'PHP',amount:'1.2'},{currency:'PHP',amount:'-1.00'},
+  {currency:'PHP',amount:'1e+2'},{currency:'PHP',amount:'<script>'},
+  {currency:'PHP',amount:'1.00',extra:true}
+ ]){
+  const {client:bad}=signedClient({rpc:async()=>({...finalPage,rows:[{...row,commercialTotal}]})});
+  await assert.rejects(()=>bad.searchPage(),/Invalid authorized TradeLink repository response/);
+ }
+ assert.equal(formatTradeLinkCommercialTotal('quotation',{currency:'PHP',amount:'287500000000000000000.00'}),'287,500,000,000,000,000,000.00\u00a0PHP');
+ assert.equal(formatTradeLinkCommercialTotal('esi',null),'—');
+ assert.equal(formatTradeLinkCommercialTotal('quotation',undefined),'—');
+ assert.equal(formatTradeLinkCommercialTotal('po',{currency:'PHP',amount:'0.00'}),'—');
+ assert.equal(validTradeLinkCommercialTotal('po',{currency:'PHP',amount:'0.00'}),false);
+});
+
+test('repository shows Total Amount immediately after Last updated, and no inferred amount',()=>{
+ const entries=[
+  {...row,commercialTotal:{currency:'EUR',amount:'1200.50'}},
+  {...row,documentId:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',documentType:'esi',documentNumber:'ESI-001',commercialTotal:{currency:'PHP',amount:'0.00'}},
+  {...row,documentId:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',documentType:'po',documentNumber:'PO-001',commercialTotal:null},
+  {...row,documentId:'ffffffff-ffff-4fff-8fff-ffffffffffff',documentNumber:'Q-MISSING'}
+ ];
+ const html=renderTradeLinkDocumentRepository({detail,workspaceId:workspace,view:{...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',rows:entries},canManage:true});
+ assert.match(html,/<th class="tl-ref-updated-at" scope="col">Last updated<\/th><th class="tl-ref-total-amount" scope="col">Total Amount<\/th>/);
+ assert.match(html,/<td class="tl-ref-total-amount">1,200\.50\sEUR<\/td>/);
+ assert.match(html,/<td class="tl-ref-total-amount">0\.00\sPHP<\/td>/);
+ assert.equal((html.match(/<td class="tl-ref-total-amount">—<\/td>/g)||[]).length,2);
+});
+
+test('revision reconciliation takes only current signed amount, never the previous revision',()=>{
+ const record={id:documentId,board_item_id:boardItemId,document_number:row.documentNumber,document_type:'quotation',
+  revision:6,workflow_state:'draft',archived_at:null,created_at:timestamp,updated_at:timestamp,
+  content:{documentType:'quotation'},commercialTotal:{currency:'USD',amount:'99.99'}};
+ const receipt={documentId,boardItemId,revision:6,state:'draft'};
+ const old={...row,commercialTotal:{currency:'PHP',amount:'100.00'}};
+ const list={status:'AUTHORIZED_READ',rows:[old]};
+ const result=reconcileTradeLinkSavedListing(list,record,receipt);
+ assert.deepEqual(result.rows[0].commercialTotal,record.commercialTotal);
+ const without={...record};delete without.commercialTotal;
+ assert.equal(reconcileTradeLinkSavedListing(list,without,receipt).rows[0].commercialTotal,undefined);
+ const same={...old,revision:6};
+ assert.deepEqual(reconcileTradeLinkSavedListing({...list,rows:[same]},without,receipt).rows[0].commercialTotal,same.commercialTotal);
+ assert.equal(reconcileTradeLinkSavedListing(list,{...record,commercialTotal:null},receipt).rows[0].commercialTotal,null);
+});
+
+test('existing saved-preview formula matches the canonical commercial total fixtures',()=>{
+ const item=(quantity,unitPrice)=>({kind:'item',quantity,unitPrice});
+ const cases=[
+  [{items:[item(2,99.95),item(3,.05),{kind:'note',quantity:100,unitPrice:100}],discountType:'percentage',discountValue:10,vatType:'12',currency:'PHP'},'201.65'],
+  [{items:[item(3,125.4)],discountType:'fixed',discountValue:6.2,vatType:'15_ksa',currency:'USD'},'425.50'],
+  [{items:[item(3,0)],vatType:'zero',currency:'EUR'},'0.00'],
+  [{items:[item(1,100.12)],vatType:'exempt',currency:'SGD'},'100.12'],
+  [{items:[item(1,100)],discountType:'percentage',discountValue:100,vatType:'15_tkm',currency:'AUD'},'0.00'],
+  [{items:[item(1,101.005)],vatType:'zero',currency:'JPY'},'101.01']
+ ];
+ for(const [content,expected] of cases)assert.equal(formatTradeLinkAmount(calculateTradeLinkAmounts(content).total).replace(/,/g,''),expected);
 });
