@@ -388,6 +388,7 @@ function validateSource() {
       '20261231030000', // CP-WS-OJT-ADMIN-ONLY-01 OJT configuration limited to workspace Admins and System Admins; outside the frozen 2026-12-05 ledger.
       '20261231045912', // Exact installed Fund Tracker register facets; dedicated signed PostgreSQL and browser acceptance outside frozen historical replay.
       '20261231050000', // CP-BOARD-VIEWS-12 table views and complete subitems; outside the frozen 2026-12-05 ledger.
+      '20261231060941', // Exact installed TradeLink commercial totals; dedicated signed PostgreSQL and browser acceptance outside frozen historical replay.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))

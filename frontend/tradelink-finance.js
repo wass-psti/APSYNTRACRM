@@ -26,6 +26,20 @@ export function calculateTradeLinkAmounts(document={}){
 }
 const money=new Intl.NumberFormat('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
 export function formatTradeLinkAmount(value){return Number.isFinite(value)?money.format(value):'—';}
+/** Optional server projection: missing or malformed pricing is not zero. */
+export function validTradeLinkCommercialTotal(documentType,total){
+ if(total===null||total===undefined)return true;
+ return ['quotation','esi'].includes(documentType)&&typeof total==='object'&&
+  !Array.isArray(total)&&Object.keys(total).length===2&&
+  TRADELINK_CURRENCIES.includes(total.currency)&&typeof total.amount==='string'&&
+  /^(?:0|[1-9]\d{0,20})\.\d{2}$/.test(total.amount);
+}
+export function formatTradeLinkCommercialTotal(documentType,total){
+ if(!total||!validTradeLinkCommercialTotal(documentType,total))return '—';
+ // The server returns exact decimal text; no Number conversion or rounding.
+ const [whole,fraction]=total.amount.split('.');
+ return whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')+'.'+fraction+'\u00a0'+total.currency;
+}
 export function renderTradeLinkFinancePreview(){
  return '<section class="tl-finance-preview" aria-labelledby="tl-finance-title">'+
   '<div class="tl-finance-head"><div><p class="tl-eyebrow">Source financial engine</p>'+
