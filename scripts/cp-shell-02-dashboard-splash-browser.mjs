@@ -4,7 +4,7 @@
  *    the real CSS bundle and shell-navigation.js; search order, app tiles (CP-DASH-APPS-01),
  *    live search across apps and every board, Enter/Escape and "/" shortcut.
  *  - Splash: the real #apsyntra-init markup from index.html and
- *    initialization-core.css; logo animates, reduced motion is still.
+ *    initialization-core.css; the one-line A animates, reduced motion is still.
  */
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
@@ -304,19 +304,32 @@ assert.ok(overviewMotion.sections.every(name=>name==='none'),'Overview sections 
   assert.equal(report.missing,0,theme+' '+width+' all board icons remain visible');
  }
  await page.evaluate(()=>{document.documentElement.dataset.apsMondayTheme='light';});
-// Splash: logo, wordmark and phase text; the logo animates; reduced motion is still.
+// Splash (CP-CRM-SPLASH-01): the one-line A loops; name and phase stay accessible.
  await page.setViewportSize({width:1440,height:900});
  await page.goto(origin+'/splash');
- await page.waitForFunction(()=>document.querySelector('.aps-init-logo')?.complete);
- assert.equal(await page.locator('.aps-init-logo').evaluate(img=>img.naturalWidth>0),true);
  assert.match(await page.locator('#apsyntra-init').innerText(),/APSYNTRA CRM[\s\S]*Preparing frontend/);
  const animated=await page.evaluate(()=>document.getAnimations().map(a=>a.animationName));
- for(const name of ['aps-logo-in','aps-ring-spin','aps-logo-shine'])assert.ok(animated.includes(name),'missing animation '+name);
- await page.waitForTimeout(900);
- if(shots)await page.screenshot({path:shots+'/splash.png'});
+ for(const name of ['aps-a-mint','aps-a-violet','aps-a-blue','aps-a-hop'])assert.ok(animated.includes(name),'missing animation '+name);
+ assert.equal(await page.locator('.aps-init-status').evaluate(el=>getComputedStyle(el).opacity),'0','phase text waits for a long load');
+ const backgrounds={};
+ for(const theme of ['light','dark']){
+  await page.evaluate(value=>{document.documentElement.dataset.apsMondayTheme=value;},theme);
+  backgrounds[theme]=await page.locator('#apsyntra-init').evaluate(el=>getComputedStyle(el).backgroundColor);
+  // Freeze on the completed A for a stable picture.
+  await page.evaluate(()=>document.getAnimations().forEach(a=>{a.pause();a.currentTime=1600;}));
+  if(shots)await page.screenshot({path:shots+'/splash-'+theme+'.png'});
+ }
+ assert.deepEqual(backgrounds,{light:'rgb(248, 249, 252)',dark:'rgb(16, 19, 28)'});
+ for(const width of [320,390,1440]){
+  await page.setViewportSize({width,height:800});
+  const box=await page.locator('.aps-init-mark').boundingBox();
+  assert.ok(Math.abs(box.x+box.width/2-width/2)<=1&&Math.abs(box.y+box.height/2-400)<=1,width+' mark is centred');
+ }
  const reduced=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
  await reduced.goto(origin+'/splash');
  assert.deepEqual(await reduced.evaluate(()=>document.getAnimations().map(a=>a.animationName)),[]);
+ assert.deepEqual(await reduced.locator('.aps-init-stroke i').evaluateAll(els=>els.map(el=>getComputedStyle(el).transform+getComputedStyle(el).opacity)),['none1','none1','none1'],'reduced motion shows the finished A');
+ assert.equal(await reduced.locator('.aps-init-status').evaluate(el=>getComputedStyle(el).opacity),'1');
  await reduced.close();
  assert.deepEqual(errors,[]);
  console.log('PASS: left-aligned Poppins welcome, embedded single-icon search, responsive launchpad, app tiles in sidebar order, live app+board search (accent-insensitive, capped, Enter, Escape, "/", survives re-render), mobile light/dark fit; stable Overview first paint, logo splash animation and reduced motion');
