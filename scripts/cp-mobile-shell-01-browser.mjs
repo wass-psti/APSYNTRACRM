@@ -25,7 +25,10 @@ try{
   await page.locator('.board-row-select').first().tap();
   // Typing hides the bar, leaving the field brings it back.
   const search=page.locator('#search-board-items');await search.tap();await page.waitForFunction(()=>getComputedStyle(document.querySelector('.apsm-page-nav')).display==='none');
-  await search.blur();await page.waitForFunction(()=>getComputedStyle(document.querySelector('.apsm-page-nav')).display==='grid');
+  // A slow press on something else: the bar waits until the finger lifts, so the tap reaches its target.
+  await page.mouse.move(195,790);await page.mouse.down();await page.waitForTimeout(400);
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.apsm-page-nav')).display),'none','no bar under a pressed finger');
+  await page.mouse.up();await page.waitForFunction(()=>getComputedStyle(document.querySelector('.apsm-page-nav')).display==='grid');
 
   // Every page: the bar, a readable title, no sideways scrolling, nothing hidden behind the bar.
   for(const name of PAGES){

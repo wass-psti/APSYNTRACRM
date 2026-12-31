@@ -172,9 +172,17 @@ function synchronizeNavigation(shell, homeRoute) {
 }
 // The on-screen keyboard needs the room: the bar leaves while someone types.
 const TYPING = 'input:not([type="checkbox"],[type="radio"],[type="button"],[type="submit"],[type="file"],[type="range"],[type="color"]),textarea,select,[contenteditable="true"]';
+let pressing = false;
 function synchronizeTyping() {
-  root.querySelector(':scope > .shell')?.classList.toggle('apsm-typing',
-    mobile() && document.activeElement?.matches(TYPING) === true);
+  const typing = mobile() && document.activeElement?.matches(TYPING) === true;
+  // Pressing a button leaves the field. The bar must not come back under the
+  // finger before it lifts, or it would take the tap meant for that button.
+  if (pressing && !typing) return;
+  root.querySelector(':scope > .shell')?.classList.toggle('apsm-typing', typing);
+}
+function trackPress(event) {
+  pressing = event.type === 'pointerdown';
+  if (!pressing) setTimeout(synchronizeTyping, 80);
 }
 
 function catalogScopeButtons() {
@@ -398,6 +406,7 @@ if (root) {
   observer.observe(root, {childList: true, subtree: true});
   window.addEventListener('hashchange', scheduleSync);
   document.addEventListener('focusin', synchronizeTyping);
+  for (const type of ['pointerdown', 'pointerup', 'pointercancel']) document.addEventListener(type, trackPress, {capture: true, passive: true});
   // Moving from one field to the next must not flash the bar in between.
   document.addEventListener('focusout', () => setTimeout(synchronizeTyping, 80));
   root.addEventListener('input', event => {
