@@ -7,6 +7,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
+import { unzipSync, strFromU8 } from 'fflate';
 import { seed } from './fixtures/frt-supabase-staging-seed.mjs';
 import { parseFundTrackerApplicationRoute } from '../frontend/apps/FundTracker/fund-tracker-application.js';
 
@@ -39,7 +40,7 @@ const stagingRoute = route => {
 };
 const db = new Client({connectionString:dbUrl.toString()});
 const sourceRoot = resolve('.');
-const representation = {'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json'};
+const representation = {'.js':'text/javascript','.mjs':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json'};
 const digest = value => createHash('sha256').update(value).digest('hex');
 let origin, browser;
 const server = createServer(async (req,res) => {
@@ -77,8 +78,29 @@ try {
   const page = await context.newPage();
   page.setDefaultTimeout(25000);
   const legacy = [], nativeResponses = [], downloads = [], errors = [];
-  let observing = false;
+  let observing = false, observedAt = null;
   let nativePhase = null;
+  const legacyTrace=[], legacyInitiators=[];
+  // Diagnostic only: retain exact initiating function and route without any
+  // credentials, request bodies, query strings, or response contents.
+  const cdp=await context.newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Debugger.enable');
+  await cdp.send('Debugger.setAsyncCallStackDepth',{maxDepth:12});
+  cdp.on('Network.requestWillBeSent',event=>{
+    const url=new URL(event.request.url);
+    if(!observing||url.origin!==api||!url.pathname.endsWith('/wm_list_boards')||event.request.method!=='POST')return;
+    const frames=[];
+    for(let stack=event.initiator?.stack;stack&&frames.length<50;stack=stack.parent){
+      for(const frame of stack.callFrames||[]){
+        let pathname='';
+        try{pathname=frame.url?new URL(frame.url).pathname:'';}catch{}
+        frames.push({fn:frame.functionName,path:pathname,line:frame.lineNumber});
+        if(frames.length>=50)break;
+      }
+    }
+    legacyInitiators.push({elapsed:Math.round(performance.now()-observedAt),frames});
+  });
   const nativeRequestPhases = new Map(), nativeExposures = [];
   const nativePost = request => {
     const url = new URL(request.url());
@@ -101,7 +123,12 @@ try {
     const path = new URL(request.url()).pathname;
     const rpc = path.split('/').pop();
     if (/^(native_application_board_context|work_board_access|wm_(?:list_boards|get_board.*|board_access))$/.test(rpc)) {
-      if (!(rpc==='native_application_board_context' && request.postDataJSON()?.p_module_id==='time-tracker')) legacy.push(rpc);
+      if (!(rpc==='native_application_board_context' && request.postDataJSON()?.p_module_id==='time-tracker')) {
+        legacy.push(rpc);
+        const route=parseFundTrackerApplicationRoute(new URL(request.frame().url()).hash);
+        legacyTrace.push({rpc,elapsed:Math.round(performance.now()-observedAt),phase:nativePhase?.name??'background',
+          view:route?.view??'not-frt',record:!!route?.record,company:route?.companyCode??null});
+      }
     }
   });
   page.on('response',response => {
@@ -123,6 +150,7 @@ try {
   assert.equal(auth.status(),200,'GoTrue password sign-in failed');
   assert.equal((await auth.json()).user?.id,fixture.actor,'GoTrue did not authenticate Finance');
   await page.getByText('Secure session',{exact:true}).waitFor();
+  observedAt=performance.now();
   observing = true;
   // Bind each required route to its signed native POST initiated during this
   // exact phase, rather than counting all responses (including background
@@ -813,10 +841,135 @@ try {
     await fallbackPage.locator('[data-frt-filtered-total]').filter({hasText:/^3$/}).waitFor({state:'visible'});
     console.log('STAGING PASS: signed native fallback filter remains usable with the two enhanced assets blocked');
   }finally{await fallbackContext.close();}
-  assert.equal(await fingerprint(),beforeFacets,'Read-only register filters modified fixture records');
+  // Consolidated OPEX reports use the exact signed company/date projection.
+  // Require trusted mouse/touch downloads, authenticated RPC values and no
+  // export-triggered writes or reads (the PDF engine is a static local asset).
+  const verifyOpexExport=async(browserPage,lane)=>{
+    const touch=lane==='mobile';
+    const activate=button=>touch?button.tap():button.click();
+    const company=touch?'PSTI':'WASS';
+    const dateRange=touch?null:(await db.query(
+      "SELECT (current_date-30)::text AS from_day,(current_date+1)::text AS to_day")).rows[0];
+    const path='/rest/v1/rpc/frt_opex_analytics';
+    const responseMatches=(from,to)=>res=>{
+      const req=res.request(),url=new URL(res.url());
+      if(url.origin!==api||url.pathname!==path||req.method()!=='POST')return false;
+      const args=req.postDataJSON();
+      return args.p_company===company&&args.p_from===from&&args.p_to===to;
+    };
+    // The route's from/to parameters belong to the register; OPEX date
+    // scope is held by its own Apply action. Use the actual visible fields.
+    const traced=[];
+    const trace=res=>{
+      const req=res.request(),url=new URL(res.url());
+      if(url.origin===api&&url.pathname===path&&req.method()==='POST'){
+        const args=req.postDataJSON();
+        traced.push({company:args.p_company,from:args.p_from,to:args.p_to,status:res.status()});
+      }
+    };
+    browserPage.on('response',trace);
+    let raw;
+    try{
+      const [initial]=await Promise.all([
+        browserPage.waitForResponse(responseMatches(null,null)),
+        browserPage.goto(origin+'/#/fund-tracker?view=opex&company='+company,{waitUntil:'domcontentloaded'})
+      ]);
+      assert.equal(initial.status(),200);
+      raw=await initial.json();
+      assert.equal(raw.company_code,company);
+      assert.equal(touch?raw.departments===null:Array.isArray(raw.departments),true,'Signed department projection must retain role scope');
+      if(dateRange){
+        const fields=browserPage.locator('.frt-opex-dates');
+        await fields.waitFor({state:'visible'});
+        await fields.locator('input[type=date]').nth(0).fill(dateRange.from_day);
+        await fields.locator('input[type=date]').nth(1).fill(dateRange.to_day);
+        const [filtered]=await Promise.all([
+          browserPage.waitForResponse(responseMatches(dateRange.from_day,dateRange.to_day)),
+          fields.getByRole('button',{name:'Apply',exact:true}).click()
+        ]);
+        assert.equal(filtered.status(),200);
+        raw=await filtered.json();
+        assert.equal(raw.company_code,company);
+        assert.deepEqual([raw.from,raw.to],[dateRange.from_day,dateRange.to_day]);
+        await browserPage.getByText('Loading verified financial requests…',{exact:true}).waitFor({state:'hidden'});
+        await browserPage.locator('.frt-opex-dates input[type=date]').nth(0).waitFor({state:'visible'});
+      }
+    }catch(error){
+      console.error('STAGING OPEX SCOPE DIAGNOSTIC',JSON.stringify({lane,traced,reportVisible:await browserPage.locator('summary[aria-label="Export OPEX report"]').isVisible().catch(()=>false)}));
+      throw error;
+    }finally{browserPage.off('response',trace);}
+    const toolbar=browserPage.locator('summary[aria-label="Export OPEX report"]');
+    await toolbar.waitFor({state:'visible'});
+    const signedReads=[];
+    const observe=req=>{
+      const url=new URL(req.url());
+      if(url.origin===api&&url.pathname.startsWith('/rest/v1/')) signedReads.push(url.pathname);
+    };
+    browserPage.on('request',observe);
+    try{
+      const money=value=>{
+        const [whole,fraction='']=String(value).split('.');
+        return whole+'.'+fraction.padEnd(2,'0');
+      };
+      for(const format of ['csv','xlsx','pdf']){
+        await activate(toolbar);
+        const option=browserPage.locator('[data-frt-report-format="'+format+'"]');
+        await option.waitFor({state:'visible'});
+        const [download]=await Promise.all([browserPage.waitForEvent('download'),activate(option)]);
+        assert.match(download.suggestedFilename(),new RegExp('^opex-report-'+company+'-[0-9]{4}-[0-9]{2}-[0-9]{2}[.]'+format+'$'));
+        const bytes=await readFile(await download.path());
+        assert.ok(bytes.length>100);
+        let text;
+        if(format==='csv'){
+          text=bytes.toString('utf8');
+          // Expect a contiguous exact summary row, not a coincidental amount elsewhere.
+          assert.ok(text.includes('"Summary","Financial totals","'+raw.request_count+'","'+money(raw.requested_total)+'","'+money(raw.spent_total)+'"'));
+          for(const month of raw.monthly_trend)assert.ok(text.includes('"Trend","'+month.month+'","","'+money(month.requested_amount)+'","'+money(month.spent_amount)+'"'));
+          if(touch)assert.ok(text.includes('"Department","Displayed departments","Unavailable"'));
+          else assert.ok(text.includes(dateRange.from_day+' to '+dateRange.to_day+' (date filed)'));
+        }else if(format==='xlsx'){
+          const entries=unzipSync(bytes);
+          assert.ok(entries['xl/workbook.xml']);
+          text=strFromU8(entries['xl/worksheets/sheet1.xml']);
+          assert.ok(!/<f(?:\s|>)/.test(text),'No active spreadsheet formulas');
+          assert.equal((text.match(/<row r="/g)||[]).length>raw.monthly_trend.length,true);
+        }else{
+          assert.equal(bytes.subarray(0,5).toString(),'%PDF-');
+          text=await browserPage.evaluate(async data=>{
+            const pdfjs=await import('/node_modules/pdfjs-dist/build/pdf.mjs');
+            const worker=new Worker('/node_modules/pdfjs-dist/build/pdf.worker.mjs',{type:'module'});
+            const bridge=pdfjs.PDFWorker.create({port:worker});
+            const task=pdfjs.getDocument({data:new Uint8Array(data),worker:bridge,disableFontFace:true,useSystemFonts:false,useWasm:false});
+            try{
+              const doc=await task.promise,lines=[];
+              for(let num=1;num<=doc.numPages;num++){
+                const p=await doc.getPage(num),content=await p.getTextContent();
+                lines.push(content.items.map(item=>item.str||'').join(' '));
+              }
+              return lines.join(' ');
+            }finally{await task.destroy();bridge.destroy();worker.terminate();}
+          },Array.from(bytes));
+          assert.ok(text.includes('OPEX Analytics Report'));
+        }
+        assert.ok(text.includes(company));
+        assert.ok(text.includes(money(raw.requested_total)));
+        assert.ok(text.includes(money(raw.spent_total)));
+        if(!touch)for(const dept of raw.departments)assert.ok(text.includes(dept.department));
+        await browserPage.getByText('OPEX report downloaded.',{exact:true}).waitFor();
+      }
+      // Existing engine may legitimately refresh in background. These report
+      // actions must never introduce a write, an analytics re-read, or row fanout.
+      assert.deepEqual(signedReads.filter(path=>path.endsWith('/frt_opex_analytics')||/create|submit|update|approve|delete|revise|settle|remind|register_.*write/.test(path)),[]);
+      console.log('STAGING PASS:',lane,'genuine signed OPEX CSV/XLSX/PDF, exact scoped totals and role-visible departments; no export-triggered financial reads/writes.');
+    }finally{browserPage.off('request',observe);}
+  };
+  await verifyOpexExport(page,'desktop');
+  await verifyOpexExport(mobilePage,'mobile');
+  assert.equal(await fingerprint(),beforeFacets,'Read-only register filters and reports modified fixture records');
   await mobileContext.close();
   console.log('STAGING PASS: Finance desktop and Requestor mobile name parity, signed inline partial expense submission 50.00, exact supporting PDF bytes, 100.00 remaining and one write.');
 
+  console.log('STAGING LEGACY BOARD TRACE',JSON.stringify({durationMs:Math.round(performance.now()-observedAt),requests:legacyTrace,initiators:legacyInitiators}));
   assert.deepEqual(legacy,[],'Board calls occurred during Fund Tracker entry');
   assert.deepEqual(nativeExposures,fixture.companies.flatMap(company=>
     ['registry','detail','reload'].map(phase=>({company,phase}))),

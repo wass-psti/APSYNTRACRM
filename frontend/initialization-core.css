@@ -6,7 +6,6 @@
 .aps-init{
  --aps-init-bg:#f8f9fc;--aps-init-text:#1a2036;--aps-init-muted:#5b6478;
  --aps-init-panel:#fff;--aps-init-line:#d9deea;--aps-init-action:#5b4cdb;--aps-init-on-action:#fff;
- --aps-a-violet:#7c4dff;--aps-a-blue:#1e8bff;--aps-a-mint:#1fddb0;
  position:fixed;inset:0;z-index:3000;display:grid;place-items:center;
  overflow:hidden;isolation:isolate;
  background:var(--aps-init-bg);color:var(--aps-init-text);
@@ -20,9 +19,12 @@ html[data-aps-monday-theme="dark"] .aps-init{
 .aps-init-content{position:relative;display:grid;justify-items:center;
  width:min(88vw,440px);text-align:center}
 
-/* Geometry on a 100-unit square, identical to apsyntra-logo.svg:
+/* The mark is shared with the in-app loader (board/presentation/loading.js), which
+   also loads this file inside the FuelTrans shadow root.
+   Geometry on a 100-unit square, identical to apsyntra-logo.svg:
    bar end (69.4,57) > left foot (18,83) > apex (50,17) > right foot (82,83). */
-.aps-init-mark{--s:88px;--w:calc(var(--s)*.17);position:relative;width:var(--s);height:var(--s)}
+.aps-init-mark{--aps-a-violet:#7c4dff;--aps-a-blue:#1e8bff;--aps-a-mint:#1fddb0;
+ --s:88px;--w:calc(var(--s)*.17);position:relative;width:var(--s);height:var(--s)}
 .aps-init-stroke{position:absolute;height:var(--w);border-radius:var(--w);
  overflow:hidden;isolation:isolate;transform-origin:calc(var(--w)/2) 50%}
 .aps-init-stroke i{display:block;width:100%;height:100%;border-radius:inherit;
@@ -85,7 +87,8 @@ html[data-aps-monday-theme="dark"] .aps-init{
 }
 
 /* Fatal module bootstrap failure — accessible recovery within the existing overlay. */
-.aps-init[data-phase="fatal"] :is(.aps-init-stroke i,.aps-init-hop,.aps-init-hop:after,.aps-init-status){animation:none}
+.aps-init[data-phase="fatal"] :is(.aps-init-stroke i,.aps-init-hop,.aps-init-status),
+.aps-init[data-phase="fatal"] .aps-init-hop:after{animation:none}
 .aps-init[data-phase="fatal"] .aps-init-status{position:static;margin-top:24px}
 .aps-init-recovery{margin:20px auto 0;padding:20px;max-width:420px;
  border:1px solid var(--aps-init-line);border-radius:14px;background:var(--aps-init-panel);

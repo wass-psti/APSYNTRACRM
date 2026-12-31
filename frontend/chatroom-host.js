@@ -1,3 +1,4 @@
+import { showApplicationLoading } from "./board/presentation/loading.js?v=cp-crm-splash-02";
 import { WORK_MANAGEMENT_WORKSPACE_ID } from "./workspace-identity.js";
 
 const STYLESHEET_VERSION =
@@ -149,7 +150,7 @@ export function createChatroomHostSync({
     const request = { container, auth, api, userId, workspaceId, realtime };
     const current = { ...request, mounted: null, ready: null };
     active = current;
-    container.textContent = "Loading Chatroom…";
+    showApplicationLoading(container);
 
     const valid = () =>
       active === current &&

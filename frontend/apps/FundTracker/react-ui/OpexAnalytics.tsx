@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Bell,
   Building2,
@@ -26,6 +26,7 @@ import {
   utilization,
 } from "../ui/money";
 import { downloadCsv, today } from "../ui/reference-state";
+import { canExportOpexReport, downloadOpexReport, type OpexReportFormat } from "../ui/opex-report";
 import {
   FundTrackerCategoryBarsReact,
   FundTrackerLiquidationAgingReact,
@@ -890,6 +891,34 @@ export function FundTrackerReactOpexAnalytics({ result }: { result: any }) {
     ? analytics.topCategories
     : [];
   const code = result.companyCode;
+  const reportMenu = useRef<HTMLDetailsElement>(null);
+  const active = useRef(true);
+  const rendered = useRef({ result, range });
+  rendered.current = { result, range };
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportStatus, setExportStatus] = useState("");
+  useEffect(() => {
+    active.current = true;
+    const closeOutside = (event: PointerEvent) => {
+      if (reportMenu.current?.open && !reportMenu.current.contains(event.target as Node))
+        reportMenu.current.open = false;
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => { active.current = false; document.removeEventListener("pointerdown", closeOutside); };
+  }, []);
+  const exportReport = async (format: OpexReportFormat) => {
+    if (exportBusy || !canExportOpexReport(result, months)) return;
+    if (reportMenu.current) reportMenu.current.open = false;
+    const captured = result, selectedRange = range, visibleMonths = months.slice();
+    const isCurrent = () => active.current && rendered.current.result === captured && rendered.current.range === selectedRange;
+    setExportBusy(true); setExportStatus("Preparing OPEX report…");
+    try {
+      const downloaded = await downloadOpexReport(captured, visibleMonths, format, isCurrent);
+      if (active.current) setExportStatus(downloaded ? "OPEX report downloaded." : "Report scope changed. Export the current report again.");
+    } catch {
+      if (active.current) setExportStatus("OPEX report could not be exported. Please try again.");
+    } finally { if (active.current) setExportBusy(false); }
+  };
   const cards = [
     {
       label: "Net position",
@@ -1024,6 +1053,16 @@ export function FundTrackerReactOpexAnalytics({ result }: { result: any }) {
             <List size={16} />
             Open Intercompany Ledger
           </button>
+          {canExportOpexReport(result, months) && !exportBusy ? (
+            <details ref={reportMenu} className="frt-toolbar-menu" data-frt-local
+              onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); reportMenu.current!.open = false; reportMenu.current!.querySelector("summary")?.focus(); } }}>
+              <summary className="frt-ref-action" aria-label="Export OPEX report"><Download size={16} />Export Report</summary>
+              <div className="frt-toolbar-menu-panel">
+                {([["csv","CSV"],["xlsx","Excel (.xlsx)"],["pdf","PDF"]] as const).map(([format,label]) =>
+                  <button key={format} type="button" data-frt-local data-frt-report-format={format} onClick={() => void exportReport(format)}>{label}</button>)}
+              </div>
+            </details>
+          ) : <button type="button" className="frt-ref-action" disabled aria-label="Export OPEX report"><Download size={16}/>{exportBusy ? "Preparing Report…" : "Export Report"}</button>}
           <button
             type="button"
             data-frt-local
@@ -1037,6 +1076,7 @@ export function FundTrackerReactOpexAnalytics({ result }: { result: any }) {
           </button>
         </div>
       </header>
+      {exportStatus && <p className="frt-lifecycle-note" role="status">{exportStatus}</p>}
       <div className="frt-opex-cards">
         {cards.map((card) => {
           const Icon = card.icon;

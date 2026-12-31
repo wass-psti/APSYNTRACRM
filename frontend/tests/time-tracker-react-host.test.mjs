@@ -168,7 +168,7 @@ test("the CRM route provides a React mount point", () => {
   assert.match(app, /syncTimeTrackerReact/);
   assert.match(app, /screen:timeTrackerReactScreen/);
   assert.match(TIMETRACKER_REACT_HOST_MARKUP, /id="timetracker-react-host"/);
-  assert.match(TIMETRACKER_REACT_HOST_MARKUP, /Loading TimeTracker/);
+  assert.match(TIMETRACKER_REACT_HOST_MARKUP, /apx-loader/);
 });
 
 test("Overview receives a structured screen model and keeps native markup as fallback", () => {
