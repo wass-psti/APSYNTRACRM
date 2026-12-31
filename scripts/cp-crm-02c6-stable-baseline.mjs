@@ -23,6 +23,8 @@ const cpuSnapshot=()=>cpus().map(c=>c.times); const cpuBefore=cpuSnapshot();
 // Instrument only the full render and the signed preference completion in
 // this isolated HTTP fixture; production sources are unchanged.
 function instrument(s){
+ const invalidation='onStatus:updatePlatformSyncIndicator,onInvalidate:async event=>{';
+ assert.equal(s.split(invalidation).length,2);s=s.replace(invalidation,invalidation+"(globalThis.__syncEvents??=[]).push({at:Date.now(),reason:event.reason,boardIds:event.boardIds});");
  const render='function render(){';
  const preferences='async function readBoardGroupPreferences(snapshot){';
  assert.ok(s.includes(render)&&s.includes(preferences));
@@ -58,7 +60,7 @@ try{
   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
   const rpc=u.pathname.match(/^\/rest\/v1\/rpc\/(.+)$/)?.[1];
   let args={};try{args=req.postDataJSON()||{}}catch{}
-  if(rpc)calls.push({rpc,args,loaded});
+  if(rpc)calls.push({rpc,args,loaded,at:Date.now()});
   const mapped={
    wm_auth_access_context:{user_id:actor,workspace_id:workspaceId,profile:{id:actor,status:'active',platform_role:'member',email,display_name:'Fixture tester'}},
    wm_list_boards:args.p_status==='active'?catalog:[],
@@ -96,6 +98,9 @@ try{
  assert.ok(Math.abs(actual.rail-actual.widest)<=1,'Rail must still cover the widest table');
  assert.equal(actual.narrow,width===390);
  if(process.env.LOCAL_QUERY==='1')assert.equal(await page.locator('[data-mb71-clear]').isVisible(),false);
+ const preflight=process.env.PREFLIGHT==='1';
+ await page.waitForFunction(()=>{const b=document.querySelector('[data-r135-count]');return b?.textContent==='3'&&!b.hidden&&b.getAttribute('aria-label')==='3 subitems'},null,{timeout:15000});
+ if(!preflight){
  const cdp=await context.newCDPSession(page),query='Synthetic item 13',MATCH=items.filter(i=>i.title.includes(query)).length;
  await page.waitForFunction(()=>{const b=document.querySelector('[data-r135-count]');return b?.textContent==='3'&&!b.hidden&&b.getAttribute('aria-label')==='3 subitems'},null,{timeout:15000});
  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
@@ -161,29 +166,47 @@ try{
  }
  const p95=values=>values.sort((a,b)=>a-b)[Math.ceil(values.length*0.95)-1];
  console.log('ACTUAL_BOARD_NOOP_SCREEN '+JSON.stringify({mode:process.env.KEY_GUARD==='1'?'key-guard':process.env.LOCAL_QUERY==='1'?'local-query':process.env.STAGED_BOARD==='1'?'staged':process.env.PERF_APP_SOURCE?'candidate':'baseline',width,total:TOTAL,revision:process.env.REVISION,run:process.env.RUN,cpuBefore,cpuAfter:cpuSnapshot(),queueP95:p95(samples.map(e=>e.inputQueue)),eventToTwoFramesP95:p95(samples.map(e=>e.inputToPaint)),elapsedMs:Date.now()-started,entryMs:entryEnd-entryStart,resultLatency,clearLatency,verticalScroll,totalLogical,retainedAfterClear,emptyStyles,queryStyles,clearedStyles,...stats,samples}));
+ }else{
+  await page.locator('#search-board-items').focus();await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>document.activeElement?.hasAttribute('data-mb71-options')),true);
+ }
  // Functional acceptance follows timed operations, so it cannot bias timing.
  const countState=await page.evaluate(({first,second,zero})=>[first,second,zero].map(id=>{const b=document.querySelector('[data-r135-count="'+id+'"]');return b&&{text:b.textContent,hidden:b.hidden,label:b.getAttribute('aria-label')};}),{first:items[0].id,second:items[FIRST].id,zero:items[1].id});
  assert.deepEqual(countState,[{text:'3',hidden:false,label:'3 subitems'},{text:'1',hidden:false,label:'1 subitem'},{text:'0',hidden:true,label:'0 subitems'}]);
- const selection=page.locator('[data-board-select-item="'+items[0].id+'"]');await selection.check();assert.equal(await selection.isChecked(),true);assert.equal(await selection.evaluate(el=>el.closest('tr').classList.contains('board-row-selected')),true);await selection.uncheck();assert.equal(await selection.isChecked(),false);assert.equal(await selection.evaluate(el=>el.closest('tr').classList.contains('board-row-selected')),false);
+ const selection=page.locator('[data-board-select-item="'+items[0].id+'"]');
+ const selectionGeometry=()=>selection.evaluate(el=>({rowY:el.getBoundingClientRect().y,hostWidth:document.querySelector('.mb71-search').getBoundingClientRect().width,toolbarHeight:document.querySelector('.board-customize-toolbar').getBoundingClientRect().height}));
+ const beforeSelection=await selectionGeometry();
+ await selection.evaluate(el=>{window.__selectionChanges=0;el.addEventListener('change',e=>{if(e.isTrusted)window.__selectionChanges++;});});
+ await selection.click();await page.waitForFunction(itemId=>{const el=document.querySelector('[data-board-select-item="'+itemId+'"]');return el?.checked&&el.closest('tr').classList.contains('board-row-selected');},items[0].id,{timeout:4000});
+ assert.equal(await page.evaluate(()=>window.__selectionChanges),1);
+ if(width===390){const after=await selectionGeometry();assert.ok(Math.abs(beforeSelection.rowY-after.rowY)<=1);assert.equal(after.hostWidth,beforeSelection.hostWidth);assert.equal(after.toolbarHeight,beforeSelection.toolbarHeight);}
+ const rail=page.locator('[data-board-horizontal-rail]');
+ await rail.press('ArrowRight');await page.waitForFunction(()=>{const r=document.querySelector('[data-board-horizontal-rail]'),x=r.scrollLeft;return Math.abs(x-40)<=1&&[...document.querySelectorAll('.board-group-scroll')].every(e=>Math.abs(e.scrollLeft-Math.min(x,e.scrollWidth-e.clientWidth))<=1);},null,{timeout:4000});
+ await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+ assert.ok(await rail.evaluate(el=>Math.abs(el.scrollLeft-40)<=1));
+ await rail.press('ArrowLeft');await page.waitForFunction(()=>[...document.querySelectorAll('[data-board-horizontal-rail],.board-group-scroll')].every(e=>e.scrollLeft===0),null,{timeout:4000});
+ assert.equal(await selection.isChecked(),true);await selection.press('Space');assert.equal(await selection.isChecked(),false);assert.equal(await selection.evaluate(el=>el.closest('tr').classList.contains('board-row-selected')),false);
+ console.log('TRUSTED_RAIL_ACCEPTANCE '+JSON.stringify(await page.evaluate(()=>[...document.querySelectorAll('[data-board-horizontal-rail],.board-group-scroll')].map(e=>({left:e.scrollLeft,max:e.scrollWidth-e.clientWidth})))));
  console.log('COUNT_SELECTION_ACCEPTANCE '+JSON.stringify({counts:countState,selectionRestored:true}));
  const reads=calls.filter(x=>x.loaded).map(x=>x.rpc);
- for(const name of ['wm_get_board_shell','wm_get_board_items_page','wm_board_group_view_read'])assert.equal(reads.filter(r=>r===name).length,1,name);
+ const syncEvents=await page.evaluate(()=>window.__syncEvents||[]);
+ const coreTimeline=calls.filter(x=>x.loaded&&['wm_get_board_shell','wm_get_board_items_page','wm_board_group_view_read'].includes(x.rpc));
+ console.log('CORE_READ_TIMELINE '+JSON.stringify({syncEvents,coreTimeline}));
+ for(const name of ['wm_get_board_shell','wm_get_board_items_page','wm_board_group_view_read']){
+  const core=coreTimeline.filter(x=>x.rpc===name);
+  assert.ok(core.length>=1,name);
+  if(preflight||!syncEvents.length)assert.equal(core.length,1,name);
+  else {
+   assert.ok(core.length<=1+syncEvents.length,'Unattributed core read '+name);
+   for(let i=1;i<core.length;i++){assert.deepEqual(core[i].args,core[0].args);assert.ok(syncEvents.some(e=>['poll','focus'].includes(e.reason)&&e.at>=core[i-1].at&&e.at<=core[i].at),'Core read lacks intervening refresh event');}
+  }
+ }
  assert.ok(!reads.some(name=>/wm_board_group_view_set|wm_set_board_cell|wm_create|wm_delete|wm_board_group_cas/.test(name)),reads.join(','));
  assert.deepEqual(errors,[]);
- // Claim the rail with trusted input after the row-selection gesture.
- const rail=page.locator('[data-board-horizontal-rail]'),railBox=await rail.boundingBox();
- assert.ok(railBox&&railBox.width>0&&railBox.height>0,'native rail geometry');
- await page.mouse.move(railBox.x+Math.min(20,railBox.width/2),railBox.y+railBox.height/2);
- const atRailEdge=end=>[...document.querySelectorAll('[data-board-horizontal-rail],.board-group-scroll')].every(e=>Math.abs(e.scrollLeft-(end?Math.max(0,e.scrollWidth-e.clientWidth):0))<=1);
- await page.mouse.wheel(-10000,0);
- await page.waitForFunction(atRailEdge,false,{timeout:30000});
- await page.mouse.wheel(10000,0);
- await page.waitForFunction(atRailEdge,true,{timeout:30000});
- console.log('TRUSTED_RAIL_ACCEPTANCE '+JSON.stringify(await page.evaluate(()=>[...document.querySelectorAll('[data-board-horizontal-rail],.board-group-scroll')].map(e=>({left:e.scrollLeft,max:e.scrollWidth-e.clientWidth})))));
- await page.evaluate(()=>location.hash='#/overview');
+ const navigationStart=await page.evaluate(()=>{const start=performance.now();location.hash='#/overview';return start;});
  await page.waitForFunction(()=>!document.head.querySelector('link[data-aps-board-team-theme],link[data-aps-board-essentials]'));
  assert.equal(await page.locator('link[data-aps-board-team-theme],link[data-aps-board-essentials]').count(),0);
- console.log('BOARD_TEAM_LAYOUT_MOUNT_PASS '+JSON.stringify({width,...actual,reads:reads.length,rpcCounts:Object.fromEntries([...new Set(reads)].sort().map(name=>[name,reads.filter(r=>r===name).length]))}));
+ const navigationMs=await page.evaluate(start=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(performance.now()-start)))),navigationStart);
+ console.log('BOARD_TEAM_LAYOUT_MOUNT_PASS '+JSON.stringify({width,...actual,navigationMs,coreArgs:coreTimeline.map(({rpc,args})=>({rpc,args})),reads:reads.length,rpcCounts:Object.fromEntries([...new Set(reads)].sort().map(name=>[name,reads.filter(r=>r===name).length]))}));
  }catch(e){console.log('FIXTURE_FAILURE',e.message,JSON.stringify(calls.slice(-25).map(x=>x.rpc)),errors);throw e}finally{await context.close();}
  }
 }finally{await browser.close();}
