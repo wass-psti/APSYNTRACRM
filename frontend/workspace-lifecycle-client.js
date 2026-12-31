@@ -112,12 +112,13 @@ export function normalizeWorkspaceTrash(receipt){
  }));
 }
 export class WorkspaceLifecycleClient{
+ #verifiedSelections=new WeakMap();
  constructor({auth,api}={}){this.auth=auth;this.api=api;}
- async signed(expectedWorkspaceId=null){
+ async signed(expectedWorkspaceId=null,{retryInvalidated=true}={}){
   if(typeof this.auth?.getVerifiedUser!=='function'||
    typeof this.api?.context!=='function'||typeof this.api?.rpc!=='function')
    fail('Signed workspace API unavailable.');
-  const user=await this.auth.getVerifiedUser(),ctx=await this.api.context({expectedWorkspaceId});
+  const user=await this.auth.getVerifiedUser(),ctx=await this.api.context({expectedWorkspaceId,retryInvalidated});
   if(!validUuid(user?.id)||user.id!==this.auth.userId||
     ctx?.user_id!==user.id||!validUuid(ctx?.workspace_id)||
     ctx?.profile?.status!=='active')
@@ -170,6 +171,7 @@ export class WorkspaceLifecycleClient{
   if(!validUuid(targetWorkspaceId)||!validUuid(expectedWorkspaceId))fail('Invalid target workspace.',400);
   const signed=await this.signed();
   if(signed.workspaceId!==expectedWorkspaceId)fail('Stale workspace context.',409);
+  const token=this.auth.accessToken;
   let raw;
   try{
    raw=await this.api.rpc('wm_ws_mgmt_enter',{p_workspace_id:targetWorkspaceId,p_expected_workspace_id:expectedWorkspaceId});
@@ -178,10 +180,42 @@ export class WorkspaceLifecycleClient{
    raw=await this.api.rpc('wm_ws01_select',{p_workspace_id:targetWorkspaceId,p_expected_workspace_id:expectedWorkspaceId});
   }
   const receipt=normalizeWorkspaceSelectionReceipt(raw,targetWorkspaceId,expectedWorkspaceId);
-  const after=await this.signed(targetWorkspaceId);
+  let after;
+  try{after=await this.signed(targetWorkspaceId);}
+  catch(error){
+   // The server selection already committed. Reconfirm once only when the
+   // invalidated read itself proved the intended target and session stayed
+   // the same. A real workspace/identity conflict remains a hard denial.
+   if(error?.code!=='SIGNED_CONTEXT_INVALIDATED'||error.originalWorkspaceId!==targetWorkspaceId||
+      typeof token!=='string'||!token||this.auth.isSignedIn!==true||
+      this.auth.userId!==signed.actorId||this.auth.accessToken!==token)throw error;
+   after=await this.signed(targetWorkspaceId,{retryInvalidated:false});
+   if(this.auth.isSignedIn!==true||this.auth.userId!==signed.actorId||this.auth.accessToken!==token)throw error;
+  }
   if(after.actorId!==signed.actorId||after.workspaceId!==targetWorkspaceId)
    fail('Authoritative workspace switch was not observed.',409);
-  return Object.freeze({...receipt,joined:raw?.joined===true});
+  const verified=Object.freeze({...receipt,joined:raw?.joined===true});
+  if(typeof token==='string'&&token&&this.auth.isSignedIn===true&&this.auth.userId===signed.actorId&&this.auth.accessToken===token)
+   this.#verifiedSelections.set(verified,{actorId:signed.actorId,token});
+  return verified;
+ }
+ /** A background reconciliation may already have installed the selected
+  * workspace, or temporarily cleared the stale shell, by the time the
+  * verified write receipt reaches it. Only this client's original,
+  * same-session receipt can take that path. */
+ async reconfirmAlreadySelected(receipt,context){
+  const proof=this.#verifiedSelections.get(receipt);
+  const sameSession=()=>proof&&this.auth.isSignedIn===true&&this.auth.userId===proof.actorId&&this.auth.accessToken===proof.token;
+  if(!sameSession()||receipt?.switched!==true||!validUuid(receipt.previousWorkspaceId)||
+     receipt.previousWorkspaceId===receipt.workspaceId||
+     (context!==null&&(context?.workspace_id!==receipt.workspaceId||
+       context?.user_id!==proof.actorId||context?.profile?.status!=='active')))
+   fail('The verified workspace selection receipt is invalid.',409);
+  this.#verifiedSelections.delete(receipt);
+  const signed=await this.signed(receipt.workspaceId,{retryInvalidated:false});
+  if(!sameSession()||signed.actorId!==proof.actorId||signed.workspaceId!==receipt.workspaceId)
+   fail('The verified workspace selection receipt is invalid.',409);
+  return signed;
  }
  async pin(workspaceId,pinned){
   if(!validUuid(workspaceId)||typeof pinned!=='boolean')fail('Invalid pin request.',400);
