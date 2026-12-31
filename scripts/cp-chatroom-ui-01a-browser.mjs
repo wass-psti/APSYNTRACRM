@@ -15,6 +15,7 @@ const fixture = base + "fixture.html";
 const generated = "frontend/apps/Chatroom/ui/generated/chatroom-react-host.";
 const assets = [
   "frontend/chatroom-host.js",
+  "frontend/board/presentation/loading.js",
   "frontend/workspace-identity.js",
   "frontend/apsyntra-styles.bundle.css",
   generated + "js",

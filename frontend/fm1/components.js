@@ -1,4 +1,4 @@
-import { renderBoardLoading } from "../board/presentation/loading.js";
+import { renderBoardLoading } from "../board/presentation/loading.js?v=cp-crm-splash-02";
 import { FM1_CONTRACT, FM1_NAVIGATION, FM1_SLA_TARGETS } from "./constants.js";
 import { fm1Store } from "./state.js";
 import { listFm1Drafts, saveFm1Draft, deleteFm1Draft } from "./draft-store.js";

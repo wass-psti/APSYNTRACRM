@@ -5102,6 +5102,10 @@ html body #app#app .shell > .sidebar.aps-sidebar .aps-sidebar-app-toggle {
  align-content: center;
  gap: .75rem;
 }
+.aps-first-render-status:has(> .apx-loader) {
+ display: block;
+ padding: 0;
+}
 .aps-first-render-frame:not([data-app-first-render="pending"]),
 .aps-first-render-frame:not([data-app-first-render="pending"]) > .aps-first-render-content {
  display: contents;
@@ -12639,7 +12643,6 @@ html[data-aps-monday-theme=dark] #app .main.aps-settings-shell .aps-settings .ac
 .aps-init{
  --aps-init-bg:#f8f9fc;--aps-init-text:#1a2036;--aps-init-muted:#5b6478;
  --aps-init-panel:#fff;--aps-init-line:#d9deea;--aps-init-action:#5b4cdb;--aps-init-on-action:#fff;
- --aps-a-violet:#7c4dff;--aps-a-blue:#1e8bff;--aps-a-mint:#1fddb0;
  position:fixed;inset:0;z-index:3000;display:grid;place-items:center;
  overflow:hidden;isolation:isolate;
  background:var(--aps-init-bg);color:var(--aps-init-text);
@@ -12653,9 +12656,12 @@ html[data-aps-monday-theme="dark"] .aps-init{
 .aps-init-content{position:relative;display:grid;justify-items:center;
  width:min(88vw,440px);text-align:center}
 
-/* Geometry on a 100-unit square, identical to apsyntra-logo.svg:
+/* The mark is shared with the in-app loader (board/presentation/loading.js), which
+   also loads this file inside the FuelTrans shadow root.
+   Geometry on a 100-unit square, identical to apsyntra-logo.svg:
    bar end (69.4,57) > left foot (18,83) > apex (50,17) > right foot (82,83). */
-.aps-init-mark{--s:88px;--w:calc(var(--s)*.17);position:relative;width:var(--s);height:var(--s)}
+.aps-init-mark{--aps-a-violet:#7c4dff;--aps-a-blue:#1e8bff;--aps-a-mint:#1fddb0;
+ --s:88px;--w:calc(var(--s)*.17);position:relative;width:var(--s);height:var(--s)}
 .aps-init-stroke{position:absolute;height:var(--w);border-radius:var(--w);
  overflow:hidden;isolation:isolate;transform-origin:calc(var(--w)/2) 50%}
 .aps-init-stroke i{display:block;width:100%;height:100%;border-radius:inherit;
@@ -12718,7 +12724,8 @@ html[data-aps-monday-theme="dark"] .aps-init{
 }
 
 /* Fatal module bootstrap failure — accessible recovery within the existing overlay. */
-.aps-init[data-phase="fatal"] :is(.aps-init-stroke i,.aps-init-hop,.aps-init-hop:after,.aps-init-status){animation:none}
+.aps-init[data-phase="fatal"] :is(.aps-init-stroke i,.aps-init-hop,.aps-init-status),
+.aps-init[data-phase="fatal"] .aps-init-hop:after{animation:none}
 .aps-init[data-phase="fatal"] .aps-init-status{position:static;margin-top:24px}
 .aps-init-recovery{margin:20px auto 0;padding:20px;max-width:420px;
  border:1px solid var(--aps-init-line);border-radius:14px;background:var(--aps-init-panel);
@@ -13431,49 +13438,36 @@ html[data-aps-monday-theme="dark"] .aps-init{
 }
 
 /* frontend/board-loading.css */
-/* Shared APSYNTRA CRM loading splash — light and dark reference. */
+/* Shared APSYNTRA CRM loading splash (CP-CRM-SPLASH-02). The animated mark and its
+   reduced-motion state come from initialization-core.css, so startup, boards and
+   every application show the same splash. */
 .apx-loader{
- --apx-bg:#f8f9fc;--apx-text:#1a2036;--apx-muted:#5b6478;
- --apx-track:#e3e6f0;--apx-accent:#5b4cdb;
+ --apx-bg:#f8f9fc;--apx-muted:#5b6478;
  box-sizing:border-box;display:flex;align-items:center;justify-content:center;
  flex:1;width:100%;min-height:calc(100dvh - 64px);
- background:var(--apx-bg);color:var(--apx-text);font-family:var(--aps-font-body);
+ background:var(--apx-bg);color:var(--apx-muted);font-family:var(--aps-font-body);
 }
 #app .shell .main-content:has(.apx-loader){padding:0;}
-.apx-loader__inner{
- display:flex;flex-direction:column;align-items:center;gap:22px;text-align:center;
+.apx-loader__inner{position:relative;display:grid;justify-items:center;text-align:center;
  animation:apx-in .3s ease-out .15s both;
 }
 /* TimeTracker entry feedback is visible immediately, even on a short read. */
 #app .aps-time-tracker-shell .apx-loader__inner{animation:none;}
-.apx-loader__logo{width:64px;height:64px;display:block;object-fit:contain;}
-.apx-loader__title{font-size:17px;font-weight:600;letter-spacing:.02em;margin:0 0 6px;color:var(--apx-text);}
-.apx-loader__title span{font-weight:400;color:var(--apx-muted);}
-.apx-loader__sub{font-size:13px;margin:0;color:var(--apx-muted);}
-.apx-loader__track{width:96px;height:3px;border-radius:2px;overflow:hidden;background:var(--apx-track);}
-.apx-loader__bar{
- width:40%;height:100%;border-radius:2px;background:var(--apx-accent);
- animation:apx-slide 1.3s cubic-bezier(.4,0,.2,1) infinite;
-}
+.apx-loader__title{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;
+ clip-path:inset(50%);white-space:nowrap;}
+/* Always available to assistive technology; visible only on an unusually long load. */
+.apx-loader__sub{position:absolute;top:calc(100% + 28px);margin:0;white-space:nowrap;
+ font-size:13px;font-weight:500;line-height:1.5;color:var(--apx-muted);
+ animation:apx-in .4s ease-out 5s both;}
 html[data-aps-monday-theme="dark"] .apx-loader,
-[data-theme="dark"] .apx-loader,.dark .apx-loader{
- --apx-bg:#10131c;--apx-text:#e8eaf2;--apx-muted:#9aa2b8;
- --apx-accent:#7c6ff0;--apx-track:#232838;
-}
-:host-context(html[data-aps-monday-theme="dark"]) .apx-loader{
- --apx-bg:#10131c;--apx-text:#e8eaf2;--apx-muted:#9aa2b8;
- --apx-accent:#7c6ff0;--apx-track:#232838;
-}
-.apx-loader[data-paused="true"] .apx-loader__bar{animation-play-state:paused;}
+[data-theme="dark"] .apx-loader,.dark .apx-loader{--apx-bg:#10131c;--apx-muted:#9aa2b8;}
+:host-context(html[data-aps-monday-theme="dark"]) .apx-loader{--apx-bg:#10131c;--apx-muted:#9aa2b8;}
+.apx-loader[data-paused="true"] :is(.aps-init-stroke i,.aps-init-hop),
+.apx-loader[data-paused="true"] .aps-init-hop:after{animation-play-state:paused;}
 .apx-loader[data-quality="low"] .apx-loader__inner{animation:none;}
-@keyframes apx-slide{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
 @keyframes apx-in{from{opacity:0}to{opacity:1}}
 @media(max-width:700px){.apx-loader{min-height:calc(100dvh - 128px);}}
-@media(prefers-reduced-motion:reduce){
- .apx-loader__inner{animation:none;}
- .apx-loader__bar{animation:none;width:100%;opacity:.5;}
-}
-@media(prefers-contrast:more){.apx-loader__track{outline:1px solid var(--apx-muted);}}
+@media(prefers-reduced-motion:reduce){.apx-loader__inner,.apx-loader__sub{animation:none;}}
 #app .aps-board-shell .aps-board-loading-error{
  display:flex;align-items:flex-start;gap:17px;
  padding:26px;

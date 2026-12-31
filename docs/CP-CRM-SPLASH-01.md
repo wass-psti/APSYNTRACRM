@@ -23,3 +23,14 @@ animate. The splash never delays readiness: it fades as soon as bootstrap finish
 - The startup phase is always exposed to assistive technology and becomes visible after 5 s.
 - Reduced motion shows the finished A, still, with the phase text.
 - The fatal recovery panel behaves as before, with theme colours.
+
+## CP-CRM-SPLASH-02 — one splash inside the app too
+
+`renderBoardLoading()` in `frontend/board/presentation/loading.js` draws the same mark for
+boards and applications; `showApplicationLoading(container)` is for application hosts that
+are still fetching their files. Do not add text-only "Loading X…" screens.
+
+- Every splash shares one clock, so a redraw continues the loop instead of restarting it.
+- FuelTrans (shadow root) loads `initialization-core.css` and `board-loading.css` itself.
+- Inventory slots the splash through its shadow root until its renderer is ready.
+- Small loading messages inside a page that is already open are unchanged.

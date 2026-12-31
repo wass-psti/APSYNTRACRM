@@ -1,4 +1,4 @@
-import {coordinatedApplication} from './application-first-render.js?v=cp-platform-initial-render-01b';
+import {coordinatedApplication} from './application-first-render.js?v=cp-platform-initial-render-01b-cp-crm-splash-02';
 import {intracomHref} from './intracom-route.js';
 import {INVENTORY_VIEWS,inventoryHref} from './inventory-route.js';
 import {projectLeadsHref} from './apps/ProjectLeads/navigation.js';

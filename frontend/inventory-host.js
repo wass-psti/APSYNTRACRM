@@ -1,3 +1,4 @@
+import {showApplicationLoading} from './board/presentation/loading.js?v=cp-crm-splash-02';
 import { WORK_MANAGEMENT_WORKSPACE_ID } from './workspace-identity.js';
 import {parseInventoryView} from './inventory-route.js';
 export {INVENTORY_SECTION,INVENTORY_ROUTE} from './inventory-route.js';
@@ -15,10 +16,13 @@ async function loadRenderer(container,signal) {
     signal.addEventListener('abort',abort,{once:true});if(signal.aborted)abort();
   });
   const target=container.ownerDocument.createElement('div');
-  shadow.replaceChildren(link,target);
+  // The splash sits in the light DOM, so the CRM stylesheet draws it through a slot.
+  showApplicationLoading(container);
+  shadow.replaceChildren(link,container.ownerDocument.createElement('slot'));
   await ready;
   const url=new URL('./inventory-generated/inventory-host.js?v=cp-inv-crm-02a3-cp-crm-app-sidebar-01j-cp-crm-interaction-perf-01c-cp-global-refresh-02f',import.meta.url).href;
   const {mountInventory}=await import(/* @vite-ignore */ url);
+  if(!signal.aborted){container.replaceChildren();shadow.replaceChildren(link,target);}
   return {target,mountInventory};
 }
 export function createInventoryHostSync({load=loadRenderer}={}) {
@@ -28,6 +32,7 @@ export function createInventoryHostSync({load=loadRenderer}={}) {
     previous?.controller.abort();
     try{previous?.mounted?.dispose();}catch(error){console.error('[Inventory] disposal failed',error);}
     previous?.container?.shadowRoot?.replaceChildren();
+    previous?.container?.querySelector?.(':scope > .apx-loader')?.remove();
   }
   function sync({container,auth,api,userId,workspaceId,onViewChange}={}) {
     if(!container||!auth?.isSignedIn||auth.userId!==userId||workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID||typeof api?.rpc!=='function'){dispose();return Promise.resolve(false);}

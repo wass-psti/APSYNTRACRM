@@ -42,7 +42,9 @@ export function syncFuelTrans({container,auth,api,boardId,workspaceId,userId,rou
  const createFormStyles=document.createElement('link');createFormStyles.rel='stylesheet';
  createFormStyles.href=new URL('./fueltrans/create-form33.css?v=cp-ft-batch-20261219',import.meta.url).href;
  const loaderStyles=document.createElement('link');loaderStyles.rel='stylesheet';
- loaderStyles.href=new URL('./board-loading.css',import.meta.url).href;
+ loaderStyles.href=new URL('./board-loading.css?v=cp-crm-splash-02',import.meta.url).href;
+ const loaderMarkStyles=document.createElement('link');loaderMarkStyles.rel='stylesheet';
+ loaderMarkStyles.href=new URL('./initialization-core.css?v=cp-crm-splash-02',import.meta.url).href;
  const layoutStyles=document.createElement('link');layoutStyles.rel='stylesheet';
  layoutStyles.href=new URL('./fueltrans/layout39.css?v=cp-ft-layout-ticketid-39b-20261216',import.meta.url).href;
  const shellStyles=document.createElement('link');shellStyles.rel='stylesheet';
@@ -53,7 +55,7 @@ export function syncFuelTrans({container,auth,api,boardId,workspaceId,userId,rou
  adminStyles.href=new URL('./fueltrans/administration39.css',import.meta.url).href;
  const ui27Styles=document.createElement('link');ui27Styles.rel='stylesheet';
  ui27Styles.href=new URL('./fueltrans/ui27.css?v=cp-ft-ui-28-20261225',import.meta.url).href;
- const root=document.createElement('div');root.className='ft-root';shadow.append(stylesheet,referenceStyles,operationalStyles,stationStyles,reconcileStyles,queueStyles,analyticsStyles,rolesStyles,motionStyles,createFormStyles,stationModalStyles,layoutStyles,clientBrandStyles,shellStyles,loaderStyles,adminStyles,ui27Styles,root);container.replaceChildren(element);
+ const root=document.createElement('div');root.className='ft-root';shadow.append(stylesheet,referenceStyles,operationalStyles,stationStyles,reconcileStyles,queueStyles,analyticsStyles,rolesStyles,motionStyles,createFormStyles,stationModalStyles,layoutStyles,clientBrandStyles,shellStyles,loaderMarkStyles,loaderStyles,adminStyles,ui27Styles,root);container.replaceChildren(element);
  const appBase=base||('#/boards/'+boardId+'/fueltrans');
  const context={auth,api,boardId,workspaceId,userId,onMutation,
   isCurrent:()=>element.isConnected&&auth.userId===userId&&

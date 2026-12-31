@@ -1213,6 +1213,10 @@ html body #app#app .shell > .sidebar.aps-sidebar .aps-sidebar-app-toggle {
  align-content: center;
  gap: .75rem;
 }
+.aps-first-render-status:has(> .apx-loader) {
+ display: block;
+ padding: 0;
+}
 .aps-first-render-frame:not([data-app-first-render="pending"]),
 .aps-first-render-frame:not([data-app-first-render="pending"]) > .aps-first-render-content {
  display: contents;

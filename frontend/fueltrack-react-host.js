@@ -1,3 +1,5 @@
+import { renderBoardLoading } from "./board/presentation/loading.js?v=cp-crm-splash-02";
+
 const REACT_HOST_VERSION =
   "cp-ft-delete-01a4-20261218-cp-ft-user-own-refueling-01a3-20261219-cp-ft-monday-parity-01-20261223-cp-ft-required-receipt-01a-cp-ft-monday-parity-02-20261223-cp-global-refresh-02i-cp-ft-submit-binding-01";
 const REACT_HOST_URL = new URL(
@@ -11,8 +13,8 @@ const REACT_STYLESHEET_URL = new URL(
 
 export const FUELTRACK_REACT_HOST_MARKUP =
   '<div id="fueltrack-react-host" data-fueltrack-react-mount>' +
-  '<div class="aps-board-loading" role="status" aria-live="polite">' +
-  "<span>Loading FuelTrack+…</span></div></div>";
+  renderBoardLoading() +
+  "</div>";
 
 function loadFuelTrackReactStylesheet(container) {
   const documentRef = container?.ownerDocument;
