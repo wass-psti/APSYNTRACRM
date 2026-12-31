@@ -50,9 +50,12 @@ export type ItemActions = {
   copyLink?: () => Promise<void>;
   archive?: () => void;
   remove?: () => void;
-  previous?: (() => void) | null;
-  next?: (() => void) | null;
+  /** The rows above and below, in the order the board shows them. */
+  previous?: ((view: StepView) => void) | null;
+  next?: ((view: StepView) => void) | null;
 };
+/** What stays the same while going through rows: panel or modal, and its width. */
+export type StepView = {expanded: boolean; width: number | null};
 export type BoardUpdatesProps = {
   loadDirectory?: () => Promise<(MentionSource & {canEdit: boolean}) | null>;
   setItemMember?: (userId: string, member: boolean) => Promise<string[]>;
@@ -60,6 +63,12 @@ export type BoardUpdatesProps = {
   toast?: ToastHost;
   item?: ItemActions;
   startExpanded?: boolean;
+  startWidth?: number | null;
+  /** The arrow that opened this row keeps the focus, so it can be pressed again. */
+  startFocus?: "previous" | "next" | null;
+  /** Text typed for this item earlier and not posted yet. */
+  initialDraft?: BoardUpdateNode | null;
+  keepDraft?: (document: BoardUpdateNode | null) => void;
   onChecklist?: () => void;
   /** Board Discussion: the same panel for a whole board, without item tabs, files or members. */
   discussion?: boolean;
@@ -143,7 +152,8 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   }
   const [readError, setReadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [draft, setDraft] = useState("");
+  const [kept]=useState<BoardUpdateDocument|null>(()=>{try{return props.initialDraft?normalizeBoardUpdateDocument(props.initialDraft):null;}catch{return null;}});
+  const [draft, setDraft] = useState(kept?.plainText??"");
   const [mentions,setMentions]=useState<MentionPerson[]>([]),[mentionTrigger,setMentionTrigger]=useState(0);
   const [focusEntry,setFocusEntry]=useState<UpdateEntry|null>(null);
   const [focusError,setFocusError]=useState(false);
@@ -155,8 +165,8 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const [managementBusy,setManagementBusy]=useState(false);
   const savedFilterRef=useRef(savedOnly);savedFilterRef.current=savedOnly;
   const managementInFlight=useRef(false);
-  const [formatMode, setFormatMode] = useState(false);
-  const [richDraft, setRichDraft] = useState<BoardUpdateDocument | null>(null);
+  const [formatMode, setFormatMode] = useState(!!kept);
+  const [richDraft, setRichDraft] = useState<BoardUpdateDocument | null>(kept);
   const richDraftRef=useRef(richDraft);richDraftRef.current=richDraft;
   const [selectedFiles,setSelectedFiles]=useState<SelectedUpdateFile[]>([]);
   const selectedRef=useRef(selectedFiles);selectedRef.current=selectedFiles;
@@ -178,7 +188,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const richHost = useRef<RichHost | null>(null);
   const composer=useRef<HTMLFormElement>(null);
   const directoryRef=useRef(directory);directoryRef.current=directory;
-  const initialRichDocument = useRef<BoardUpdateNode | undefined>(undefined);
+  const initialRichDocument = useRef<BoardUpdateNode | undefined>(kept?.document);
   const openMentionsNext=useRef(false);
   const checkInFlight = useRef(false);
   const composerLocked = useRef(false);
@@ -194,13 +204,23 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const [scheduleLocked,setScheduleLocked]=useState(false),[scheduleRevision,setScheduleRevision]=useState(0);
   const [expanded, setExpanded] = useState(!!props.startExpanded);
   useEffect(()=>{if(props.startExpanded)props.expand(true);},[]);
-  const [drawerWidth,setDrawerWidth]=useState<number|null>(null);
+  const [drawerWidth,setDrawerWidth]=useState<number|null>(props.startWidth??null);
   const drag=useRef<{x:number;width:number}|null>(null);
   const resize=(width:number)=>{
     const upper=Math.max(420,Math.floor(Math.min(window.innerWidth-48,1100)/20)*20);
     const next=Math.max(420,Math.min(upper,Math.round(width/20)*20));
     setDrawerWidth(next);props.resize(next);
   };
+  // "Next task": the board's own word for a row, without its capital ("PO" stays "PO").
+  const rowWord=(props.item?.noun||"item").replace(/\b\p{Lu}(?=\p{Ll}+\b)/gu,letter=>letter.toLowerCase());
+  function step(direction:"previous"|"next"){
+    const go=props.item?.[direction];
+    if(!go||busy||!props.current())return;
+    const files=selectedRef.current.length>0;
+    if(files&&!window.confirm("The files you added are not posted yet. Leave them and open the other "+rowWord+"?"))return;
+    props.keepDraft?.(files?null:richDraftRef.current?.document??null);
+    go({expanded,width:drawerWidth});
+  }
   const inFlight = useRef(false);
   const historyInFlight = useRef(false);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -388,7 +408,8 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
 
   useEffect(() => {
     if (!props.current()) return;
-    closeButton.current?.focus({ preventScroll: true });
+    const arrow=props.startFocus&&closeButton.current?.parentElement?.querySelector<HTMLButtonElement>('[data-bu-step="'+props.startFocus+'"]:not(:disabled)');
+    (arrow||closeButton.current)?.focus({ preventScroll: true });
   }, [props]);
   useEffect(() => {
     let alive = true;
@@ -434,7 +455,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
         ...snapshot, updates: entries, totalCount: undefined
       };
       setSnapshot(next);
-      setDraft("");setFormatMode(false);setRichDraft(null);setRichError("");setLinkApply(null);setSelectedFiles([]);setMentions([]);setUploadProgress(undefined);requestId.current=null;stagedMayExist.current=false;safeToClean.current=false;setUncertain(false);
+      props.keepDraft?.(null);setDraft("");setFormatMode(false);setRichDraft(null);setRichError("");setLinkApply(null);setSelectedFiles([]);setMentions([]);setUploadProgress(undefined);requestId.current=null;stagedMayExist.current=false;safeToClean.current=false;setUncertain(false);
       setFeedback("");setTab("updates");props.onChecklist?.();
       // A write receipt proves the new update, not the total under concurrency.
       // Refresh the count from a signed read, without discarding loaded history.
@@ -525,10 +546,10 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
       onKeyDown={event=>{if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();resize(event.currentTarget.parentElement!.getBoundingClientRect().width+(event.key==="ArrowLeft"?40:-40));}}}/>}
     <header className={"bu-header"+(expanded?" is-modal":"")}>
       <button ref={closeButton} type="button" className="bu-icon" aria-label={props.discussion?"Close discussion":"Close item updates"} title="Close" onClick={props.close}><X size={20} aria-hidden="true" /></button>
-      {expanded&&(props.item?.previous!==undefined||props.item?.next!==undefined)&&<span className="bu-item-steps">
-        <button type="button" className="bu-icon" aria-label="Previous item" title="Previous item" disabled={!props.item?.previous||busy} onClick={()=>props.item?.previous?.()}><ChevronUp size={19} aria-hidden="true"/></button>
-        <button type="button" className="bu-icon" aria-label="Next item" title="Next item" disabled={!props.item?.next||busy} onClick={()=>props.item?.next?.()}><ChevronDown size={19} aria-hidden="true"/></button></span>}
       <h2 id="board-updates-title">{props.title}</h2>
+      {!props.discussion&&(props.item?.previous!==undefined||props.item?.next!==undefined)&&<span className="bu-item-steps">
+        <button type="button" className="bu-icon" data-bu-step="previous" aria-label={"Previous "+rowWord} title={"Previous "+rowWord} disabled={!props.item?.previous||busy} onClick={()=>step("previous")}><ChevronUp size={19} aria-hidden="true"/></button>
+        <button type="button" className="bu-icon" data-bu-step="next" aria-label={"Next "+rowWord} title={"Next "+rowWord} disabled={!props.item?.next||busy} onClick={()=>step("next")}><ChevronDown size={19} aria-hidden="true"/></button></span>}
       {directory&&!props.discussion&&<button type="button" className="bu-members" aria-label={"Item members, "+members.length} title="Item members" onClick={()=>setMembersOpen(true)}>
         {members.length?<>{members.slice(0,3).map(person=><BoardAvatar key={person.id} id={person.id} name={person.label} path={person.avatarPath} size="small"/>)}{members.length>3&&<span className="bu-avatar bu-avatar-small bu-avatar-more">+{members.length-3}</span>}</>:<UserPlus size={18} aria-hidden="true"/>}</button>}
       {!props.discussion&&<div className="bu-item-menu" ref={itemMenuHolder}>

@@ -27840,7 +27840,14 @@ function hw({ editor: e, match: t, source: n, handler: r, close: i }) {
 		}];
 		return {
 			people: pw(u.people, t.query),
-			teams: n.filter((t) => (!e || fw(t.label).includes(e)) && (t.id === "board" ? u.people.some((e) => !e.self) : u.people.some((e) => !e.self && u.itemMembers.includes(e.id))))
+			teams: n.filter((t) => (!e || fw(t.label).includes(e)) && (t.id === "board" ? u.people.some((e) => !e.self) : u.people.some((e) => !e.self && u.itemMembers.includes(e.id)))).concat((u.teams ?? []).filter((e) => pw([{
+				id: e.id,
+				label: e.label
+			}], t.query).length && u.people.some((t) => !t.self && e.members.includes(t.id))).map((e) => ({
+				id: e.id,
+				label: e.label,
+				team: !0
+			})))
 		};
 	}, [u, t.query]), p = (0, _.useMemo)(() => [...d, ...f], [d, f]);
 	(0, _.useEffect)(() => o(0), [t.query, u]);

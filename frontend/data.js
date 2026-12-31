@@ -198,7 +198,7 @@ const BOARD_READ_RPC=new Set([
  'timetracker_ot_snapshot','timetracker_attendance_capabilities',
  'timetracker_board_private_snapshot','timetracker_team_directory_snapshot',
  // Organizational snapshot and canonical department projections are signed reads.
- 'apsyntra_org_teams_snapshot','apsyntra_teams_snapshot','wm_board_invite_bulk_preview',
+ 'apsyntra_org_teams_snapshot','apsyntra_teams_snapshot','apsyntra_teams_v2','apsyntra_team_boards_v1','apsyntra_person_card_v1','wm_board_invite_bulk_preview',
  'timetracker_employee_department_directory_snapshot',
  'timetracker_gps_snapshot','timetracker_monitor_snapshot',
  // Existing read-only native application search and detail contracts.
@@ -294,7 +294,7 @@ const DOMAIN_MUTATION_RPC=new Set([
  'wm_board_view_mutate_v2','wm_board_view_prefs_set_v2','wm_board_subitem_columns_mutate_v1','wm_board_subitem_update_mutate_v1',
  'wm_board_file_comment_mutate_v1','wm_board_file_comment_mutate_v2','wm_board_item_member_set_v1','wm_board_discussion_post_v1','wm_board_discussion_manage_v1','wm_board_discussion_mark_v1',
  'wm_board_update_reply_post_v1','wm_board_update_reply_rich_v1','wm_board_update_reaction_set_v1','wm_board_update_seen_batch_v1','wm_board_update_reply_mentions_v1','wm_board_update_mention_read_v1',
- 'apsyntra_org_teams_change','frt_update_company_profile_v2',
+ 'apsyntra_org_teams_change','apsyntra_team_change_v2','frt_update_company_profile_v2',
  'mrh_capture_forex_board_fx','mrh_capture_latest_fx','mrh_procurement_apply',
  // This catalog RPC lazily initializes the existing department catalog.
  // It is VOLATILE in production and must not receive read retries/coalescing.

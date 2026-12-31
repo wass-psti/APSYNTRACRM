@@ -6,7 +6,7 @@ const id=n=>'a0000000-0000-4000-8000-00000000000'+n;
 const people=[{id:id(1),name:'Ana',department:'Engineering',jobTitle:'Lead',workspaceRole:'admin'},{id:id(2),name:'Ben',department:null,jobTitle:null,workspaceRole:'member'}];
 const catalog=[{id:id(8),name:'Engineering',kind:'department',count:1},{id:id(9),name:'OJT',kind:'internship',count:0}];
 const panel=(page,rest)=>renderTeamsPanel({people,departments:['Engineering','OJT'],catalog,renderAvatar:()=>'',actorId:id(2),page,...rest});
-const controls=html=>(html.match(/<(?:input|select|button|textarea|form)\b[^>]*>/g)||[]).filter(tag=>!tag.includes('data-aps-ws-teams-search'));
+const controls=html=>(html.match(/<(?:input|select|button|textarea|form)\b[^>]*>/g)||[]).filter(tag=>!/data-aps-ws-teams-search|data-action="teams-open"/.test(tag));
 test('people who are not admins can read every Teams page and change nothing',()=>{
  for(const page of ['departments','roles']){
   const html=panel(page,{canManage:false,canManageRoles:false});

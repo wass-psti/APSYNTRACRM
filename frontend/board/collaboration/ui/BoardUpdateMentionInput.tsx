@@ -8,7 +8,8 @@ import {MENTION_ID} from "./board-update-document";
 /** Someone who can be mentioned here. The list only ever holds people with
  * access to the same board; the server checks every recipient again. */
 export type MentionOption={id:string;label:string;title?:string;avatarPath?:string|null;self?:boolean};
-export type MentionSource={people:MentionOption[];itemMembers:string[];itemNoun?:string};
+export type MentionTeam={id:string;label:string;members:string[]};
+export type MentionSource={people:MentionOption[];itemMembers:string[];itemNoun?:string;teams?:MentionTeam[]};
 export type MentionMatch={query:string;from:number;to:number};
 
 export const mentionNode=Node.create({
@@ -65,7 +66,8 @@ export function BoardMentionList({editor,match,source,handler,close}:{
   const words=fold(match.query);
   const everyone:Row[]=[{id:"board",label:"Everyone on this board",team:true},{id:"item",label:"Everyone on this "+(data.itemNoun||"item"),team:true}];
   return {people:matchingPeople(data.people,match.query) as Row[],teams:everyone.filter(team=>
-   (!words||fold(team.label).includes(words))&&(team.id==="board"?data.people.some(p=>!p.self):data.people.some(p=>!p.self&&data.itemMembers.includes(p.id))))};
+   (!words||fold(team.label).includes(words))&&(team.id==="board"?data.people.some(p=>!p.self):data.people.some(p=>!p.self&&data.itemMembers.includes(p.id)))).concat(
+   (data.teams??[]).filter(team=>matchingPeople([{id:team.id,label:team.label}],match.query).length&&data.people.some(p=>!p.self&&team.members.includes(p.id))).map(team=>({id:team.id,label:team.label,team:true})))};
  },[data,match.query]);
  const rows=useMemo(()=>[...people,...teams],[people,teams]);
  useEffect(()=>setActive(0),[match.query,data]);

@@ -123,7 +123,12 @@ html[data-aps-monday-theme=dark] body>.board-updates-backdrop>.board-updates-dra
 .board-updates-drawer .bu-header{gap:4px;min-height:60px;padding:10px 16px 4px;border-bottom:0}
 .board-updates-drawer .bu-header h2{padding-inline:4px;font:600 22px/1.3 Poppins,Figtree,system-ui,sans-serif}
 .board-updates-drawer .bu-header .bu-icon{width:34px;height:34px;min-width:34px;min-height:34px;border:0;border-radius:4px}
-.board-updates-drawer .bu-item-steps{display:inline-flex}
+.board-updates-drawer .bu-item-steps{display:inline-flex;flex:none;gap:6px;margin-inline-end:6px;padding-inline-end:10px;border-inline-end:1px solid var(--bu-line)}
+.board-updates-drawer .bu-item-steps .bu-icon{border:1px solid var(--bu-line)}
+.board-updates-drawer .bu-item-steps .bu-icon:disabled{opacity:.4;cursor:default}
+.bu-mention[data-person-id]{cursor:pointer;border-radius:3px}
+.bu-mention[data-person-id]:hover{text-decoration:underline}
+.bu-mention[data-person-id]:focus-visible{outline:2px solid var(--bu-accent,#0073ea);outline-offset:1px}
 .board-updates-drawer .bu-members{display:inline-flex;align-items:center;min-height:34px;padding:2px 6px;border:0;border-radius:17px;background:transparent;color:var(--bu-muted);cursor:pointer}
 .board-updates-drawer .bu-members:hover{background:var(--bu-hover)}
 .board-updates-drawer .bu-members .bu-avatar{box-shadow:0 0 0 2px var(--bu-bg)}
@@ -436,8 +441,7 @@ body>.board-updates-backdrop.bu-expanded{align-items:flex-end;justify-content:ce
 body>.board-updates-backdrop.bu-expanded>.board-updates-drawer{width:100%;max-width:none;height:100%;border-radius:12px 12px 0 0}
 .board-updates-drawer .bu-header.is-modal{padding:18px 24px 6px}
 .board-updates-drawer .bu-header.is-modal>h2{order:0;flex:1;padding-inline:0}
-.board-updates-drawer .bu-header.is-modal>.bu-item-steps{order:1;gap:6px;margin-inline-end:10px;padding-inline-end:12px;border-inline-end:1px solid var(--bu-line)}
-.board-updates-drawer .bu-header.is-modal>.bu-item-steps .bu-icon{border:1px solid var(--bu-line)}
+.board-updates-drawer .bu-header.is-modal>.bu-item-steps{order:1}
 .board-updates-drawer .bu-header.is-modal>:is(.bu-members,.bu-item-menu){order:2}
 .board-updates-drawer .bu-header.is-modal>.bu-expand{order:3}
 .board-updates-drawer .bu-header.is-modal>.bu-icon:first-child{order:4}

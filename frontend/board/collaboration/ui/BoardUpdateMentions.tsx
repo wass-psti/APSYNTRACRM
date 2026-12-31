@@ -4,7 +4,7 @@ export type MentionPerson={id:string;label:string;kind?:"person"|"team"};
 export type MentionDirectory=(query:string)=>Promise<MentionPerson[]>;
 export function MentionLabels({people}:{people?:MentionPerson[]}){
  if(!people?.length)return null;
- return <div className="bu-mention-labels" aria-label="Mentioned people">{people.map(person=><span key={(person.kind??"person")+person.id}>@{person.label}</span>)}</div>;
+ return <div className="bu-mention-labels" aria-label="Mentioned people">{people.map(person=><span key={(person.kind??"person")+person.id} {...(person.kind==="team"?{}:{"data-person-id":person.id,tabIndex:0,role:"button","aria-haspopup":"dialog" as const})}>@{person.label}</span>)}</div>;
 }
 export function BoardMentionPicker({people,onChange,find,disabled,trigger=0}:{
  people:MentionPerson[];onChange:(people:MentionPerson[])=>void;find:MentionDirectory;disabled:boolean;trigger?:number;

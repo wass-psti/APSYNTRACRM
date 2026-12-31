@@ -571,7 +571,7 @@ export function mountSidebarTools(host) {
 }
 
 // ---------------------------------------------------------------- account menu
-export function accountMenuMarkup({name, email, workspace, teams, department='', avatarSrc, initials, theme}) {
+export function accountMenuMarkup({name, email, workspace, department='', avatarSrc, initials, theme}) {
   return '<div class="aps-account-menu" role="menu" aria-label="Account" data-account-menu>' +
     '<div class="aps-account-head"><span class="aps-account-avatar" aria-hidden="true">' +
       (avatarSrc ? '<img alt="" src="' + esc(avatarSrc) + '">' : esc(initials || '?')) + '</span>' +
@@ -581,7 +581,7 @@ export function accountMenuMarkup({name, email, workspace, teams, department='',
       ICONS.team + '<span><small>Organizational department</small><span data-account-department-label>'+esc(department)+'</span></span></div>' +
     '<div class="aps-account-section"><p class="aps-account-label">Account</p>' +
       ('<a role="menuitem" href="#/settings" data-account-item data-action="profile-settings-open">' + ICONS.user + '<span>My profile and settings</span></a>') +
-      (teams ? ('<a role="menuitem" href="#/user-role-management" data-account-item>' + ICONS.team + '<span>Teams</span></a>') : '') +
+      ('<button type="button" role="menuitem" data-action="teams-open" data-account-item>' + ICONS.team + '<span>Teams</span></button>') +
       ('<button type="button" role="menuitem" data-action="ws01-open" data-account-item>' + ICONS.workspace + '<span>Switch workspace</span></button>') +
     '</div>' +
     '<div class="aps-account-section"><p class="aps-account-label" id="aps-account-theme-label">Theme</p>' +
@@ -623,7 +623,7 @@ export function mountAccountMenu(host, {getTheme, setTheme}) {
     const wrap = doc.createElement('div');
     wrap.innerHTML = accountMenuMarkup({
       name: data.accountName, email: data.accountEmail, workspace: data.accountWorkspace,
-      teams: data.accountTeams === 'true', department: data.accountDepartment || '',
+      department: data.accountDepartment || '',
       avatarSrc: img && !img.hidden && img.getAttribute('src') ? img.getAttribute('src') : '',
       initials: trigger.querySelector('[data-avatar-initials]')?.textContent || '',
       theme: getTheme()

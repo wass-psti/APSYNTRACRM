@@ -486,7 +486,7 @@ try{
   assert.equal((await page.evaluate(()=>window.fixture.mentionStats())).mentionCalls,0);
   await editor.click();
   await richEditor.waitFor();await richEditor.pressSequentially('Hello @');
-  await dialog.getByRole('button',{name:'@Fixture Recipient'}).click();
+  await dialog.locator('.bu-mention-picker').getByRole('button',{name:'@Fixture Recipient'}).click();
   await dialog.getByLabel('Selected mentions').getByText('@Fixture Recipient').waitFor();
   await post.click();
   await dialog.locator('.bu-card').first().getByLabel('Mentioned people').getByText('@Fixture Recipient').first().waitFor();

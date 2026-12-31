@@ -119,9 +119,9 @@ for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
   assert.deepEqual(await shown(0),['bu-row-filled']);
   if(width>700){
    await drawer.getByRole('button',{name:'Open as modal'}).click();
-   await drawer.getByRole('button',{name:'Next item',exact:true}).click();
+   await drawer.locator('[data-bu-step="next"]').click();
    await page.locator('.bu-expanded #board-updates-title').getByText('Item 2',{exact:true}).waitFor();
-   assert.equal(await drawer.getByRole('button',{name:'Previous item',exact:true}).isEnabled(),true);
+   assert.equal(await drawer.locator('[data-bu-step="previous"]').isEnabled(),true);
    await drawer.getByText('First',{exact:true}).waitFor();await shot('expanded');
   }
   await drawer.getByRole('button',{name:'Close item updates'}).click();await drawer.waitFor({state:'hidden'});

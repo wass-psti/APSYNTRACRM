@@ -1,0 +1,26 @@
+/* CP-WS-TEAMS-14: the contact card on @mentions and team members. */
+.aps-person-card{--p-bg:#fff;--p-text:#323338;--p-muted:#676879;--p-line:#d0d4e4;--p-hover:#f0f3ff;--p-accent:#0073ea;position:fixed;z-index:100700;box-sizing:border-box;width:min(350px,calc(100vw - 16px));overflow:hidden;border-radius:8px;
+ background:var(--p-bg);color:var(--p-text);font:400 14px/1.45 Figtree,Roboto,system-ui,sans-serif;text-align:left;box-shadow:0 6px 24px rgba(29,38,78,.3)}
+html[data-aps-monday-theme="dark"] .aps-person-card{--p-bg:#30324e;--p-text:#d5d8df;--p-muted:#b3b7ca;--p-line:#4b4e69;--p-hover:#3a3d5c;--p-accent:#7cb7ff}
+.aps-person-card *{box-sizing:border-box}
+.aps-person-card :is(p,ul){margin:0;padding:0;list-style:none}
+.aps-person-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.aps-person-top{display:flex;gap:18px;padding:18px}
+.aps-person-top>div{flex:1;min-width:0}
+.aps-person-top strong{display:block;color:inherit;font-size:18px;font-weight:500;line-height:1.35;overflow-wrap:anywhere}
+.aps-person-top p{margin-top:4px;color:var(--p-muted);overflow-wrap:anywhere}
+.aps-person-card .aps-person-time{display:flex;align-items:center;gap:6px;color:var(--p-text)}
+.aps-person-photo{position:relative;display:grid;place-items:center;flex:none;width:88px;height:88px;overflow:hidden;border-radius:50%;background:#0073ea;color:#fff;font-size:28px;font-weight:500}
+.aps-person-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.aps-person-role{display:inline-block;margin-top:8px;padding:2px 9px;border-radius:4px;background:#cce5ff;color:#003a75;font-size:14px}
+.aps-person-card .aps-person-more{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:42px;border:0;border-top:1px solid var(--p-line);background:transparent;color:inherit;font:inherit;cursor:pointer}
+.aps-person-card .aps-person-more:hover{background:var(--p-hover)}
+.aps-person-card button:focus-visible{outline:2px solid var(--p-accent);outline-offset:-2px}
+.aps-person-contact{border-top:1px solid var(--p-line)}
+.aps-person-card .aps-person-contact{padding:8px 10px 10px 18px}
+.aps-person-contact li{display:flex;align-items:center;gap:10px;min-height:44px}
+.aps-person-contact svg{flex:none;color:var(--p-muted)}
+.aps-person-contact .is-empty{color:var(--p-muted)}
+.aps-person-value{flex:1;min-width:0;overflow-wrap:anywhere;user-select:text}
+.aps-person-contact button{flex:none;min-width:66px;min-height:32px;border:0;border-radius:4px;background:#0073ea;color:#fff;font:inherit;cursor:pointer}
+.aps-person-contact button:hover{background:#0060b9}
