@@ -226,7 +226,7 @@ try {
   }
   // Separate genuine signed ordinary Requestor on a mobile viewport. Verify
   // peer name resolution without altering any approval or financial state.
-  const mobileContext=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  const mobileContext=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,acceptDownloads:true,serviceWorkers:'block'});
   await mobileContext.route('**/*',r=>[origin,api].includes(new URL(r.request().url()).origin)?r.continue():r.abort());
   const mobilePage=await mobileContext.newPage();mobilePage.setDefaultTimeout(25000);
   await mobilePage.goto(origin+'/#/login',{waitUntil:'domcontentloaded'});
@@ -477,8 +477,29 @@ try {
         await editor.waitFor();
         for(const name of index===0?['individual.pdf','shared-batch.pdf']:['shared-batch.pdf']){
           const receipt=editor.locator('.frt-inline-files li').filter({has:page.getByText(name,{exact:true})});
-          const [file]=await Promise.all([page.waitForEvent('download'),receipt.getByRole('button',{name:'Download',exact:true}).click()]);
-          assert.deepEqual(await readFile(await file.path()),name==='individual.pdf'?individual:shared);
+          const readTrace=[];
+          const onReceiptResponse=async response=>{
+            const url=new URL(response.url());
+            if(url.origin===api&&url.pathname.startsWith('/storage/v1/object/authenticated/frt-attachments/')){
+              readTrace.push({status:response.status(),method:response.request().method()});
+            }
+          };
+          page.on('response',onReceiptResponse);
+          try{
+            await receipt.waitFor({state:'visible'});
+            const button=receipt.getByRole('button',{name:'Download',exact:true});
+            const [file]=await Promise.all([page.waitForEvent('download'),button.click()]);
+            assert.deepEqual(await readFile(await file.path()),name==='individual.pdf'?individual:shared);
+            console.log('STAGING PASS:',lane,'request',index+1,name,'exact bytes');
+          }catch(error){
+            const state=await editor.evaluate(node=>({
+              alert:node.querySelector('[role=alert]')?.textContent?.slice(0,250)||'',
+              mounted:node.isConnected,
+              pendingDownloads:[...node.querySelectorAll('button')].filter(b=>b.disabled&&/Download/i.test(b.textContent||'')).length
+            })).catch(()=>({mounted:false}));
+            console.error('STAGING BATCH DOWNLOAD DIAGNOSTIC',JSON.stringify({lane,index,name,readTrace,state}));
+            throw error;
+          }finally{page.off('response',onReceiptResponse);}
         }
         await editor.getByRole('button',{name:'Cancel',exact:true}).click();
         await editor.waitFor({state:'detached'});
