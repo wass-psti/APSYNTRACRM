@@ -58,7 +58,7 @@ on:
       - "sql/tests/cp-frt-activity-actor-names-01-*.sql"
       - "supabase/migration-candidates/cp-frt-liquidation-outstanding-01.sql"
       - "supabase/migration-candidates/cp-frt-register-facets-02b.sql"
-      - "sql/tests/cp-frt-register-facets-02b-disposable.sql"
+      - "sql/tests/cp-frt-register-facets-02b-*.sql"
       - "frontend/tests/frt-register-source-map.test.mjs"
       - "supabase/migrations/20261230182127_cp_frt_liquidation_outstanding_01.sql"
       - "sql/tests/cp-frt-liquidation-outstanding-01-*.sql"

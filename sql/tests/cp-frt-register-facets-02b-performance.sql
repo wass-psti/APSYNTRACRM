@@ -1,0 +1,84 @@
+-- CP-FRT-PARITY-02B performance gate, synthetic disposable records only.
+BEGIN;
+INSERT INTO public.frt_requests(workspace_id,company_id,requestor_id,voucher_no,title,department,fund_source,
+ date_needed,description,total_amount,created_at,status)
+SELECT '00000000-0000-4000-8000-000000000001',c.id,
+ CASE WHEN i<=9980 THEN '00000000-0000-4000-8000-000000000051'::uuid ELSE '00000000-0000-4000-8000-000000000052'::uuid END,
+ 'QA-PERF-'||gen_random_uuid(),'QA-FACET-PERF '||i,'IT',
+ CASE WHEN i<=9980 THEN 'PSTI - CASH IN BANK' ELSE 'WASS - CASH IN BANK' END,
+ current_date,'Disposable 10k filter test',100,now()-i*interval '1 second','PENDING_APPROVAL'
+FROM generate_series(1,10000) i CROSS JOIN public.frt_companies c
+WHERE c.workspace_id='00000000-0000-4000-8000-000000000001' AND c.code='PSTI';
+ANALYZE public.frt_requests;
+
+SET LOCAL ROLE authenticated;
+DO $perf$
+DECLARE w uuid:='00000000-0000-4000-8000-000000000001';
+ requester uuid:='00000000-0000-4000-8000-000000000052';
+ a uuid; page_limit integer; round integer; started timestamptz; old_receipt jsonb; new_receipt jsonb;
+ old_time numeric; new_time numeric; old_ms numeric[]; new_ms numeric[];
+ old_med numeric; new_med numeric; old_p95 numeric; new_p95 numeric; label text;
+ plan jsonb; selective jsonb;
+ selective_ms numeric[]; full_ms numeric[]; select_med numeric; full_med numeric;
+BEGIN
+ FOREACH a IN ARRAY ARRAY['00000000-0000-4000-8000-000000000051'::uuid,requester] LOOP
+  PERFORM set_config('request.jwt.claim.sub',a::text,true);
+  label:=CASE WHEN a=requester THEN 'requestor' ELSE 'finance' END;
+  FOREACH page_limit IN ARRAY ARRAY[100,2000] LOOP
+   old_ms:='{}';new_ms:='{}';
+   FOR round IN 0..6 LOOP
+    IF round%2=0 THEN
+     started:=clock_timestamp();old_receipt:=public.frt_register_page(w,'PSTI','',page_limit);
+     old_time:=extract(epoch FROM clock_timestamp()-started)*1000;
+     started:=clock_timestamp();new_receipt:=public.frt_register_page_v2(w,'PSTI','',page_limit,NULL,'global',NULL,'all','all',NULL,NULL);
+     new_time:=extract(epoch FROM clock_timestamp()-started)*1000;
+    ELSE
+     started:=clock_timestamp();new_receipt:=public.frt_register_page_v2(w,'PSTI','',page_limit,NULL,'global',NULL,'all','all',NULL,NULL);
+     new_time:=extract(epoch FROM clock_timestamp()-started)*1000;
+     started:=clock_timestamp();old_receipt:=public.frt_register_page(w,'PSTI','',page_limit);
+     old_time:=extract(epoch FROM clock_timestamp()-started)*1000;
+    END IF;
+    IF old_receipt IS DISTINCT FROM new_receipt-'requestors'
+     OR (new_receipt->>'matching')::int<10000 OR jsonb_array_length(new_receipt->'rows')<>page_limit
+     THEN RAISE EXCEPTION '10k unfiltered original row/order/count/total parity failed'; END IF;
+    IF round>0 THEN old_ms:=array_append(old_ms,old_time);new_ms:=array_append(new_ms,new_time); END IF;
+   END LOOP;
+   SELECT percentile_cont(.5) WITHIN GROUP(ORDER BY x),percentile_disc(.95) WITHIN GROUP(ORDER BY x) INTO old_med,old_p95 FROM unnest(old_ms) x;
+   SELECT percentile_cont(.5) WITHIN GROUP(ORDER BY x),percentile_disc(.95) WITHIN GROUP(ORDER BY x) INTO new_med,new_p95 FROM unnest(new_ms) x;
+   RAISE NOTICE 'CP_FRT_02B_10K_PERF role=% limit=% old_ms=% v2_ms=% old_median=% v2_median=% old_p95=% v2_p95=%',
+    label,page_limit,old_ms,new_ms,old_med,new_med,old_p95,new_p95;
+   IF new_med>greatest(old_med*1.15,old_med+5) OR new_p95>greatest(old_p95*1.25,old_p95+10)
+    THEN RAISE EXCEPTION '10k signed register performance gate failed for % limit %',label,page_limit; END IF;
+   EXECUTE format('EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT public.frt_register_page_v2(%L::uuid,%L,%L,%s,NULL,%L,NULL,%L,%L,NULL,NULL)',
+    w,'PSTI','',page_limit,'global','all','all') INTO plan;
+   IF coalesce((plan->0->'Plan'->>'Temp Read Blocks')::int,0)<>0 OR coalesce((plan->0->'Plan'->>'Temp Written Blocks')::int,0)<>0
+    THEN RAISE EXCEPTION '10k register spilled temporary buffers'; END IF;
+  END LOOP;
+  selective_ms:='{}';full_ms:='{}';
+  FOR round IN 0..6 LOOP
+   IF round%2=0 THEN
+    started:=clock_timestamp();old_receipt:=public.frt_register_page(w,'PSTI','QA-FACET-PERF',2000);
+    old_time:=extract(epoch FROM clock_timestamp()-started)*1000;
+    started:=clock_timestamp();selective:=public.frt_register_page_v2(w,'PSTI','QA-FACET-PERF',100,requester,'global',NULL,'all','all',NULL,NULL);
+    new_time:=extract(epoch FROM clock_timestamp()-started)*1000;
+   ELSE
+    started:=clock_timestamp();selective:=public.frt_register_page_v2(w,'PSTI','QA-FACET-PERF',100,requester,'global',NULL,'all','all',NULL,NULL);
+    new_time:=extract(epoch FROM clock_timestamp()-started)*1000;
+    started:=clock_timestamp();old_receipt:=public.frt_register_page(w,'PSTI','QA-FACET-PERF',2000);
+    old_time:=extract(epoch FROM clock_timestamp()-started)*1000;
+   END IF;
+   IF (selective->>'matching')::int<>20 OR jsonb_array_length(selective->'rows')<>20
+    OR (old_receipt->>'matching')::int<>10000 OR
+    EXISTS(SELECT 1 FROM jsonb_array_elements(selective->'rows') j WHERE (j->>'requestor_id')::uuid<>requester)
+    THEN RAISE EXCEPTION '10k selective filter was not applied before bounded pagination'; END IF;
+   IF round>0 THEN full_ms:=array_append(full_ms,old_time);selective_ms:=array_append(selective_ms,new_time); END IF;
+  END LOOP;
+  SELECT percentile_cont(.5) WITHIN GROUP(ORDER BY x) INTO full_med FROM unnest(full_ms) x;
+  SELECT percentile_cont(.5) WITHIN GROUP(ORDER BY x) INTO select_med FROM unnest(selective_ms) x;
+  RAISE NOTICE 'CP_FRT_02B_SELECTIVE_10K role=% full_ms=% selective_ms=% full_median=% selective_median=%',label,full_ms,selective_ms,full_med,select_med;
+  IF select_med>=full_med THEN RAISE EXCEPTION 'Selective signed register does not beat bounded unfiltered load'; END IF;
+ END LOOP;
+END $perf$;
+RESET ROLE;
+SELECT 'CP_FRT_PARITY_02B_10K_PERF_PASS: 6 paired signed reads per role/limit; exact old projection, median and p95 gate, no temp spill; selective 20 of 10000 faster' AS result;
+ROLLBACK;

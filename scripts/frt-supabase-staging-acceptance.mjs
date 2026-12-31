@@ -655,9 +655,17 @@ try {
         const args=request.postDataJSON();
         return args.p_search===facetTitle&&args.p_requestor_id===requestor&&args.p_perspective===perspective&&(args.p_perspective_company==='WASS'||perspective==='global'&&args.p_perspective_company===null);
       };
-      const reads=[];
-      const record=request=>{if(argsMatch(request))reads.push(request.postDataJSON().p_company);};
-      browserPage.on('request',record);
+      const reads=[],trace=[];
+      const describe=request=>{
+        const url=new URL(request.url());
+        if(url.origin!==api||!['/rest/v1/rpc/frt_register_page','/rest/v1/rpc/frt_register_page_v2'].includes(url.pathname))return null;
+        const args=request.postDataJSON();
+        return {rpc:url.pathname.split('/').pop(),company:args?.p_company,perspective:args?.p_perspective||null,
+          searchMatches:args?.p_search===facetTitle,requestorMatches:args?.p_requestor_id===requestor,limit:args?.p_limit};
+      };
+      const record=request=>{const item=describe(request);if(item&&trace.length<30)trace.push({phase:'request',...item});if(argsMatch(request))reads.push(request.postDataJSON().p_company);};
+      const responseRecord=response=>{const item=describe(response.request());if(item&&trace.length<30)trace.push({phase:'response',status:response.status(),...item});};
+      browserPage.on('request',record);browserPage.on('response',responseRecord);
       try{
         const responses=fixture.companies.map(company=>browserPage.waitForResponse(response=>
           argsMatch(response.request())&&response.request().postDataJSON().p_company===company));
@@ -681,10 +689,20 @@ try {
           payloads[company]=result;
         }
         return payloads;
-      }finally{browserPage.off('request',record);}
+      }catch(error){
+        const state=await browserPage.evaluate(()=>({
+          exactTotalPresent:!!document.querySelector('[data-frt-filtered-total]'),
+          requestorPresent:!!document.querySelector('#frt-requestor-filter'),
+          perspectivePresent:!!document.querySelector('#frt-perspective-filter'),
+          searchRoute:!!new URLSearchParams(location.hash.split('?')[1]||'').get('search'),
+          recordRoute:location.hash.startsWith('#/fund-tracker/record/')
+        })).catch(()=>({unavailable:true}));
+        console.error('STAGING FACETS DIAGNOSTIC',JSON.stringify({lane,perspective,trace,state}));
+        throw error;
+      }finally{browserPage.off('request',record);browserPage.off('response',responseRecord);}
     };
     const apply=()=>activate(browserPage.locator('[data-frt-search-form]').getByRole('button',{name:'Apply filters'}));
-    const initial=await run({counts:{WASS:108,PSTI:2,WAO:0},action:()=>browserPage.goto(origin+'/#/fund-tracker?company=WASS&q='+encodeURIComponent(facetTitle),{waitUntil:'domcontentloaded'})});
+    const initial=await run({counts:{WASS:108,PSTI:2,WAO:0},action:()=>browserPage.goto(origin+'/#/fund-tracker?company=WASS&search='+encodeURIComponent(facetTitle),{waitUntil:'domcontentloaded'})});
     assert.ok(initial.WASS.rows.every(row=>row.requestor_id===fixture.actor),'Older Requestor unexpectedly in first page');
     assert.equal(initial.WASS.requestors.find(person=>person.id===fixture.peer)?.count,2);
     assert.equal(initial.PSTI.requestors.find(person=>person.id===fixture.peer)?.count,1);

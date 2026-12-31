@@ -52,16 +52,23 @@ BEGIN
    ('PSTI PNB','PSTI'),('WASS','WASS')
  ),
  scope AS MATERIALIZED (
-  SELECT r.id,r.requestor_id,r.created_at,r.title,r.voucher_no,r.on_behalf_of,r.status::text AS status,
-   CASE WHEN r.status='REJECTED' THEN 'rejected'
+  SELECT r.id,r.requestor_id,r.created_at,
+   CASE WHEN v_search<>'' THEN r.title END AS title,
+   CASE WHEN v_search<>'' THEN r.voucher_no END AS voucher_no,
+   CASE WHEN v_search<>'' THEN r.on_behalf_of END AS on_behalf_of,
+   CASE WHEN p_status<>'all' THEN r.status::text END AS status,
+   CASE WHEN p_status IN ('pending_finance_approval','pending_gm_approval','approved_for_release','released','closed','blocked','rejected','unknown') THEN
+    CASE WHEN r.status='REJECTED' THEN 'rejected'
     WHEN r.status='BLOCKED' THEN 'blocked'
     WHEN r.finance_approved_at IS NULL AND r.transfer_confirmed_at IS NULL AND b.id IS NULL AND r.status<>'CLOSED' THEN 'pending_finance_approval'
     WHEN r.finance_approved_at IS NOT NULL AND r.total_amount>=100000.00 AND r.transfer_confirmed_at IS NULL AND b.id IS NULL AND r.status<>'CLOSED' THEN 'pending_gm_approval'
     WHEN r.finance_approved_at IS NOT NULL AND (r.total_amount<100000.00 OR r.transfer_confirmed_at IS NOT NULL) AND (r.transfer_confirmed_at IS NULL OR r.transfer_confirmed_at>=r.finance_approved_at) AND b.id IS NULL AND r.status<>'CLOSED' THEN 'approved_for_release'
     WHEN r.finance_approved_at IS NOT NULL AND (r.total_amount<100000.00 OR r.transfer_confirmed_at IS NOT NULL) AND (r.transfer_confirmed_at IS NULL OR r.transfer_confirmed_at>=r.finance_approved_at) AND b.id IS NOT NULL AND b.executed_at>=r.finance_approved_at AND (r.transfer_confirmed_at IS NULL OR b.executed_at>=r.transfer_confirmed_at) THEN CASE WHEN r.status='CLOSED' THEN 'closed' ELSE 'released' END
-    ELSE 'unknown' END AS approval_stage
+    ELSE 'unknown' END
+   END AS approval_stage
   FROM public.frt_requests r
-  LEFT JOIN public.frt_bank_executions b ON b.workspace_id=r.workspace_id AND b.fund_request_id=r.id
+  LEFT JOIN public.frt_bank_executions b ON p_status IN ('pending_finance_approval','pending_gm_approval','approved_for_release','released','closed','blocked','rejected','unknown')
+   AND b.workspace_id=r.workspace_id AND b.fund_request_id=r.id
   LEFT JOIN source_map m ON p_perspective<>'global' AND m.value=btrim(r.fund_source)
   LEFT JOIN public.frt_companies source_company ON source_company.workspace_id=r.workspace_id AND source_company.code=m.code
   WHERE r.workspace_id=p_workspace_id AND r.company_id=v_company AND r.archived_at IS NULL
@@ -82,8 +89,8 @@ BEGIN
  -- Search/status/date/filing/perspective all precede the bounded page;
  -- requestor options intentionally omit only the current requestor filter.
  eligible AS MATERIALIZED (
-  SELECT s.id,s.requestor_id,s.created_at,s.approval_stage,names.requestor_name
-  FROM scope s JOIN names USING(requestor_id)
+  SELECT s.id,s.requestor_id,s.created_at
+  FROM scope s LEFT JOIN names ON v_search<>'' AND names.requestor_id=s.requestor_id
   WHERE (v_search='' OR s.title ILIKE v_pattern OR s.voucher_no ILIKE v_pattern
    OR names.requestor_name ILIKE v_pattern OR s.on_behalf_of ILIKE v_pattern)
    AND (p_status='all' OR CASE p_status
@@ -102,26 +109,36 @@ BEGIN
     WHEN 'unknown' THEN s.approval_stage=p_status
     ELSE s.status=p_status END)
  ),
+ facet_counts AS (
+  SELECT requestor_id,count(*)::integer AS count FROM eligible GROUP BY requestor_id
+ ),
  facets AS (
-  SELECT requestor_id,requestor_name,count(*)::integer AS count
-  FROM eligible GROUP BY requestor_id,requestor_name
+  SELECT facet_counts.requestor_id,names.requestor_name,facet_counts.count
+  FROM facet_counts JOIN names USING(requestor_id)
  ),
  chosen AS MATERIALIZED (
   SELECT * FROM eligible WHERE p_requestor_id IS NULL OR requestor_id=p_requestor_id
   ORDER BY created_at DESC,id DESC LIMIT p_limit
  ),
  bounded_page AS MATERIALIZED (
-  SELECT r.*,chosen.requestor_name,
+  SELECT r.*,names.requestor_name,
    CASE WHEN b.id IS NOT NULL THEN b.executed_at+interval '3 days' END AS deadline_at,
    (SELECT count(*)::integer FROM public.frt_attachments a WHERE a.workspace_id=r.workspace_id AND a.fund_request_id=r.id) AS attachment_count,
    private.frt_delete_block(r,v_role,v_actor) AS delete_block,
-   chosen.approval_stage,
+   CASE WHEN r.status='REJECTED' THEN 'rejected'
+    WHEN r.status='BLOCKED' THEN 'blocked'
+    WHEN r.finance_approved_at IS NULL AND r.transfer_confirmed_at IS NULL AND b.id IS NULL AND r.status<>'CLOSED' THEN 'pending_finance_approval'
+    WHEN r.finance_approved_at IS NOT NULL AND r.total_amount>=100000.00 AND r.transfer_confirmed_at IS NULL AND b.id IS NULL AND r.status<>'CLOSED' THEN 'pending_gm_approval'
+    WHEN r.finance_approved_at IS NOT NULL AND (r.total_amount<100000.00 OR r.transfer_confirmed_at IS NOT NULL) AND (r.transfer_confirmed_at IS NULL OR r.transfer_confirmed_at>=r.finance_approved_at) AND b.id IS NULL AND r.status<>'CLOSED' THEN 'approved_for_release'
+    WHEN r.finance_approved_at IS NOT NULL AND (r.total_amount<100000.00 OR r.transfer_confirmed_at IS NOT NULL) AND (r.transfer_confirmed_at IS NULL OR r.transfer_confirmed_at>=r.finance_approved_at) AND b.id IS NOT NULL AND b.executed_at>=r.finance_approved_at AND (r.transfer_confirmed_at IS NULL OR b.executed_at>=r.transfer_confirmed_at) THEN CASE WHEN r.status='CLOSED' THEN 'closed' ELSE 'released' END
+    ELSE 'unknown' END AS approval_stage,
    (v_role='REQUESTOR' AND r.requestor_id=v_actor AND r.status='PENDING_APPROVAL'
     AND r.finance_approved_at IS NULL AND r.transfer_confirmed_at IS NULL AND r.closed_at IS NULL
     AND r.liquidation_status='NOT_SUBMITTED' AND b.id IS NULL
     AND NOT EXISTS(SELECT 1 FROM public.frt_request_accounting_lines a WHERE a.workspace_id=r.workspace_id AND a.fund_request_id=r.id)
     AND NOT EXISTS(SELECT 1 FROM public.frt_liquidations x WHERE x.workspace_id=r.workspace_id AND x.fund_request_id=r.id)) AS can_edit_own
   FROM chosen JOIN public.frt_requests r ON r.workspace_id=p_workspace_id AND r.id=chosen.id
+  JOIN names ON names.requestor_id=r.requestor_id
   LEFT JOIN public.frt_bank_executions b ON b.workspace_id=r.workspace_id AND b.fund_request_id=r.id
  ),
  outstanding_liquidation AS MATERIALIZED (
@@ -129,7 +146,7 @@ BEGIN
   FROM public.frt_liquidations l WHERE l.workspace_id=p_workspace_id
     AND l.fund_request_id=ANY(ARRAY(SELECT id FROM bounded_page))
  )
- SELECT (SELECT count(*) FROM eligible WHERE p_requestor_id IS NULL OR requestor_id=p_requestor_id),
+ SELECT (SELECT coalesce(sum(count) FILTER (WHERE p_requestor_id IS NULL OR requestor_id=p_requestor_id),0)::integer FROM facets),
   (SELECT coalesce(jsonb_agg(jsonb_build_object('id',requestor_id,'name',requestor_name,'count',count)
     ORDER BY requestor_name NULLS LAST,requestor_id),'[]'::jsonb) FROM facets),
   coalesce(jsonb_agg(jsonb_build_object(

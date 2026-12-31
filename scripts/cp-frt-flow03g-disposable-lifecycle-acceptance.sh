@@ -228,5 +228,10 @@ for round in {0..6}; do
   } | psql_in -qAt -v variant="$variant" -v round="$round" >> "$benchmark_output"
  done
 done
-node scripts/frt-liquidation-outstanding-benchmark.mjs "$benchmark_output"
+# Preserve the prior mandatory gate and its exit status even when it fails;
+# run the independent 02B capacity gate too so both sets of evidence survive.
+old_benchmark_status=0
+node scripts/frt-liquidation-outstanding-benchmark.mjs "$benchmark_output" || old_benchmark_status=$?
 rm -f "$benchmark_output"
+psql_in < sql/tests/cp-frt-register-facets-02b-performance.sql
+exit "$old_benchmark_status"
