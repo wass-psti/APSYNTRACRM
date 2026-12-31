@@ -77,6 +77,13 @@ try{
  });
  await page.goto('http://localhost/fixture');
  trace('navigation-complete');
+ const central=page.locator('#fixture .ft-roles-moved05 a');
+ await central.waitFor({state:'visible',timeout:15000});
+ assert.equal(await central.getAttribute('href'),'#/workspace/teams/app-roles');
+ assert.equal(await page.locator('#fixture .ft-role-form').count(),0);
+ await central.click();
+ console.log('FuelTrans actual Teams pointer route:',await page.evaluate(()=>location.hash));
+ assert.equal(await page.evaluate(()=>location.hash),'#/workspace/teams/app-roles','native pointer navigates to central Teams');
  const roles=page.locator('#fixture .ft-role-form');
  try{
   await roles.waitFor({state:'visible',timeout:15000});
