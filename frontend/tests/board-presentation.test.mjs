@@ -46,6 +46,7 @@ test('malformed storage, unknown columns, duplicates and required columns cannot
 });
 test('tab/column reorder preserves authorized set and cannot duplicate unknown identifiers',()=>{
  assert.deepEqual(reorderVisible(tabs,'attendance','items'),['attendance','items','issues']);
+ assert.deepEqual(reorderVisible(tabs,'items','attendance',true).at(-1),'items','a column can become the last one');
  assert.deepEqual(reorderVisible(tabs,'unknown','items'),tabs);
  assert.deepEqual(reorderVisible(tabs,'issues','issues'),tabs);
  assert.deepEqual(normalizeLayout({tabs:['finance'],columns:['secret']},tabs,cols).tabs,tabs);

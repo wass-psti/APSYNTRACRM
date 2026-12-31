@@ -27,7 +27,7 @@ import {openTimelinePicker,timelineCellMarkup} from './board/presentation/timeli
 import {openStatusSummaryPopup} from './board/presentation/column-summary.js';
 import {openColumnCenter} from './board/presentation/column-center.js';
 import {savedHeaderSort,saveHeaderSort} from './board/presentation/column-sort.js';
-import {MAIN_VIEW,MAIN_VIEW_NAME,readViews,viewTabs,moveViewTab,renderViewTabs,normalizeViewState,sameViewState,viewPatch,openAddViewMenu,openViewMenu,openRowMenu,closeViewMenu} from './board/presentation/board-views.js?v=cp-board-views-12';
+import {MAIN_VIEW,MAIN_VIEW_NAME,readViews,viewTabs,moveViewTab,renderViewTabs,normalizeViewState,sameViewState,viewPatch,openAddViewMenu,openAllViewsMenu,openViewMenu,openRowMenu,closeViewMenu} from './board/presentation/board-views.js?v=cp-board-views-13';
 import {createNewRows} from './board/presentation/new-rows.js?v=cp-board-views-12';
 import {installGridKeys,pastedValue} from './board/presentation/grid-keys.js?v=cp-board-views-12';
 import {installItemRowMenu,rowMenuButton} from './board/presentation/item-experience.js';
@@ -275,8 +275,8 @@ import {summarizeEntryWaterfall} from './performance-entry-waterfall.js';
 import {readWorkspaceStartup} from './workspace-startup-read.js?v=cp-crm-account-recognition-01-cp-signed-context-01a';
 import {startupVerifiedRead,startupFailureDescription,startupFailureDiagnostic} from './startup-recovery-policy.js?v=cp-client-error-diagnostic-01';
 import {boardTable,boardColumnMenu,ordinaryBoardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
- normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,BOARD_DEFAULT_WIDTH,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7-cp-board-toolbar-parity-01-cp-board-rows-01-cp-board-views-12';
-import {syncTeamBoardTheme,syncEssentialColumnsTheme,prepareTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10d-pdf-cp-board-column-menu-discussion-parity-09-polish-03-cp-crm-perf-02b-cp-board-rows-01-cp-board-views-12';
+ normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,BOARD_DEFAULT_WIDTH,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7-cp-board-toolbar-parity-01-cp-board-rows-01-cp-board-views-12-views-13';
+import {syncTeamBoardTheme,syncEssentialColumnsTheme,prepareTeamBoardTheme} from './board/presentation/team-board-theme.js?v=views-13-team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10d-pdf-cp-board-column-menu-discussion-parity-09-polish-03-cp-crm-perf-02b-cp-board-rows-01-cp-board-views-12';
 import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-archive-trash-parity-01-mobile-clamp-cp-board-rows-01-cp-crm-profile-settings-01d';
 import {renderBoardTitleInfo} from './board/presentation/board-title-info.js';
 import {renderTeamBoardQuickActions} from './board/presentation/team-board-header.js?v=team-boards-r143e5';
@@ -290,7 +290,7 @@ import {installSortRuleDragging} from './board/presentation/toolbar-sort-drag.js
 import {toolbarIcon as toolbar71Icon,searchColumns,createSearchIndex,matchesBoardColumns,sortBoardRows,renderColumnSearch,renderSortPanel,renderSearchEmpty,setSearchPanel,filterColumnChoices,syncSearchChecks,positionToolbarPanel,installSortDropdowns} from './board/presentation/toolbar-search-sort.js';
 import {readBoardGroupRecovery,changeBoardGroupRecovery,createGroupRestoreReconciler,compareRecoveryRevisions} from './board/services/team-group-recovery.js?v=team-boards-r143e4c';
 import {signedGroupDestinations,signedGroupOperation,signedGroupAppearance,assertGroupOperationReadback} from './board/services/team-group-operations.js';
-import {GROUP_COLORS,normalizeGroupAccent} from './board/presentation/group-color.js';
+import {normalizeGroupAccent,renderGroupColorPicker,installGroupColorPicker} from './board/presentation/group-color.js';
 import {boardExcelXlsx,boardExportRows,openBoardExcel} from './board/presentation/board-excel.js?v=cp-board-rows-01';
 import {boardActivityXlsx,workbookXlsx} from './board/presentation/activity-export.js?v=cp-board-rows-01';
 import {boardRowsAction,boardRowsMovePreview,boardRowsExportExtras,boardRowsHistory,boardTrashItemView,boardLifecycle} from './board/services/board-rows.js?v=cp-board-rows-01';
@@ -3555,11 +3555,17 @@ function groupHeading(group,count){
  const fuelTrackEditable=state.edit&&state.board?.board?.id===FUELTRACK_V3_ID&&
   state.board?.board?.name==='FuelTrack+ v3'&&
   String(state.board.board.description||'').startsWith('[APSYNTRA:MODULE:fueltrack:v1]');
+ // CP-BOARD-VIEWS-13: ordinary boards rename in place. Enter or leaving the box saves;
+ // the color is its own choice (the swatch, or Change group color in the menu).
+ if(editing&&showOrdinaryCounts)return '<div class="group-heading board-group-editing mb124-inline-group" data-group-id="'+id+'" data-mb-edit-tone="'+teamGroupTone(group.id)+'"'+groupColorAttribute(group.accent_color)+'>'+
+  '<span class="mb124-group-menu-space"></span><span class="mb124-edit-chevron" aria-hidden="true">'+teamBoardIcon(collapsed?'chevron-right':'chevron-down')+'</span>'+
+  '<form class="mb124-group-form" data-group-inline-form="'+id+'" data-mb124-inline-rename novalidate>'+renderGroupColorPicker(normalizeGroupAccent(group.accent_color))+
+  '<input id="group-title-'+id+'" name="title" type="text" maxlength="120" autocomplete="off" aria-label="Group name" data-aps-input-native value="'+e(state.groupEditDraft??(group.title||'Group'))+'" />'+
+  '</form></div>';
  if(editing)return '<div class="group-heading board-group-editing" data-group-id="'+id+'">'+
   '<form class="board-group-inline-form" data-group-inline-form="'+id+'">'+
   '<label class="sr-only" for="group-title-'+id+'">Group name</label>'+
   '<input id="group-title-'+id+'" name="title" required maxlength="120" value="'+title+'"'+(state.groupEditBusy?' disabled':'')+' />'+
-  (showOrdinaryCounts?'<label>Group color <select name="accent" data-aps-select-native'+(state.groupEditBusy?' disabled':'')+'><option value="">Keep current color</option>'+GROUP_COLORS.map(([hex,label])=>'<option value="'+hex+'"'+(normalizeGroupAccent(group.accent_color)===hex?' selected':'')+'>'+e(label)+'</option>').join('')+'</select></label>':'')+
   '<button type="submit" class="primary"'+(state.groupEditBusy?' disabled':'')+'>Save</button>'+
   '<button type="button" class="secondary" data-action="group-inline-cancel"'+(state.groupEditBusy?' disabled':'')+'>Cancel</button>'+
   '</form></div>';
@@ -3586,7 +3592,9 @@ function groupHeading(group,count){
  }
  return '<div class="group-heading'+(collapsed?' is-collapsed':'')+(showOrdinaryCounts?' r143e5-group-heading mb122-group-heading mb123-group-heading'+(!hoverOnly||state.board?.pagination?.has_more===true?'':' r143e5-hover-count'):'')+'" data-group-id="'+id+
   '" data-group-collapsed="'+collapsed+'"'+(showOrdinaryCounts?' data-board-reference-tone="'+tone+'"':'')+accent+'>'+
-  localMenu+'<button type="button" class="board-group-toggle" data-action="board-group-toggle" data-id="'+id+'" aria-expanded="'+(!collapsed)+'" aria-label="'+(collapsed?'Expand ':'Collapse ')+displayTitle+' group"'+(showOrdinaryCounts?' data-aps-board-tip="'+(collapsed?'Expand group':'Collapse group')+'" data-aps-board-tip-side="top"':'')+'>'+(showOrdinaryCounts?teamBoardIcon(collapsed?'chevron-right':'chevron-down'):(collapsed?'▸':'▾'))+'</button><h3>'+displayTitle+'</h3>'+
+  localMenu+'<button type="button" class="board-group-toggle" data-action="board-group-toggle" data-id="'+id+'" aria-expanded="'+(!collapsed)+'" aria-label="'+(collapsed?'Expand ':'Collapse ')+displayTitle+' group"'+(showOrdinaryCounts?' data-aps-board-tip="'+(collapsed?'Expand group':'Collapse group')+'" data-aps-board-tip-side="top"':'')+'>'+(showOrdinaryCounts?teamBoardIcon(collapsed?'chevron-right':'chevron-down'):(collapsed?'▸':'▾'))+'</button>'+(showOrdinaryCounts&&canManuallyEditBoard(board,state.edit)?
+   '<h3><button type="button" class="mb123-group-title" data-action="group-inline-edit" data-group-title data-id="'+id+'" title="'+displayTitle+'" aria-label="Rename group '+displayTitle+'">'+displayTitle+'</button></h3>':
+   '<h3>'+displayTitle+'</h3>')+
   (fuelTrackEditable?'<button type="button" class="board-group-rename-trigger" data-action="group-inline-edit" data-id="'+id+'" aria-label="Edit name inline for '+displayTitle+'" title="Edit name inline">✎ <span>Edit name</span></button>':'')+
   (state.board?.pagination?.loaded===true?'<small>'+e(groupCountLabel)+(showOrdinaryCounts?'<span data-group-subitems="'+id+'">'+groupSubitemsText(group.id)+'</span>':'')+'</small>':'')+
   (!showOrdinaryCounts&&state.edit?'<details class="board-group-actions"><summary aria-label="Actions for '+displayTitle+
@@ -4582,9 +4590,9 @@ function boardPage(){
 ${state.tab==='sourcing'&&isMaterialTrackerBoard(state.board)?renderMaterialSourcingTracker(state.board,state.mrhTrackerFilters,new Date(),{canCreate:state.edit===true,view:state.mrhAddView?'add':'list'}):state.tab==='fueltrack'&&isFuelTrackV3ApplicationBoard(b)?renderFuelTrackV3Application({detail:state.board,section:state.fuelTrackSection,actorName:name(),analyticsRenderer:renderFuelTrackAnalytics,analyticsView:state.fuelTrackAnalyticsView,analyticsRange:state.fuelTrackAnalyticsRange,analyticsMetric:state.fuelTrackAnalyticsMetric,requestsRenderer:renderFuelTrackRequests,requestsFilters:state.fuelTrackRequestFilters,activity:{snapshot:state.fuelTrackActivity,boardId:state.boardId,workspaceId:state.context?.workspace_id,filters:state.fuelTrackActivityFilters,busy:state.fuelTrackActivityBusy,error:state.fuelTrackActivityError},backend:{snapshot:state.fuelTrackBackend?.snapshot||null,analytics:state.fuelTrackBackend?.analytics||null,busy:state.fuelTrackBackendBusy,message:state.fuelTrackBackendError,error:state.fuelTrackBackendError,receiptLink:state.fuelTrackReceiptLink,refuelingDialog:state.fuelTrackRefuelingDialog,deleteSelectedIds:state.fuelTrackDeleteSelectedIds,deleteConfirm:state.fuelTrackDeleteConfirm,deleteCleanupPaths:state.fuelTrackDeleteCleanupPaths,preflight:state.fuelTrackPreflight,preflightBusy:state.fuelTrackPreflightBusy},onDeleteSelectionChange:changeFuelTrackDeleteSelection}):state.tab==='fueltrans'&&moduleKey==='fueltrans'?'<div id="fueltrans-native-host"></div>':state.tab==='finance'&&moduleByBoardName(b.name)?.key==='frt'?renderFundTrackerApplication():state.tab==='attendance'&&moduleByBoardName(b.name)?.key==='timetracker'?renderTimeTrackerNative({result:state.ttAttendance,busy:state.ttBusy,clockPending:!!state.ttClockPending,otExpandedRequestIds:state.ttOtExpandedRequestIds,clockPendingAction:state.ttClockPending?.action||'clock-out',error:state.ttError,success:state.ttSuccess,period:state.ttReportPeriod,view:state.ttView,employeesSearch:state.ttEmployeesSearch,employeesTab:state.ttEmployeesTab,employeesDepartment:state.ttEmployeesDepartment,overviewFilters:state.ttOverviewFilters,logFilters:ttLogFiltersSorted(),reportFilters:ttReportFiltersSorted(),reportLeave:state.ttReportLeave,calendarMonth:state.ttCalendarMonth,calendarSelectedDay:state.ttCalendarSelectedDay,otFilters:state.ttOtFilters,otManualVisibleCount:state.ttOtManualVisibleCount,otModalOpen:state.ttOtModalOpen,otDraft:state.ttOtDraft,hoursWeekOffset:state.ttHoursWeekOffset,hoursMonth:state.ttHoursMonth,hoursSelectedDay:state.ttHoursSelectedDay,teamEligible:state.roleVerified===true,teamDirectory:state.ttTeam,teamFilters:state.ttTeamFilters,teamBusy:state.ttTeamBusy,teamError:state.ttTeamError,monitorResult:state.ttMonitor,monitorHistory:state.ttMonitorHistory,monitorBusy:state.ttMonitorBusy,monitorError:state.ttMonitorError,logGpsEligible:timeTrackerLogGpsEligible(),logGpsData:state.ttLogGpsData,logGpsBusy:state.ttLogGpsBusy,logGpsError:state.ttLogGpsError,logGpsErrorRecordId:state.ttLogGpsErrorRecordId,logExpandedRecordIds:state.ttLogExpandedIds,adminEligible:state.ttAttendance?.access?.moduleRole==='System Admin',adminDirectory:state.ttLogAdminEditor?.directory||state.ttAttendance?.access?.overviewDirectory||[],adminSelectedIds:state.ttLogSelectedIds,adminEditor:state.ttLogAdminEditor,adminBusy:state.ttLogAdminBusy,adminError:state.ttLogAdminError,adminSuccess:state.ttLogAdminSuccess,mapEnabled:auth.isSignedIn&&state.ttAttendance?.status==='VERIFIED_READ'&&timeTrackerMapEligible(),mapTheme:state.ttGpsFilters.theme==='dark'?'dark':'map',
  gpsEligible:timeTrackerGpsEvidenceEligible(),gpsData:state.ttGpsData,gpsView:state.ttGpsView,gpsFilters:state.ttGpsFilters,geofence:state.ttGeofence,geofenceDraft:state.ttGeofenceDraft,geofenceAssignDraft:state.ttGeofenceAssignDraft,geofenceBusy:state.ttGeofenceBusy,geofenceError:state.ttGeofenceError,geofenceSuccess:state.ttGeofenceSuccess,gpsBusy:state.ttGpsBusy,gpsError:state.ttGpsError}):state.tab==='tradelink'&&moduleKey==='tradelink'?renderTradeLinkApplication({detail:state.board,section:state.tradeLinkSection,workspaceId:state.context?.workspace_id,activity:{events:state.tradeLinkActivity,busy:state.tradeLinkActivityBusy,error:state.tradeLinkActivityError},analytics:state.tradeLinkAnalytics,analyticsBusy:state.tradeLinkAnalyticsBusy,analyticsError:state.tradeLinkAnalyticsError,analyticsEnabled:TL03_ANALYTICS_ENABLED,draftView:state.tradeLinkDraft,canManage:state.boardManage,canReview:!state.boardManage,canCreate:tradeLinkCanCreate(),actorId:state.context?.user_id||'',actorName:name(),actorEmail:state.context?.profile?.email||'',actorModuleRole:state.tradeLinkModuleRole}):state.tab==='issues'?issuesPage():`
  <div class="toolbar board-customize-toolbar">
- ${teamDesign?`${toolbarMarkup}${ordinaryBoardColumnMenu(pinColumns,layout,{canReorder:!minimal||state.boardManage===true})}
+ ${teamDesign?`${toolbarMarkup}${ordinaryBoardColumnMenu(pinColumns,layout,{canReorder:!minimal||canMoveBoardColumns()})}
  <details class="board-tool-menu mb80-group-menu${groupingActive?' mb80-group-active':''}" name="mb-board-toolbar"><summary data-aps-board-tip="Group items by column"><span class="board-tool-summary-inner"><span class="board-tool-icon">${boardToolbarIcon('group')}</span><span>Group by${groupingActive?' / 1':''}</span></span></summary>${enhancedSearch?renderGroupPanel(boardGroupingColumns,boardGrouping):'<div class="board-tool-menu-panel" role="note"><strong>Saved board groups</strong><p>Column grouping is unavailable on application-managed boards.</p></div>'}</details>
- <details class="board-tool-menu board-toolbar-overflow${enhancedSearch?' mb81-overflow':''}" name="mb-board-toolbar"><summary class="board-toolbar-more-button" aria-label="More board actions">${boardToolbarIcon('more')}</summary>${enhancedSearch?renderPinMenu(pinColumns.filter(c=>boardPinKeys.includes(c.key)),layout,boardPinThrough,{available:!boardWideGrouping,display:boardDisplay,colorColumns:searchable,index:groupingIndex}):`<div class="board-tool-menu-panel"><button type="button" data-action="refresh-board">Refresh board</button>${state.tab==='items'?'<button type="button" data-action="board-groups-collapse-all">Collapse all groups</button><button type="button" data-action="board-groups-expand-all">Expand all groups</button>':''}</div>`}</details>`:` ${state.edit&&state.tab==='items'&&canManuallyEditBoard(b,true)?(teamDesign?teamBoardNewItemControl({disabled:projectedGroups!==null}):'<button class="primary" data-action="new-item">＋ New item</button>'):''}
+ <details class="board-tool-menu board-toolbar-overflow${enhancedSearch?' mb81-overflow':''}" name="mb-board-toolbar"><summary class="board-toolbar-more-button" aria-label="More board actions">${boardToolbarIcon('more')}</summary>${enhancedSearch?renderPinMenu(pinColumns.filter(c=>boardPinKeys.includes(c.key)),layout,boardPinThrough,{available:!boardWideGrouping,display:boardDisplay,colorColumns:searchable,index:groupingIndex}):`<div class="board-tool-menu-panel"><button type="button" data-action="refresh-board">Refresh board</button>${state.tab==='items'?'<button type="button" data-action="board-groups-collapse-all">Collapse all groups</button><button type="button" data-action="board-groups-expand-all">Expand all groups</button>':''}</div>`}</details>${teamDesign&&state.tab==='items'?'<button type="button" class="bv-save-order" data-board-view-save="columns" data-aps-board-tip="Save the new column order to this view, for everyone" hidden>Save column order</button>':''}`:` ${state.edit&&state.tab==='items'&&canManuallyEditBoard(b,true)?(teamDesign?teamBoardNewItemControl({disabled:projectedGroups!==null}):'<button class="primary" data-action="new-item">＋ New item</button>'):''}
  <div class="search-wrap board-toolbar-search"><svg class="board-toolbar-search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 5 5"></path></svg><input id="search-board-items" class="search-input" aria-label="Search board items" placeholder="Search" value="${e(state.boardItemSearch)}" /></div>
  <details class="board-tool-menu"><summary>${toolbarLabel('person','♙ Person')}</summary><div class="board-tool-menu-panel"><label for="board-person-filter">Assigned person</label><select id="board-person-filter" name="board-person-filter"><option value="">All people</option>${(state.board.members||[]).filter(m=>m.user_id).map(m=>'<option value="'+e(m.user_id)+'"'+(boardViewFilter.person===m.user_id?' selected':'')+'>'+e(m.display_name||m.email||'Member')+'</option>').join('')}</select></div></details>
  <details class="board-tool-menu"><summary>${toolbarLabel('filter','▽ Filter')}</summary><div class="board-tool-menu-panel"><label for="board-status-filter">Status</label><select id="board-status-filter" name="board-status-filter"><option value="">All statuses</option>${boardStatusOptions.map(s=>'<option value="'+e(s)+'"'+(boardViewFilter.status===s?' selected':'')+'>'+e(s)+'</option>').join('')}</select></div></details>
@@ -5603,9 +5611,9 @@ function mountBoardSubitems(){
 // CP-BOARD-VIEWS-12: table views. A view changes how this board is shown, never
 // its data. Unsaved changes stay with the view until it is saved or the board closes.
 // ---------------------------------------------------------------------------
-let boardViewRecord=null,boardViewKey=MAIN_VIEW,boardViewRenaming=null,boardViewColumns={hidden:[],columns:[]};
+let boardViewRecord=null,boardViewKey=MAIN_VIEW,boardViewRenaming=null,boardViewColumns={hidden:[],columns:[]},boardViewFirst=true;
 const boardViewWork=new Map(),boardGroupedAdd=new Map();
-const BOARD_VIEW_PARTS={sort:['sort'],filter:['filters'],hide:['hidden','columns'],group:['grouping'],display:['display','pin']};
+const BOARD_VIEW_PARTS={columns:['columns'],sort:['sort'],filter:['filters'],hide:['hidden','columns'],group:['grouping'],display:['display','pin']};
 function boardViewsScope(){return [state.context?.user_id,state.context?.workspace_id,state.boardId].join('|');}
 function currentBoardViews(){return boardViewRecord?.scope===boardViewsScope()?boardViewRecord.model:null;}
 function boardViewRow(key=boardViewKey){const model=currentBoardViews();return key===MAIN_VIEW?model?.main||null:model?.views.find(view=>view.id===key)||null;}
@@ -5624,20 +5632,32 @@ function applyBoardViewState(view){
 }
 function boardViewLayout(pref){
  if(boardViewKey===MAIN_VIEW||!boardViewRow())return pref;
- const free=pref.columns.filter(key=>!BOARD_REQUIRED_COLUMNS.includes(key)),order=boardViewColumns.columns.filter(key=>free.includes(key));
- return {hidden:boardViewColumns.hidden.filter(key=>free.includes(key)),
-  columns:[...pref.columns.filter(key=>BOARD_REQUIRED_COLUMNS.includes(key)),...order,...free.filter(key=>!order.includes(key))]};
+ return {hidden:boardViewColumns.hidden.filter(key=>pref.columns.includes(key)&&!BOARD_REQUIRED_COLUMNS.includes(key)),
+  columns:boardViewColumnOrder(pref,boardViewColumns.columns)};
 }
+/** A view's column order: the ones it names first, then the rest in this person's order. */
+function boardViewColumnOrder(pref,named){
+ const free=pref.columns.filter(key=>!BOARD_REQUIRED_COLUMNS.includes(key)),order=named.filter(key=>free.includes(key));
+ return [...pref.columns.filter(key=>BOARD_REQUIRED_COLUMNS.includes(key)),...order,...free.filter(key=>!order.includes(key))];
+}
+/** What the main table shows, which other views start from. */
+const ownBoardLayout=()=>activeBoardLayout()?.own||null;
+/** The main table's order is shared and set by board owners. In another view, editors can
+ * move columns too: it changes only that view, and is shared when they save it. */
+const canMoveBoardColumns=()=>state.boardManage===true||boardViewKey!==MAIN_VIEW&&state.edit===true&&usesTeamBoardDesign(state.board?.board,state.tab);
 const boardViewMemory='aps.board.view.v1';
 function rememberBoardView(){try{sessionStorage.setItem(boardViewMemory,JSON.stringify({scope:boardViewsScope(),key:boardViewKey}));}catch{/* The board opens on its main table. */}}
 function resetBoardViewScope(){
- boardViewWork.clear();boardViewRenaming=null;boardViewKey=MAIN_VIEW;boardViewColumns={hidden:[],columns:[]};
- try{const last=JSON.parse(sessionStorage.getItem(boardViewMemory)||'null');if(last?.scope===boardViewsScope()&&validUuid(last.key))boardViewKey=last.key;}catch{/* Main table. */}
+ boardViewFirst=true;boardViewWork.clear();boardViewRenaming=null;boardViewKey=MAIN_VIEW;boardViewColumns={hidden:[],columns:[]};
+ try{const last=JSON.parse(sessionStorage.getItem(boardViewMemory)||'null');if(last?.scope===boardViewsScope()&&(validUuid(last.key)||last.key===MAIN_VIEW)){boardViewKey=last.key;boardViewFirst=false;}}catch{/* Main table. */}
  if(currentBoardViews())openSavedBoardView();
 }
-/** Shows the saved state of the open view, or the main table if the view is gone. */
+/** The first tab this person still shows. */
+function firstBoardView(){return viewTabs(currentBoardViews()).find(tab=>!tab.hidden)?.key||MAIN_VIEW;}
+/** Shows the saved state of the open view, or the first shown tab if the view is gone. */
 function openSavedBoardView(){
- if(boardViewKey!==MAIN_VIEW&&!boardViewRow())boardViewKey=MAIN_VIEW;
+ if(boardViewKey!==MAIN_VIEW&&!boardViewRow()||boardViewKey===MAIN_VIEW&&boardViewFirst)boardViewKey=firstBoardView();
+ boardViewFirst=false;
  const row=boardViewRow();
  // A sort this person saved for the main table before views existed still counts.
  if(row&&(boardViewKey!==MAIN_VIEW||row.state.sort.length||!boardSortKey))applyBoardViewState(row.state);
@@ -5653,7 +5673,7 @@ async function loadBoardViews({force=false}={}){
   record.model=model;
   if(boardViewsScope()!==scope||state.view!=='board'||!state.board||state.boardId!==boardId)return;
   if(first&&boardViewFilterScope===scope)openSavedBoardView();
-  else if(!boardViewRow()&&boardViewKey!==MAIN_VIEW){boardViewKey=MAIN_VIEW;openSavedBoardView();}
+  else if(!boardViewRow()&&boardViewKey!==MAIN_VIEW)openSavedBoardView();
   if(state.tab==='items'&&!state.loading)keepAddBox(render);
  }catch{/* Without the views contract the board keeps its main table. */}
  finally{record.pending=false;}
@@ -5686,10 +5706,12 @@ async function changeBoardView(action,{key=boardViewKey,patch={},then=null}={}){
  }
 }
 function boardViewPartDirty(part){
+ // Moving a column back where it was leaves nothing to save.
+ if(part==='columns'){const own=ownBoardLayout();return !!own&&boardViewColumnOrder(own,boardViewColumns.columns).join()!==boardViewColumnOrder(own,savedBoardViewState().columns).join();}
  const now=captureBoardViewState(),saved=savedBoardViewState();
  return BOARD_VIEW_PARTS[part].some(field=>JSON.stringify(now[field])!==JSON.stringify(saved[field]));
 }
-const boardViewSavable=part=>currentBoardViews()?.editable===true&&!(part==='hide'&&boardViewKey===MAIN_VIEW);
+const boardViewSavable=part=>currentBoardViews()?.editable===true&&!((part==='hide'||part==='columns')&&boardViewKey===MAIN_VIEW);
 function boardSortUnsaved(){return boardViewSavable('sort')?boardViewPartDirty('sort'):boardHeaderSortUnsaved;}
 /** Stores one part of the open view. Other unsaved changes stay unsaved, so a
  * passing filter is never saved for everyone along with a sort. */
@@ -5706,25 +5728,27 @@ async function saveBoardViewPart(part){
 function syncBoardViewButtons(){
  for(const button of root.querySelectorAll('[data-board-view-save]')){
   const part=button.dataset.boardViewSave,can=boardViewSavable(part);
-  button.hidden=!can;button.disabled=!can||!boardViewPartDirty(part);
+  // The column order button stands in the toolbar, only while there is something to save.
+  const dirty=can&&boardViewPartDirty(part);button.hidden=!can||part==='columns'&&!dirty;button.disabled=!dirty;
  }
 }
 async function arrangeBoardViews(order,hidden){
  const model=currentBoardViews(),boardId=state.boardId;if(!model)return;
  const before={order:model.order,hidden:model.hidden};model.order=order;model.hidden=hidden;
- if(hidden.includes(boardViewKey))showBoardView(MAIN_VIEW);else render();
+ if(hidden.includes(boardViewKey)&&!before.hidden.includes(boardViewKey))showBoardView(firstBoardView());else render();
  try{await db.saveBoardViewOrder(boardId,order,hidden);}
  catch(error){Object.assign(model,before);if(state.boardId===boardId)render();notice(error);}
 }
-function openBoardViewOptions(button){
- const model=currentBoardViews(),key=button.dataset.view,tab=viewTabs(model).find(t=>t.key===key);if(!model||!tab)return;
+function openBoardViewOptions(button,key=button.dataset.view){
+ const model=currentBoardViews(),tab=viewTabs(model).find(t=>t.key===key);if(!model||!tab)return;
  openViewMenu(button,{model,tab,mountAvatars:hydrateTeamSubitemAvatars,
   onRename:()=>renameBoardView(key),
   onDuplicate:()=>void changeBoardView(key===MAIN_VIEW?'create':'duplicate',{key:key===MAIN_VIEW?MAIN_VIEW:key,
-   patch:key===MAIN_VIEW?{name:'Main table (copy)',...viewPatch({...captureBoardViewState(),hidden:activeBoardLayout()?.pref.hidden||[]})}:{},then:showBoardView}),
-  onDelete:()=>void changeBoardView('delete',{key,then:()=>{boardViewWork.delete(key);if(boardViewKey===key){boardViewKey=MAIN_VIEW;applyBoardViewState(boardViewWork.get(MAIN_VIEW)||savedBoardViewState());rememberBoardView();}render();toast('View deleted');}}),
+   patch:key===MAIN_VIEW?{name:'Main table (copy)',...viewPatch({...(boardViewKey===MAIN_VIEW?captureBoardViewState():boardViewWork.get(MAIN_VIEW)||savedBoardViewState(MAIN_VIEW)),hidden:ownBoardLayout()?.hidden||[]})}:{},then:showBoardView}),
+  onDelete:()=>void changeBoardView('delete',{key,then:()=>{boardViewWork.delete(key);if(boardViewKey===key){boardViewKey=firstBoardView();applyBoardViewState(boardViewWork.get(boardViewKey)||savedBoardViewState());rememberBoardView();}render();toast('View deleted');}}),
   onMove:where=>{const order=moveViewTab(model,key,where);if(order)void arrangeBoardViews(order,model.hidden);},
-  onHide:()=>void arrangeBoardViews(viewTabs(model).map(t=>t.key),[...model.hidden,key])});
+  onHide:()=>void arrangeBoardViews(viewTabs(model).map(t=>t.key),[...model.hidden,key]),
+  onShow:()=>void arrangeBoardViews(viewTabs(model).map(t=>t.key),model.hidden.filter(id=>id!==key))});
 }
 function renameBoardView(key){
  if(key===MAIN_VIEW||!currentBoardViews()?.editable)return;
@@ -5741,6 +5765,9 @@ root.addEventListener('click',event=>{
  const save=event.target.closest?.('[data-board-view-save]');
  if(save&&!save.disabled){event.preventDefault();event.stopPropagation();save.disabled=true;void saveBoardViewPart(save.dataset.boardViewSave);}
 },true);
+// Right-click opens a tab's options without opening the tab.
+root.addEventListener('contextmenu',event=>{const tab=event.target.closest?.('[data-board-view]');
+ if(!tab||!currentBoardViews())return;event.preventDefault();event.stopPropagation();openBoardViewOptions(tab,tab.dataset.boardView);});
 root.addEventListener('dblclick',event=>{const tab=event.target.closest?.('[data-board-view]');if(tab)renameBoardView(tab.dataset.boardView);});
 root.addEventListener('keydown',event=>{if(!event.target.matches?.('[data-board-view-rename]')||event.isComposing)return;
  if(event.key==='Enter'||event.key==='Escape'){event.preventDefault();event.stopPropagation();finishBoardViewRename(event.target,event.key==='Enter');}});
@@ -5944,7 +5971,7 @@ root.addEventListener('click',event=>{const clear=event.target.closest?.('[data-
 
 let hideDrag=null;
 function clearHideDrag(){if(!hideDrag)return;hideDrag.row.classList.remove('mb77-dragging');hideDrag.panel.querySelectorAll('.mb77-drop-before,.mb77-drop-after').forEach(r=>r.classList.remove('mb77-drop-before','mb77-drop-after'));hideDrag=null;}
-async function moveHideRow(from,to,after,view){if(view.boardId!==state.boardId||view.userId!==auth.userId||view.workspaceId!==state.context?.workspace_id||!activeBoardLayout()||state.tab!=='items')return;try{await moveBoardPresentation('column',from,to);restoreHidePanel(view);}catch(err){notice(err);}}
+async function moveHideRow(from,to,after,view){if(view.boardId!==state.boardId||view.userId!==auth.userId||view.workspaceId!==state.context?.workspace_id||!activeBoardLayout()||state.tab!=='items')return;try{await moveBoardPresentation('column',from,to,after);restoreHidePanel(view);}catch(err){notice(err);}}
 root.addEventListener('dragstart',event=>{const grip=event.target.closest?.('.mb77-grip[draggable="true"]');if(!grip||!activeBoardLayout()||state.tab!=='items')return;const row=grip.closest('.mb77-choice'),panel=row.closest('.mb77-panel');if(!event.dataTransfer)return;clearHideDrag();hideDrag={row,panel,view:captureHidePanel()};row.classList.add('mb77-dragging');event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain','APSYNTRA display column');event.dataTransfer.setDragImage(row,8,16);});
 root.addEventListener('dragover',event=>{if(!hideDrag)return;const row=event.target.closest?.('.mb77-choice');hideDrag.panel.querySelectorAll('.mb77-drop-before,.mb77-drop-after').forEach(r=>r.classList.remove('mb77-drop-before','mb77-drop-after'));if(!row||row===hideDrag.row||!hideDrag.panel.contains(row))return;event.preventDefault();const r=row.getBoundingClientRect();row.classList.add(event.clientY>r.top+r.height/2?'mb77-drop-after':'mb77-drop-before');if(event.dataTransfer)event.dataTransfer.dropEffect='move';});
 root.addEventListener('drop',event=>{if(!hideDrag)return;const row=event.target.closest?.('.mb77-choice'),drag=hideDrag;if(!row||row===drag.row||!drag.panel.contains(row)){clearHideDrag();return;}event.preventDefault();const r=row.getBoundingClientRect(),after=event.clientY>r.top+r.height/2;clearHideDrag();void moveHideRow(drag.row.dataset.mb77Key,row.dataset.mb77Key,after,drag.view);});
@@ -6698,9 +6725,7 @@ async function saveGroupInline(form){
  const id=state.groupEditId,group=state.board.groups?.find(g=>g.id===id);
  const title=String(new FormData(form).get('title')||'').trim();
  if(!group||title.length<1||title.length>120)throw new ApiError('Group name must contain 1–120 characters.');
- const accent=usesTeamBoardDesign(state.board?.board,state.tab)?normalizeGroupAccent(new FormData(form).get('accent')):null;
- const colorChanged=accent!==null&&accent!==normalizeGroupAccent(group.accent_color);
- if(title===group.title&&!colorChanged){state.groupEditId=null;render();return;}
+ if(title===group.title){state.groupEditId=null;render();return;}
  state.groupEditBusy=true;
  const boardId=state.boardId,identity=state.context?.user_id,workspace=state.context?.workspace_id;
  try{
@@ -6713,19 +6738,77 @@ async function saveGroupInline(form){
   if(state.boardId!==boardId||auth.userId!==identity||state.context?.user_id!==identity||state.context?.workspace_id!==workspace||state.workspaceTransitionPending)throw new ApiError('Board scope changed.',403);
   // Use the signed, revision-protected group writer for every board type.
   // The older updateGroup RPC is not a compare-and-swap operation.
-  if(colorChanged){
-   if(!usesTeamBoardDesign(fresh.board,'items')||state.workspaceTransitionPending)throw new ApiError('Board scope changed.',403);
-   await signedGroupAppearance(db,boardId,original,{title,accent});
-  }else await db.updateGroupCas(boardId,original,title);
+  await db.updateGroupCas(boardId,original,title);
   if(state.boardId!==boardId||state.context?.user_id!==identity||
     state.context?.workspace_id!==workspace)return;
   const confirmed=await db.board(boardId,{freshRead:true});
   const saved=confirmed.groups?.find(g=>g.id===id);
-  if(saved?.title!==title||(colorChanged&&normalizeGroupAccent(saved.accent_color)!==accent))throw new ApiError(
+  if(saved?.title!==title)throw new ApiError(
    'The group rename could not be verified. Reload this board before trying again.',409);
-  state.groupEditId=null;await loadBoard(boardId,'items');toast(colorChanged?'Group appearance saved.':'Group renamed.');
+  state.groupEditId=null;await loadBoard(boardId,'items');toast('Group renamed.');
  }finally{state.groupEditBusy=false;flushVisibleBoardContent({afterLocalSave:true});}
 }
+// ---------------------------------------------------------------------------
+// CP-BOARD-VIEWS-13: group name and color on ordinary boards. The change shows at
+// once and is stored in order; a refused change goes back to what the server has.
+// ---------------------------------------------------------------------------
+let teamGroupSaves=0,teamGroupSaveTail=Promise.resolve();
+function storeTeamGroupEdit(form,accent=null){
+ const id=form?.dataset.groupInlineForm;if(!id||state.groupEditId!==id)return null;
+ state.groupEditId=null;state.groupEditDraft=null;
+ queueTeamGroupSave(id,form.elements.namedItem('title').value.trim(),accent);
+ return id;
+}
+function finishTeamGroupEdit(form,{accent=null,focus=false}={}){
+ const id=storeTeamGroupEdit(form,accent);if(!id)return;
+ render();
+ if(focus)root.querySelector('[data-group-title][data-id="'+CSS.escape(id)+'"]')?.focus({preventScroll:true});
+}
+function queueTeamGroupSave(id,typed,accent){
+ const boardId=state.boardId,scope=boardViewsScope(),row=()=>boardViewsScope()===scope?state.board?.groups?.find(group=>group.id===id):null;
+ const group=row();if(!group||!canManuallyEditBoard(state.board?.board,state.edit))return;
+ // An emptied name keeps the old one, as on Monday.
+ const title=typed&&typed!==group.title?typed:null,color=accent&&accent!==normalizeGroupAccent(group.accent_color)?accent:null;
+ if(!title&&!color)return;
+ const before={title:group.title,accent_color:group.accent_color};
+ if(title)group.title=title;if(color)group.accent_color=color;
+ teamGroupSaves++;
+ teamGroupSaveTail=teamGroupSaveTail.then(async()=>{
+  let refused=false;
+  try{
+   const now=row();if(!now)throw new ApiError('The board was closed before the group was saved.',409);
+   // The server checks permission and that nobody changed this group meanwhile.
+   const receipt=color?await signedGroupAppearance(db,boardId,now,{title:title||now.title,accent:color}):await db.updateGroupCas(boardId,now,title);
+   const saved=row();if(saved)Object.assign(saved,{...(title?{title}:{}),...(color?{accent_color:color}:{}),updated_at:receipt.updatedAt});
+  }catch(error){
+   const kept=row();refused=true;
+   if(kept){if(title&&kept.title===title)kept.title=before.title;if(color&&normalizeGroupAccent(kept.accent_color)===color)kept.accent_color=before.accent_color;}
+   notice(error);
+   if(kept)try{await loadBoard(boardId,'items');}catch(reload){if(reload?.code!=='BOARD_READ_INVALIDATED')notice(reload);}
+  }finally{
+   teamGroupSaves--;
+   if(!teamGroupSaves&&boardViewsScope()===scope&&state.view==='board'&&!state.groupEditId)keepAddBox(()=>{if(!flushVisibleBoardContent({afterLocalSave:true})&&refused)render();});
+  }
+ });
+}
+const teamGroupForm=target=>target?.closest?.('[data-mb124-inline-rename]');
+installGroupColorPicker(root,{canChoose:form=>state.groupEditId===form.dataset.groupInlineForm,onChoose:(form,accent)=>finishTeamGroupEdit(form,{accent})});
+// Pressing the swatch keeps the cursor in the name, so the box is not "left".
+root.addEventListener('mousedown',event=>{if(teamGroupForm(event.target)&&event.target.closest('.mb125-group-color-wrap'))event.preventDefault();});
+root.addEventListener('input',event=>{if(teamGroupForm(event.target))state.groupEditDraft=event.target.value;});
+// Leaving the box saves. When it is left by pressing something else, the redraw waits for
+// that press to finish: redrawing in between would swallow the click.
+let teamGroupPressed=false;
+const teamGroupLeft=form=>form.isConnected&&!form.contains(document.activeElement)&&document.hasFocus();
+document.addEventListener('pointerdown',()=>{teamGroupPressed=true;},true);
+for(const type of ['pointerup','pointercancel'])document.addEventListener(type,()=>{teamGroupPressed=false;
+ const form=state.groupEditId&&root.querySelector('[data-mb124-inline-rename]');if(form)setTimeout(()=>{if(teamGroupLeft(form))finishTeamGroupEdit(form);},0);},true);
+root.addEventListener('focusout',event=>{const form=teamGroupForm(event.target);
+ if(form)setTimeout(()=>{if(!teamGroupPressed&&teamGroupLeft(form))finishTeamGroupEdit(form);},0);});
+root.addEventListener('click',event=>{const form=state.groupEditId&&root.querySelector('[data-mb124-inline-rename]');
+ if(!form||form.contains(event.target)||!teamGroupLeft(form)||!storeTeamGroupEdit(form))return;
+ setTimeout(()=>{if(form.isConnected&&!state.groupEditId)render();},0);
+},true);
 
 /** Status is patched in-place; a heartbeat never triggers a page render. */
 function updatePlatformSyncIndicator(status){
@@ -6752,7 +6835,7 @@ function platformSyncEditInProgress(){
  return !!(teamRecoveryBusyScope?.current()||inlineFRTLiquidation?.current()||modal?.isConnected||(state.view==='user-role-management'&&teamsController?.hasPendingEdit())||
   state.avatarMutationBusy||state.ttBusy||state.ttClockPending||
   (state.view==='order-intake'&&(orderIntakeTable.busy||orderIntakeLifecycleBusy))||
-  state.inlineCell||state.inlineCellBusy||boardNewRows.busy()||
+  state.inlineCell||state.inlineCellBusy||boardNewRows.busy()||teamGroupSaves>0||
   state.groupEditId||state.groupEditBusy||state.userRoleBusy||state.roleBusy||nativeRolePage?.dispose?.hasDraft?.()||
   state.ttOtModalOpen||state.ttLogAdminDeleteConfirm||state.loading||state.loadingIssues||
   state.fuelTrackBackendBusy||state.fuelTrackActivityBusy||
@@ -7898,7 +7981,7 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
  const lifecyclePanel=root.querySelector('.ms-native-sourcing [data-ms-request-lifecycle]');
  if(lifecyclePanel&&!lifecyclePanel.hidden)return false;
  if(statusEditorPicker?.current?.()||statusPolicySaving||modal?.isConnected||state.inlineCell||state.inlineCellBusy||
-    boardNewRows.saving()||boardNewRows.editing()||teamSubitemsEditing()||boardViewRenaming||state.groupEditId||state.groupEditBusy||
+    boardNewRows.saving()||boardNewRows.editing()||teamSubitemsEditing()||boardViewRenaming||teamGroupSaves>0||state.groupEditId||state.groupEditBusy||
     state.mrhAddBusy||state.mrhAddView&&state.tab==='sourcing'||state.ttBusy||
     root.querySelector('[data-board-live-content] details[open],'+
      '[data-board-live-content] :popover-open')||
@@ -13994,8 +14077,9 @@ function activeBoardLayout(){
  const columns=(moduleKey?boardGridColumns(state.board,{allowCustom:BOARD_STRUCTURE_ADMIN_ENABLED&&state.boardUi?.status==='VERIFIED_READ'}):genericBoardColumns(state.board,{minimal,hiddenVirtual:state.boardUi?.hiddenVirtual})).map(c=>c.key);
  const pref=loadBoardLayout(state.context,state.boardId,tabs,columns,boardPreferences);
  if(minimal)pref.columns=itemOnlyColumnKeys(columns,state.boardUi);
+ const own={...pref};
  if(usesTeamBoardDesign(state.board.board,state.tab))Object.assign(pref,boardViewLayout(pref));
- return {tabs,columns,pref};
+ return {tabs,columns,pref,own};
 }
 function persistBoardLayout(transform){
  const a=activeBoardLayout();
@@ -21961,10 +22045,10 @@ case 'group-inline-edit':{
  if(!activeBoardLayout()||!state.edit||state.groupEditBusy)return;
  const groupId=button.dataset.id;
  if(!state.board.groups?.some(g=>g.id===groupId))return;
- state.groupEditId=groupId;
+ state.groupEditId=groupId;state.groupEditDraft=null;
  render();
  const editor=root.querySelector('[data-group-inline-form="'+groupId+'"] input');
- if(button.dataset.action==='group-color-edit')editor?.form?.querySelector('[name="accent"]')?.focus();
+ if(button.dataset.action==='group-color-edit'){editor?.focus();editor?.form?.querySelector('[data-mb125-trigger]')?.click();}
  else {editor?.focus();editor?.select();}
  break;
 }
@@ -22245,8 +22329,8 @@ case 'new-group':{
   boardNewRows.draft({groupId,title:'New '+term,label:'Name of the new '+term,value:boardGroupedAdd.get(groupId)||null});break;
  }
  case 'edit-item':{await startBoardInlineEdit(button.dataset.id,'record');break;}
- case 'board-view-add':{const model=currentBoardViews();if(model)openAddViewMenu(button,{model,onAdd:()=>void changeBoardView('create',{key:MAIN_VIEW,then:id=>{showBoardView(id);}}),
-  onShow:key=>{void arrangeBoardViews(viewTabs(model).map(t=>t.key),model.hidden.filter(id=>id!==key));showBoardView(key);}});break;}
+ case 'board-view-add':{const model=currentBoardViews();if(model)openAddViewMenu(button,{model,onAdd:()=>void changeBoardView('create',{key:MAIN_VIEW,then:id=>{showBoardView(id);}})});break;}
+ case 'board-view-all':{const model=currentBoardViews();if(model)openAllViewsMenu(button,{model,active:boardViewKey,onOpen:showBoardView});break;}
  case 'board-view-menu':{openBoardViewOptions(button);break;}
  case 'board-type-change':{await changeCurrentBoardType(button.dataset.type);break;}
  case 'inline-cell-start':{
@@ -22923,7 +23007,7 @@ async function persistItemOnlyColumnOrder(keys){
   return true;
  }finally{state.columnOrderBusy=false;}
 }
-async function moveBoardPresentation(kind,from,to){
+async function moveBoardPresentation(kind,from,to,placeAfter=null){
  if(!from||!to||from===to||!activeBoardLayout())return false;
  if(kind==='tab'){
   const c=activeBoardLayout();
@@ -22937,13 +23021,15 @@ async function moveBoardPresentation(kind,from,to){
     BOARD_REQUIRED_COLUMNS.includes(from)||BOARD_REQUIRED_COLUMNS.includes(to))return false;
   const movable=c.pref.columns.filter(k=>!BOARD_REQUIRED_COLUMNS.includes(k));
   if(!movable.includes(from)||!movable.includes(to))return false;
+  // Dropped on another column, it takes that column's place: to its right when it came from the left.
+  const after=placeAfter??movable.indexOf(from)<movable.indexOf(to);
   if(isItemOnlyBoard(state.board,state.boardUi)&&boardViewKey===MAIN_VIEW){
    if(!state.boardManage)return false;
-   return persistItemOnlyColumnOrder(reorderVisible(movable,from,to));
+   return persistItemOnlyColumnOrder(reorderVisible(movable,from,to,after));
   }
   persistBoardLayout(p=>({...p,columns:[
    ...p.columns.filter(k=>BOARD_REQUIRED_COLUMNS.includes(k)),
-   ...reorderVisible(movable,from,to)]}));
+   ...reorderVisible(movable,from,to,after)]}));
  }else return false;
  render();return true;
 }
@@ -22963,7 +23049,7 @@ root.addEventListener('dragstart',event=>{
   event.preventDefault();return;
  }
  if(kind==='column'&&(BOARD_REQUIRED_COLUMNS.includes(key)||
-    (isItemOnlyBoard(state.board,state.boardUi)&&!state.boardManage))){event.preventDefault();return;}
+    (isItemOnlyBoard(state.board,state.boardUi)&&!canMoveBoardColumns()))){event.preventDefault();return;}
  boardDrag={kind,key};
  event.dataTransfer?.setData('text/plain','APSYNTRA board layout');
  if(event.dataTransfer)event.dataTransfer.effectAllowed='move';
@@ -23026,7 +23112,7 @@ root.addEventListener('pointerdown',event=>{
  if(kind==='tab'&&isManagedTimeTrackerBoard(state.board?.board)&&
     (!state.boardManage||state.boardUi?.status!=='VERIFIED_READ'||state.tabMoveBusy))return;
  if(kind==='column'&&(BOARD_REQUIRED_COLUMNS.includes(key)||
-    (isItemOnlyBoard(state.board,state.boardUi)&&!state.boardManage)))return;
+    (isItemOnlyBoard(state.board,state.boardUi)&&!canMoveBoardColumns())))return;
  boardTouch={kind,key,x:event.clientX,y:event.clientY,pointerId:event.pointerId};
 });
 window.addEventListener('pointermove',event=>{
@@ -23131,7 +23217,7 @@ root.addEventListener('keydown',event=>{
  if(kind==='tab'&&isManagedTimeTrackerBoard(state.board?.board)&&
    (!state.boardManage||state.boardUi?.status!=='VERIFIED_READ'||state.tabMoveBusy))return;
  if(kind==='column'&&(BOARD_REQUIRED_COLUMNS.includes(key)||
-   (isItemOnlyBoard(state.board,state.boardUi)&&!state.boardManage)))return;
+   (isItemOnlyBoard(state.board,state.boardUi)&&!canMoveBoardColumns())))return;
  const keys=kind==='column'?
    layout.pref.columns.filter(k=>!BOARD_REQUIRED_COLUMNS.includes(k)):
    isManagedTimeTrackerBoard(state.board?.board)?
@@ -24195,6 +24281,7 @@ root.addEventListener('submit',event=>{
  if(event.target.matches('[data-inline-cell-form]')){
   event.preventDefault();Promise.resolve(saveBoardInlineCell(event.target)).catch(notice);return;
  }
+ if(event.target.matches('[data-mb124-inline-rename]')){event.preventDefault();finishTeamGroupEdit(event.target,{focus:true});return;}
  if(event.target.matches('[data-group-inline-form]')){
   event.preventDefault();Promise.resolve(saveGroupInline(event.target)).catch(notice);return;
  }
