@@ -21235,6 +21235,18 @@ body:is([data-aps-style-frt-detail],#app.frt-reference-detail)>.modal-backdrop{z
 #app .frt-inline-liquidation-workspace textarea {min-height:66px;resize:vertical}
 #app .frt-inline-liquidation-workspace input[inputmode="decimal"] {text-align:right;font-variant-numeric:tabular-nums}
 #app .frt-inline-liquidation-workspace :is(input,textarea):focus-visible {outline:2px solid var(--ref-accent,#3479ed);outline-offset:1px}
+/* The shared blur validator reveals its feedback immediately. Reserve that
+ * one-line slot while an invalid control has focus, so the pointer target
+ * below it cannot move between pointerdown and click. Untouched fields
+ * retain their compact layout; errors remain visible and announced on blur. */
+#app .frt-inline-liquidation-workspace :is(input,textarea).aps-field-control:focus:invalid + .aps-field-feedback[hidden]{
+ display:inline-flex!important;visibility:hidden;min-height:29px;
+}
+@media(max-width:720px){
+ #app .frt-inline-liquidation-workspace :is(input,textarea).aps-field-control:focus:invalid + .aps-field-feedback[hidden]{
+  min-height:34px;
+ }
+}
 .frt-inline-supporting-documents,.frt-inline-liquidation-summary,.frt-inline-liquidation-history {display:grid;gap:9px;padding:12px;min-width:0;border:1px solid var(--crm-native-border,#dce3eb);border-radius:8px;background:var(--crm-native-surface,#f5f6f8)}
 .frt-inline-supporting-documents .muted,.frt-inline-liquidation-summary .muted {font-size:12px;margin:0}
 .frt-inline-files,.frt-inline-liquidation-history ul {margin:0;padding:0;list-style:none;display:grid;gap:6px}
