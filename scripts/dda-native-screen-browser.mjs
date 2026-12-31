@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 
 const root = new URL('../frontend/apps/DailyDepartmentActivity/',import.meta.url);
-const shellFiles = new Set(['dda-native-host.js','organization/department-directory.js','worktracer-route.js','dda-release.js','workspace-identity.js']);
+const shellFiles = new Set(['dda-native-host.js','board/presentation/loading.js','organization/department-directory.js','worktracer-route.js','dda-release.js','workspace-identity.js']);
 const files = new Set(['activity-screen.js','activity-screen.css','activity-model.js','activity-drafts.js','activity-controller.js','activity-repository.js','activity-runtime.js',...shellFiles]);
 const server = createServer(async (req,res)=>{
   try {
