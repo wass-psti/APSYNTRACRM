@@ -1,4 +1,4 @@
-import { For, Show, createSignal } from "solid-js";
+import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
 import { FundTrackerIcon } from "./FundTrackerIcon";
 import { FundTrackerCategoryBars, FundTrackerTrend } from "./FundTrackerCharts";
 import { FundTrackerLiquidationAging } from "./FundTrackerOverviewFallback";
@@ -11,6 +11,7 @@ import {
   utilization,
 } from "../money";
 import { downloadCsv, today } from "../reference-state";
+import { canExportOpexReport, downloadOpexReport, type OpexReportFormat } from "../opex-report";
 
 type CompanyCode = { code: string };
 type MatrixAmount = {
@@ -668,6 +669,28 @@ export function FundTrackerOpexAnalyticsFallback(props: { result: any }) {
   const categories = () =>
     Array.isArray(analytics()?.topCategories) ? analytics().topCategories : [];
   const code = () => props.result.companyCode;
+  let reportMenu: HTMLDetailsElement | undefined;
+  let active = true;
+  const [exportBusy,setExportBusy] = createSignal(false);
+  const [exportStatus,setExportStatus] = createSignal("");
+  const closeOutside = (event: PointerEvent) => {
+    if (reportMenu?.open && !reportMenu.contains(event.target as Node)) reportMenu.open = false;
+  };
+  onMount(() => document.addEventListener("pointerdown",closeOutside));
+  onCleanup(() => { active=false;document.removeEventListener("pointerdown",closeOutside); });
+  const exportReport = async (format: OpexReportFormat) => {
+    if (exportBusy() || !canExportOpexReport(props.result, months())) return;
+    if (reportMenu) reportMenu.open=false;
+    const captured=props.result, selectedRange=range(), visibleMonths=months().slice();
+    const isCurrent=()=>active && props.result===captured && range()===selectedRange;
+    setExportBusy(true);setExportStatus("Preparing OPEX report…");
+    try {
+      const downloaded=await downloadOpexReport(captured,visibleMonths,format,isCurrent);
+      if(active)setExportStatus(downloaded?"OPEX report downloaded.":"Report scope changed. Export the current report again.");
+    } catch {
+      if(active)setExportStatus("OPEX report could not be exported. Please try again.");
+    } finally { if(active)setExportBusy(false); }
+  };
   const cards = () => [
     {
       label: "Net position",
@@ -811,6 +834,18 @@ export function FundTrackerOpexAnalyticsFallback(props: { result: any }) {
             <FundTrackerIcon name="list" size={16} />
             Open Intercompany Ledger
           </button>
+          <Show when={canExportOpexReport(props.result,months())&&!exportBusy()}
+            fallback={<button type="button" class="frt-ref-action" aria-label="Export OPEX report" disabled><FundTrackerIcon name="download" size={16}/>{exportBusy()?"Preparing Report…":"Export Report"}</button>}>
+            <details ref={reportMenu} class="frt-toolbar-menu" data-frt-local
+              onKeyDown={event => { if(event.key==="Escape"&&reportMenu){event.preventDefault();reportMenu.open=false;reportMenu.querySelector("summary")?.focus();} }}>
+              <summary class="frt-ref-action" aria-label="Export OPEX report"><FundTrackerIcon name="download" size={16}/>Export Report</summary>
+              <div class="frt-toolbar-menu-panel">
+                <For each={([["csv","CSV"],["xlsx","Excel (.xlsx)"],["pdf","PDF"]] as const)}>
+                  {([format,label])=><button type="button" data-frt-local data-frt-report-format={format} onClick={()=>void exportReport(format)}>{label}</button>}
+                </For>
+              </div>
+            </details>
+          </Show>
           <button
             type="button"
             data-frt-local
@@ -824,6 +859,7 @@ export function FundTrackerOpexAnalyticsFallback(props: { result: any }) {
           </button>
         </div>
       </header>
+      <Show when={exportStatus()}><p class="frt-lifecycle-note" role="status">{exportStatus()}</p></Show>
       <div class="frt-opex-cards">
         <For each={cards()}>
           {(card) => (
