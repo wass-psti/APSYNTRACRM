@@ -4508,3 +4508,11 @@ html[data-aps-monday-theme=dark] .board-updates-drawer .bu-file-views button[ari
 #app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb-board-grid .board-table-custom .mb148-sort{width:20px;justify-content:center;}
 #app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb-board-grid .board-table-custom .mb148-sort-link[data-action="board-header-sort-clear"]{position:absolute;right:calc(100% + 5px);}
 #app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb-board-grid .board-table-custom .mb148-sort-link[data-action="board-header-sort-save"]{position:absolute;left:calc(100% + 5px);}
+
+/* Mobile Board search: reserve the expanded toolbar footprint across focus changes. */
+@media(max-width:700px){
+ #app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-customize-toolbar > .mb71-search{
+  flex:0 0 min(266px,calc(100vw - 32px))!important;width:min(266px,calc(100vw - 32px))!important;max-width:min(266px,calc(100vw - 32px))!important;
+ }
+ #app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-customize-toolbar > .mb71-search:not(:focus-within):not(.has-query):not(.options-open):not(.mb71-pointer-hold) .mb71-search-field{width:86px;max-width:86px;}
+}
