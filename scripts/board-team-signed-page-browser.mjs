@@ -13,7 +13,7 @@ const mime={
  '.webp':'image/webp','.png':'image/png'
 };
 const mediaPath=/^frontend\/[a-zA-Z0-9/._-]+$/;
-export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,width,workspaceId=null,delayCellResponseMs=0,delayUpdateReadMs=0,dropAttachmentReceipt=false,initialUpdateHash=null}) {
+export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,width,workspaceId=null,delayCellResponseMs=0,delayUpdateReadMs=0,delayThreadReadMs=0,dropAttachmentReceipt=false,initialUpdateHash=null}) {
  assert.equal(apiUrl.origin,'http://127.0.0.1:54321');
  const context=await browser.newContext({viewport:{width,height:780},serviceWorkers:'block'});
  const page=await context.newPage();
@@ -54,6 +54,7 @@ export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,w
    if(dropAttachmentReceipt&&response.ok&&path.endsWith('/wm_board_item_update_post_files_v1')){dropAttachmentReceipt=false;return route.abort();}
    if(delayCellResponseMs&&path.endsWith('/wm_set_board_cell_if_current'))await new Promise(ok=>setTimeout(ok,delayCellResponseMs));
    if(delayUpdateReadMs&&(path.endsWith('/wm_r142_item_updates_read_v1')||path.endsWith('/wm_board_item_updates_page_v1')||path.endsWith('/wm_board_item_updates_page_v2')))await new Promise(ok=>setTimeout(ok,delayUpdateReadMs));
+   if(delayThreadReadMs&&path.endsWith('/wm_board_update_thread_page_v1'))await new Promise(ok=>setTimeout(ok,delayThreadReadMs));
    if(response.ok&&(path==='/auth/v1/token'||path==='/rest/v1/rpc/wm_auth_access_context'))
     signedReplies.set(request,body);
    return route.fulfill({status:response.status,contentType:response.headers.get('content-type')||'application/json',body});
