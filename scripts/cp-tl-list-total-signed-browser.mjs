@@ -152,7 +152,7 @@ try{
   const next=await lane.c.searchPage({...queryArgs,cursor:first.nextCursor});
   baseline.set(lane,[first,next]);
  }
- psql(sql('supabase/migration-candidates/cp-tl-list-total-01.sql'));
+ psql(sql('supabase/migrations/20261231060941_cp_tl_list_total_01.sql'));
  assert.equal(fingerprints(),beforeFingerprint,'Migration modified disposable operational data');
  let firstManager,firstViewer,firstReviewer;
  for(const lane of [mgr,peer,assigned]){

@@ -4466,6 +4466,13 @@
       "file": "20261231050000_cp_board_views_12_monday.sql",
       "bytes": 32510,
       "sha256": "f5470a44fbcb0fc00deb9dfcbd8829f27339c2ee091d289a98543a4de11d7967"
+    },
+    {
+      "version": "20261231060941",
+      "name": "cp_tl_list_total_01",
+      "file": "20261231060941_cp_tl_list_total_01.sql",
+      "bytes": 14348,
+      "sha256": "db24ec8173769fe79d2cf73c95e8942b033d42f60dea23517f0f1e79183e34b3"
     }
   ],
   "applied_only": [
