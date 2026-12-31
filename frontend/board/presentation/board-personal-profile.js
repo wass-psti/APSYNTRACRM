@@ -8,10 +8,10 @@ export const statuses=[
  ['working_from_home','Working from home','house','Indicate to others you are working from home'],
  ['out_sick','Out sick','plus','Indicate to others you are out sick'],
  ['on_break','On break','clock','Indicate to others you are on break'],
- ['out_of_office','Out of office','ban','Indicate to others you are out of the office'],
+ ['out_of_office','Out of office','circle-x','Indicate to others you are out of the office'],
  ['working_outside','Working outside','map-pin','Indicate to others you are working outside'],
  ['family_time','Family time','users','Indicate to others you are in family time'],
- ['do_not_disturb','Do not disturb','bell','Indicate to others you are in do not disturb. Notification delivery preferences are unchanged.']
+ ['do_not_disturb','Do not disturb','ban','Indicate to others you are in do not disturb. Notification delivery preferences are unchanged.']
 ];
 export const tones={rose:'#d92861',green:'#049966',plum:'#8d50bb',indigo:'#5852b8',navy:'#292b51',sky:'#168bb5',amber:'#dd811a',gold:'#a67b00',blue:'#007cc8',coral:'#d45467',pink:'#ca237c',red:'#c44153',gray:'#707786',azure:'#437bd0',berry:'#a23259',forest:'#087550',orchid:'#b747a0',teal:'#16778d',orange:'#cb5b22',lime:'#638c16',ocean:'#22518d'};
 const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
@@ -23,6 +23,17 @@ const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&d>='1900-
 export const validPtoRange=(start,end)=>validDate(start)&&validDate(end)&&end>=start&&(Date.parse(end)-Date.parse(start))/86400000<=365;
 export const validAvailability=(r,actor,workspace,year)=>r?.contract==='apsyntra-profile-availability-v1'&&r.actorId===actor&&r.workspaceId===workspace&&r.year===year&&Number.isSafeInteger(r.revision)&&r.revision>=0&&statuses.some(s=>s[0]===r.status)&&Object.hasOwn(tones,r.theme)&&validWeek(r.week)&&Array.isArray(r.pto)&&r.pto.every(p=>typeof p.id==='string'&&/^[0-9a-f-]{36}$/i.test(p.id)&&typeof p.name==='string'&&validPtoRange(p.start,p.end)&&p.days===(Date.parse(p.end)-Date.parse(p.start))/86400000+1&&p.type==='personal'&&p.start<=year+'-12-31'&&p.end>=year+'-01-01');
 const validDetails=(r,actor,workspace)=>r?.contract==='apsyntra-own-profile-details-v1'&&r.actorId===actor&&r.workspaceId===workspace&&Number.isSafeInteger(r.revision)&&Array.isArray(r.teams)&&r.teams.every(t=>typeof t==='string');
+// Editing one field must preserve the other signed personal details.
+export function detailChange(details,key,value){
+ const next={phone:details.phone??null,mobile:details.mobile??null,location:details.location??null,birthMonth:details.birthMonth??null,birthDay:details.birthDay??null,workAnniversary:details.workAnniversary??null};
+ if(['phone','mobile','location'].includes(key)){if(value.length>160)return null;next[key]=value||null;}
+ else if(key==='birthday'||key==='anniversary'){
+  if(value&&!validDate(value))return null;
+  if(key==='birthday'){next.birthMonth=value?Number(value.slice(5,7)):null;next.birthDay=value?Number(value.slice(8,10)):null;}
+  else next.workAnniversary=value||null;
+ }else return null;
+ return next;
+}
 const statusOf=id=>statuses.find(s=>s[0]===id)||statuses[0];
 const displayDate=d=>new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(d+'T00:00:00Z'));
 const textInput=(label,key,value,placeholder,type='text')=>`<label class="bp-field"><span>${label}</span><input name="${key}" type="${type}" value="${esc(value)}" placeholder="${placeholder}" maxlength="160" autocomplete="off"></label>`;
@@ -31,10 +42,10 @@ const button=(label,action,extra='')=>`<button type="button" data-bp-action="${a
 export function mountBoardPersonalProfile(host,{profile,actor,workspace,authorized,api,avatarClient,avatarSaved,avatarBusy=()=>{},exploreTeams,accountSettings,close}){
  const own=profile.self===true&&profile.id===actor;
  let details=null,availability=null,presence=null,year=new Date().getFullYear(),tab='personal',busy=false,disposed=false,menu='',nested='',requestId=null;
- let photo=profile.avatarPath||null,detailError='',availabilityError='',notice='',error=false;
+ let editing='',editingWeek=false, photo=profile.avatarPath||null,detailError='',availabilityError='',notice='',error=false;
  const initial=profile.name.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase();
  const current=()=>!disposed&&host.isConnected&&authorized();
- const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href=new URL('./board-personal-profile.css',import.meta.url).href;host.append(stylesheet);
+ const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href=new URL('./board-personal-profile.css?v=12',import.meta.url).href;host.append(stylesheet);
  const shell=document.createElement('section');shell.className='bp-dialog';shell.setAttribute('role','dialog');shell.setAttribute('aria-modal','true');shell.setAttribute('aria-labelledby','bp-title');
  host.append(shell);
  const events=new AbortController(),on=(name,fn)=>host.addEventListener(name,fn,{signal:events.signal});
@@ -45,32 +56,49 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   const tone=availability?.theme||presence?.theme||'rose';
   return `<span class="bp-avatar-image" style="--bp-avatar:${tones[tone]||tones.rose}">${photo?avatarImageMarkup(initial,{path:photo,userId:profile.id}):esc(initial)}</span>`;
  }
- const statusButton=(s)=>button(`<span class="bp-symbol">${icon(s[2],14)}</span><span>${esc(s[1])}</span>${availability?.status===s[0]?'<span class="bp-check">'+icon('check')+'</span>':''}`, 'status',`data-value="${s[0]}" data-bp-tip="${esc(s[3])}" aria-pressed="${availability?.status===s[0]}"`);
+ const statusButton=(s)=>button(`<span class="bp-symbol">${icon(s[2],14)}</span><span>${esc(s[1])}</span>${availability?.status===s[0]?'<span class="bp-check">'+icon('check')+'</span>':''}`, 'status',`data-value="${s[0]}" data-bp-tip="${esc(s[3])}" aria-description="${esc(s[3])}" aria-pressed="${availability?.status===s[0]}"`);
+ const personalFields={
+  phone:{label:'Phone',symbol:'phone',placeholder:'Add a phone',type:'tel'},
+  mobile:{label:'Mobile phone',symbol:'phone',placeholder:'Add a mobile phone',type:'tel'},
+  location:{label:'Location',symbol:'map-pin',placeholder:'Add a location',type:'text'},
+  birthday:{label:'Birthday',symbol:'star',placeholder:'Add a birthday',type:'date'},
+  anniversary:{label:'Work anniversary',symbol:'calendar',placeholder:'Add a work anniversary',type:'date'}
+ };
+ function detailField(key){
+  const f=personalFields[key];
+  const value=key==='birthday'?(details.birthMonth&&details.birthDay?'2000-'+String(details.birthMonth).padStart(2,'0')+'-'+String(details.birthDay).padStart(2,'0'):''):key==='anniversary'?details.workAnniversary:details[key];
+  const shown=value?(key==='birthday'?new Intl.DateTimeFormat(undefined,{month:'long',day:'numeric',timeZone:'UTC'}).format(new Date(value+'T00:00:00Z')):key==='anniversary'?displayDate(value):value):f.placeholder;
+  return `<div class="bp-detail-field"><label for="bp-edit-${key}">${icon(f.symbol)} ${f.label}</label>
+  ${editing===key?`<form data-bp-form="detail" data-key="${key}" class="bp-inline-editor"><input id="bp-edit-${key}" name="value" aria-label="${f.label}" type="${f.type}" value="${esc(value)}" placeholder="${f.placeholder}" ${f.type==='date'?'min="1900-01-01" max="9999-12-31" data-aps-input-native':'maxlength="160" autocomplete="off"'}><div class="bp-edit-actions"><button type="submit" class="bp-primary" aria-label="Save ${f.label}" data-bp-tip="Save ${f.label}">${icon('check')}</button>${button(icon('x'),'cancel-edit',`aria-label="Cancel ${f.label}" data-bp-tip="Cancel"`)}</div>${key==='birthday'?'<small class="bp-birthday-hint">Only the month and day are stored. Select a leap year for February 29.</small>':''}</form>`:button(`<span>${esc(shown)}</span>${icon('pencil',14)}`,'edit-detail',`id="bp-edit-${key}" class="bp-edit-value ${value?'':'bp-placeholder'}" data-value="${key}" aria-label="Edit ${f.label}" data-bp-tip="Edit ${f.label}"`)}</div>`;
+ }
+ function submenuMarkup(){
+  if(nested==='themes')return `<div class="bp-submenu bp-swatches" aria-label="Avatar theme">${Object.entries(tones).map(([key,color])=>button(availability?.theme===key?icon('check',16):'','theme',`data-value="${key}" style="--bp-swatch:${color}" aria-label="${key}" data-bp-tip="${key}" aria-pressed="${availability?.theme===key}"`)).join('')}</div>`;
+  if(nested==='statuses')return `<div class="bp-submenu bp-status-list" aria-label="Working status">${[...statuses.slice(1),statuses[0]].map(statusButton).join('')}</div>`;
+  return '';
+ }
  function menus(){
   if(!own||menu!=='avatar')return '';
+  const row=(id,label,action)=>`<div class="bp-menu-row" data-bp-submenu="${id}">${button(label+'<span class="bp-menu-arrow">'+icon('chevron-right')+'</span>',action,'aria-expanded="'+(nested===id)+'"')}${nested===id?submenuMarkup():''}</div>`;
   return `<div class="bp-menu" aria-label="Profile picture actions">${button(photo?icon('pencil')+' Change profile picture':icon('upload')+' Upload a profile picture','photo')}
-  ${photo?button(icon('trash-2')+' Remove profile picture','remove-photo'):'<span tabindex="0" class="bp-disabled" data-bp-tip="No profile picture to remove" aria-disabled="true">'+icon('trash-2')+' Remove profile picture</span>'}
-  ${!photo?button(icon('palette')+' Change avatar theme <span>'+icon('chevron-right')+'</span>','theme-menu','aria-expanded="'+(nested==='themes')+'"'):''}
-  ${button(icon('briefcase')+' Working status <span>'+icon('chevron-right')+'</span>','status-menu','aria-expanded="'+(nested==='statuses')+'"')}
-  ${nested==='themes'? `<div class="bp-submenu bp-swatches" aria-label="Avatar theme">${Object.entries(tones).map(([key,color])=>button(availability?.theme===key?icon('check',16):'','theme',`data-value="${key}" style="--bp-swatch:${color}" aria-label="${key}" data-bp-tip="${key}" aria-pressed="${availability?.theme===key}"`)).join('')}</div>`:nested==='statuses'?`<div class="bp-submenu bp-status-list" aria-label="Working status">${statuses.map(statusButton).join('')}</div>`:''}</div>`;
+  ${photo?button(icon('trash-2')+' Remove profile picture','remove-photo'):'<span tabindex="0" class="bp-disabled" data-bp-tip="No profile picture to remove" aria-label="No profile picture to remove" aria-disabled="true">'+icon('trash-2')+' Remove profile picture</span>'}
+  ${!photo?row('themes',icon('palette')+' Change avatar theme','theme-menu'):''}
+  <div class="bp-menu-divider"></div>${row('statuses',icon('briefcase')+' Working status','status-menu')}</div>`;
  }
  function personal(){
   const s=statusOf(availability?.status||presence?.status);
-  const birthday=details?.birthMonth&&details?.birthDay?'2000-'+String(details.birthMonth).padStart(2,'0')+'-'+String(details.birthDay).padStart(2,'0'):'';
-  return `<div class="bp-identity"><div class="bp-avatar-wrap">${own?button(avatarMarkup()+'<span class="bp-avatar-hover">Change profile picture</span>','avatar','class="bp-avatar-button" aria-expanded="'+(menu==='avatar')+'" aria-label="Profile picture options"'):avatarMarkup()}${menus()}</div>
+  const contact=own?(details?`<div class="bp-contacts"><div class="bp-detail-field"><strong>${icon('mail')} Email</strong><div class="bp-email">${esc(profile.email||'Not available')}</div></div>${['phone','mobile','location'].map(detailField).join('')}</div>`:`<div><p>${esc(detailError||'Loading personal information…')}</p>${detailError?button('Retry','retry'):''}</div>`):'';
+  return `<div class="bp-identity"><div class="bp-person"><div class="bp-avatar-wrap">${own?button(avatarMarkup()+'<span class="bp-avatar-hover">'+icon('user-plus',32)+'<span>Change profile picture</span></span>','avatar','class="bp-avatar-button" aria-expanded="'+(menu==='avatar')+'" aria-label="Profile picture options"'):avatarMarkup()}${menus()}</div>
     <div class="bp-identity-copy"><h3>${esc(profile.name)}</h3><p>${esc(details?.jobTitle||details?.department||profile.department||'')}</p><span class="bp-role">${esc({owner:'Board owner',editor:'Board editor',viewer:'Board viewer'}[profile.role]||'Member')}</span>
-    ${availability||presence?`<span class="bp-presence"><span>${icon(s[2],14)}</span> ${esc(s[1])}</span>`:''}</div></div>
-    ${own?(details?`<form data-bp-form="details"><div class="bp-grid"><section class="bp-card"><h4>Contact information</h4><label class="bp-field"><span>Email</span><span class="bp-email">${esc(profile.email||'Not available')}</span></label>
-    ${textInput('Phone','phone',details.phone,'Add a phone','tel')}${textInput('Mobile phone','mobile',details.mobile,'Add a mobile phone','tel')}${textInput('Location','location',details.location,'Add a location')}</section>
-    <section class="bp-card"><h4>Personal dates</h4><label class="bp-field"><span>Birthday</span><input name="birthday" type="date" value="${esc(birthday)}" data-aps-input-native><small>Only the month and day are saved. Use year 2000 to select February 29.</small></label><label class="bp-field"><span>Work anniversary</span><input name="anniversary" type="date" min="1900-01-01" max="9999-12-31" value="${esc(details.workAnniversary)}" data-aps-input-native></label><button type="submit" class="bp-primary">Save personal info</button></section>
-    <section class="bp-card bp-teams"><h4>My teams</h4>${details.teams.length?`<ul>${details.teams.map(t=>`<li><span class="bp-team-icon" aria-hidden="true">${esc(t.slice(0,1).toUpperCase())}</span>${esc(t)}</li>`).join('')}</ul>`:'<p>No teams assigned.</p>'}${button('Explore teams','teams','class="bp-secondary"')}</section></div></form>`:`<p>${esc(detailError||'Loading personal information…')}</p>${detailError?button('Retry','retry'):''}`):'<p class="bp-muted">Only board-visible profile information is shown. Personal contact details and time off are private.</p>'}`;
+    ${availability||presence?`<span class="bp-presence"><span>${icon(s[2],14)}</span> ${esc(s[1])}</span>`:''}</div></div>${contact}</div>
+    ${own?(details?`<div class="bp-grid"><section class="bp-card bp-dates">${['birthday','anniversary'].map(detailField).join('')}</section>
+    <section class="bp-card bp-teams"><h4>My teams</h4>${details.teams.length?`<ul>${details.teams.map(t=>`<li><span class="bp-team-icon" aria-hidden="true">${esc(t.slice(0,1).toUpperCase())}</span>${esc(t)}</li>`).join('')}</ul>`:'<p>No teams assigned.</p>'}${button('Explore teams','teams','class="bp-secondary"')}</section></div>`:''):'<p class="bp-muted">Only board-visible profile information is shown. Personal contact details and time off are private.</p>'}`;
  }
  function schedule(){
   if(!availability)return `<p>${esc(availabilityError||'Loading schedule…')}</p>${availabilityError?button('Retry','retry'):''}`;
   const cap=weekCapacity(availability.week);
   return `<div class="bp-section-head"><div><h3>Schedule</h3><p>Personal planning hours and time off. These do not submit HR leave or change attendance or payroll.</p></div>${button(icon('plus')+' Add time off','pto','class="bp-primary"')}</div>
-  <form data-bp-form="week"><div class="bp-section-head"><h4>Working days and hours</h4><span>Weekly capacity: ${availability.week.some(Boolean)?Math.floor(cap/60)+'h '+cap%60+'m':'Not set'}</span></div>
-  <div class="bp-week">${days.map((d,i)=>`<fieldset><legend>${d}</legend><label><input type="checkbox" name="day${i}" ${availability.week[i]?'checked':''}> Working day</label><label>From<input type="time" name="start${i}" value="${availability.week[i]?.start||''}" ${availability.week[i]?'':'disabled'}></label><label>To<input type="time" name="end${i}" value="${availability.week[i]?.end||''}" ${availability.week[i]?'':'disabled'}></label></fieldset>`).join('')}</div><button class="bp-secondary" type="submit">Save working hours</button></form>
+  <div class="bp-section-head"><h4>${icon('clock')} Working days and hours</h4><span>Weekly capacity: ${availability.week.some(Boolean)?Math.floor(cap/60)+'h '+cap%60+'m':'Not set'}</span></div>
+  ${editingWeek?`<form data-bp-form="week"><div class="bp-week">${days.map((d,i)=>`<fieldset><legend>${d}</legend><label><input type="checkbox" name="day${i}" ${availability.week[i]?'checked':''}> Working day</label><label>From<input type="time" name="start${i}" value="${availability.week[i]?.start||''}" ${availability.week[i]?'':'disabled'}></label><label>To<input type="time" name="end${i}" value="${availability.week[i]?.end||''}" ${availability.week[i]?'':'disabled'}></label></fieldset>`).join('')}</div><button class="bp-secondary" type="submit">Save working hours</button>${button('Cancel','cancel-week')}</form>`:`<div class="bp-week-summary">${days.map((d,i)=>`<div><strong>${d}</strong><span>${availability.week[i]?esc(availability.week[i].start+' – '+availability.week[i].end):'Not set'}</span></div>`).join('')}</div>${button(icon('pencil',14)+' Edit working hours','edit-week','class="bp-secondary"')}`}
   <div class="bp-section-head bp-year"><h4>Time off · ${year}</h4><div>${button(icon('chevron-left'),'year','data-value="-1" aria-label="Previous year" data-bp-tip="Previous year" '+(year===1900?'disabled':''))}${button(icon('chevron-right'),'year','data-value="1" aria-label="Next year" data-bp-tip="Next year" '+(year===9999?'disabled':''))}</div></div>
   <div class="bp-table-scroll"><table><thead><tr><th>Name</th><th>Dates</th><th>Days</th><th>Type</th><th><span class="bp-sr">Actions</span></th></tr></thead><tbody>${availability.pto.length?availability.pto.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(displayDate(p.start))} – ${esc(displayDate(p.end))}</td><td>${p.days}</td><td>Personal time off</td><td>${button('Remove','remove-pto',`data-id="${esc(p.id)}" class="bp-secondary" aria-label="Remove ${esc(p.name)}"`)}</td></tr>`).join(''):'<tr><td colspan="5">There is no time off for this year.</td></tr>'}</tbody></table></div><small>Days are inclusive calendar days.</small>`;
  }
@@ -78,15 +106,17 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   return `<h3>Working status</h3><p class="bp-muted">Your status appears to authorized people who open your board creator profile.</p>${availability?`<div class="bp-working">${statuses.map(statusButton).join('')}</div>`:`<p>${esc(availabilityError||'Loading working status…')}</p>${availabilityError?button('Retry','retry'):''}`}`;
  }
  function popup(){
-  if(menu==='photo')return `<div class="bp-popup"><section role="dialog" aria-modal="true" aria-labelledby="bp-photo-title"><header><h3 id="bp-photo-title">Change profile picture</h3>${button(icon('x',20),'cancel-popup','aria-label="Close" data-bp-tip="Close"')}</header><p>Help your team members identify you easily.</p><div class="bp-photo-preview">${avatarMarkup()}</div><form data-bp-form="photo"><label class="bp-field"><span>Upload image</span><input name="image" type="file" accept="image/jpeg,image/png,image/webp" required></label><small>JPEG, PNG or WebP · up to 5 MB · centered square crop</small><footer>${button('Cancel','cancel-popup')}<button class="bp-primary" type="submit">Save profile picture</button></footer></form></section></div>`;
+  if(menu==='photo')return `<div class="bp-popup"><section class="bp-photo-popup" role="dialog" aria-modal="true" aria-labelledby="bp-photo-title"><header><h3 id="bp-photo-title">Change profile picture</h3>${button(icon('x',20),'cancel-popup','aria-label="Close" data-bp-tip="Close"')}</header><p>Help your team members identify you easily.</p><div class="bp-photo-preview">${avatarMarkup()}</div><input class="bp-photo-file" hidden name="image" type="file" accept="image/jpeg,image/png,image/webp">${button(icon('upload')+' Upload image','choose-photo','class="bp-primary"')}<small>JPEG, PNG or WebP · up to 5 MB · centered square crop</small></section></div>`;
   if(menu==='pto')return `<div class="bp-popup"><section role="dialog" aria-modal="true" aria-labelledby="bp-pto-title"><header><h3 id="bp-pto-title">Add PTO</h3>${button(icon('x',20),'cancel-popup','aria-label="Close" data-bp-tip="Close"')}</header><p>Select dates for your personal time off.</p><form data-bp-form="pto">${textInput('Name','name','Personal time off','Name')}<label class="bp-field"><span>Start date</span><input required name="start" type="date" min="1900-01-01" max="9999-12-31" data-aps-input-native></label><label class="bp-field"><span>End date</span><input required name="end" type="date" min="1900-01-01" max="9999-12-31" data-aps-input-native></label><p class="bp-muted">Recorded for availability only, not a leave approval.</p><footer>${button('Cancel','cancel-popup')}<button class="bp-primary" type="submit">Add</button></footer></form></section></div>`;
   return '';
  }
  function render(focus){
   if(!current())return;
+  const tabs=[['personal','Personal info','user'],['schedule','Schedule','calendar'],['working','Working status','briefcase']];
   shell.innerHTML=`<header class="bp-header"><div><h2 id="bp-title">Profile</h2><span>Workspace member</span></div>${button(icon('x',20),'close','class="bp-close" aria-label="Close" data-bp-tip="Close"')}</header>
-  ${own?`<nav class="bp-tabs" aria-label="Profile sections">${[['personal','Personal info'],['schedule','Schedule'],['working','Working status']].map(([key,label])=>button(label,'tab',`data-value="${key}" aria-current="${tab===key?'page':'false'}"`)).join('')}${button('Account settings','account')}${button('Notifications','notifications')}</nav>`:''}
-  <div class="bp-body">${tab==='schedule'?schedule():tab==='working'?working():personal()}</div><div class="bp-notice ${error?'bp-error':''}" role="status" aria-live="polite">${esc(notice)}</div>${popup()}`;
+  <div class="bp-layout ${own?'':'bp-readonly'}">${own?`<nav class="bp-tabs" aria-label="Profile sections">${tabs.map(([key,label,symbol])=>button(icon(symbol)+label,'tab',`data-value="${key}" aria-current="${tab===key?'page':'false'}"`)).join('')}
+  ${button(icon('bell')+' Notifications','notifications')}${button(icon('settings')+' Account settings','account')}${button(icon('lock')+' Password','password')}</nav>`:''}
+  <div class="bp-body">${tab==='schedule'?schedule():tab==='working'?working():personal()}</div></div><div class="bp-notice ${error?'bp-error':''}" role="status" aria-live="polite">${esc(notice)}</div>${popup()}`;
   if(menu==='photo'||menu==='pto'){const pop=shell.querySelector('.bp-popup');for(const child of shell.children)if(child!==pop&&child!==shell.querySelector('.bp-notice'))child.inert=true;}
   void mountAvatarImages(shell,avatarClient,own?photo:null,own?actor:null);
   if(focus)shell.querySelector(focus)?.focus({preventScroll:true});
@@ -110,9 +140,18 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  function savePrefs(values){if(!availability){note('Availability is not loaded.',true);return;}void act(async()=>{availability=verify(await api.preferences(availability.revision,{status:availability.status,theme:availability.theme,week:availability.week,...values},year));},'Preferences saved.','[data-bp-action="close"]');}
  function redrawMenu(focus=true){
   const wrap=shell.querySelector('.bp-avatar-wrap');if(!wrap)return;
-  wrap.querySelector('.bp-menu')?.remove();
+  let root=wrap.querySelector('.bp-menu');
   wrap.querySelector('.bp-avatar-button')?.setAttribute('aria-expanded',String(menu==='avatar'));
-  if(menu==='avatar')wrap.insertAdjacentHTML('beforeend',menus());
+  if(menu!=='avatar')root?.remove();
+  else if(!root)wrap.insertAdjacentHTML('beforeend',menus());
+  else{
+   root.querySelector('.bp-submenu')?.remove();
+   for(const row of root.querySelectorAll('[data-bp-submenu]')){
+    const active=row.dataset.bpSubmenu===nested;
+    row.querySelector('button').setAttribute('aria-expanded',String(active));
+    if(active)row.insertAdjacentHTML('beforeend',submenuMarkup());
+   }
+  }
   if(focus)wrap.querySelector('.bp-avatar-button')?.focus({preventScroll:true});
  }
  on('pointerover',e=>{
@@ -127,36 +166,56 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   const b=e.target.closest('[data-bp-action]');if(!b||!host.contains(b)){if(menu==='avatar'&&!e.target.closest('.bp-menu')){menu=nested='';redrawMenu();}return;}
   const a=b.dataset.bpAction,v=b.dataset.value;if(a==='close'){close();return;}
   if(!own)return;
-  if(a==='tab'){tab=v;menu=nested='';note('');render(`[data-bp-action="tab"][data-value="${v}"]`);}
+  if(editingWeek&&a!=='cancel-week'&&a!=='tab'){note('Save or cancel your working hours first.',true);return;}
+  if(editing&&a!=='cancel-edit'&&a!=='edit-detail'){note('Save or cancel your current personal information edit first.',true);return;}
+  if(a==='edit-detail'){
+   if(!details||!Object.hasOwn(personalFields,v))return;
+   if(editing){note('Save or cancel your current edit first.',true);return;}
+   editing=v;menu=nested='';note('');render('#bp-edit-'+v);
+  }
+  else if(a==='cancel-edit'){const key=editing;editing='';note('');render('#bp-edit-'+key);}
+  else if(a==='tab'){editingWeek=false;tab=v;menu=nested='';note('');render(`[data-bp-action="tab"][data-value="${v}"]`);}
   else if(a==='avatar'){menu=menu==='avatar'?'':'avatar';nested='';redrawMenu();}
   else if(a==='theme-menu'||a==='status-menu'){if(!availability){note('Availability is not loaded.',true);return;}nested=a==='theme-menu'?'themes':'statuses';redrawMenu(false);shell.querySelector('.bp-submenu button')?.focus();}
   else if(a==='theme'&&Object.hasOwn(tones,v))savePrefs({theme:v});
   else if(a==='status'&&statuses.some(s=>s[0]===v))savePrefs({status:v});
-  else if(a==='photo'){menu='photo';nested='';render('.bp-popup input');}
+  else if(a==='photo'){menu='photo';nested='';render('[data-bp-action="choose-photo"]');}
+  else if(a==='choose-photo')shell.querySelector('.bp-photo-file')?.click();
   else if(a==='remove-photo'&&photo&&confirm('Remove your profile picture?'))void act(async()=>{avatarBusy(true);try{const r=await avatarClient.remove(actor,photo);if(current()){photo=r.path;avatarSaved(r);}}finally{avatarBusy(false);}},'Profile picture removed.','[data-bp-action="avatar"]');
   else if(a==='cancel-popup'){menu=nested='';render(tab==='schedule'?'[data-bp-action="pto"]':'[data-bp-action="avatar"]');}
   else if(a==='teams')exploreTeams();
-  else if(a==='account'||a==='notifications')accountSettings(a==='notifications'?'notifications':'profile');
+  else if(a==='account'||a==='notifications'||a==='password')accountSettings(a==='account'?'profile':a);
   else if(a==='retry')void act(load,'','[data-bp-action="close"]');
+  else if(a==='edit-week'){editingWeek=true;render('[name=day0]');}
+  else if(a==='cancel-week'){editingWeek=false;render('[data-bp-action=edit-week]');}
   else if(a==='year'){const next=year+Number(v);if(next>=1900&&next<=9999)void act(async()=>{const r=verify(await api.read(next),next);availability=r;year=next;},'','[data-bp-action="year"]');}
   else if(a==='pto'){menu='pto';requestId=crypto.randomUUID();render('.bp-popup input[name="start"]');}
   else if(a==='remove-pto'&&availability?.pto.some(p=>p.id===b.dataset.id)&&confirm('Remove this personal time off entry?'))void act(async()=>{availability=verify(await api.remove(b.dataset.id,year));},'Time off removed.','[data-bp-action="pto"]');
  });
  on('change',e=>{
   if(!own||!current()||busy)return;const el=e.target;
+  if(el.matches('.bp-photo-file')&&el.files?.length){
+   const file=el.files[0];el.value='';
+   void act(async()=>{const blob=await prepareAvatarImage(file);if(!current())throw Error('Profile account changed.');avatarBusy(true);try{const r=await avatarClient.save(blob,actor,photo);if(current()){photo=r.path;avatarSaved(r);}}finally{avatarBusy(false);}},'Profile picture saved.','[data-bp-action="avatar"]');return;
+  }
   if(el.matches('[name^="day"]')){const i=el.name.slice(3),form=el.form;for(const key of ['start','end']){const input=form.elements[key+i];input.disabled=!el.checked;input.required=el.checked;}}
   if(el.name==='start'&&el.form?.dataset.bpForm==='pto'){const end=el.form.elements.end;if(!end.value||end.value<el.value)end.value=el.value;end.min=el.value||'1900-01-01';}
  });
  on('submit',e=>{
   const f=e.target;if(!f.matches('[data-bp-form]'))return;e.preventDefault();if(!current()||!own||busy)return;
   const form=new FormData(f);
-  if(f.dataset.bpForm==='details'&&details){const birth=String(form.get('birthday')||'');const values={phone:String(form.get('phone')||'').trim()||null,mobile:String(form.get('mobile')||'').trim()||null,location:String(form.get('location')||'').trim()||null,birthMonth:birth?Number(birth.slice(5,7)):null,birthDay:birth?Number(birth.slice(8,10)):null,workAnniversary:form.get('anniversary')||null};void act(async()=>{details=verifyDetails(await api.details.save(details.revision,values));},'Personal info saved.','[data-bp-action="close"]');}
-  else if(f.dataset.bpForm==='week'&&availability){const week=days.map((_,i)=>form.has('day'+i)?{start:form.get('start'+i),end:form.get('end'+i)}:null);if(!validWeek(week)){note('Each working day needs a start time before the end time.',true);return;}savePrefs({week});}
+  if(f.dataset.bpForm==='detail'&&details&&f.dataset.key===editing){
+   const key=editing,value=String(form.get('value')||'').trim();
+   const values=detailChange(details,key,value);
+   if(!values){note('Enter a valid value.',true);return;}
+   void act(async()=>{details=verifyDetails(await api.details.save(details.revision,values));editing='';},'Personal info saved.','#bp-edit-'+key);
+  }
+  else if(f.dataset.bpForm==='week'&&availability){const week=days.map((_,i)=>form.has('day'+i)?{start:form.get('start'+i),end:form.get('end'+i)}:null);if(!validWeek(week)){note('Each working day needs a start time before the end time.',true);return;}void act(async()=>{availability=verify(await api.preferences(availability.revision,{status:availability.status,theme:availability.theme,week},year));editingWeek=false;},'Working hours saved.','[data-bp-action=edit-week]');}
   else if(f.dataset.bpForm==='pto'&&availability){const start=form.get('start'),end=form.get('end'),name=String(form.get('name')||'').trim();if(!validPtoRange(start,end)||!name||name.length>80){note('Enter a name (up to 80 characters) and valid start/end dates, up to 366 days.',true);return;}const selectedYear=Number(start.slice(0,4));void act(async()=>{const r=verify(await api.add(requestId,start,end,name,selectedYear),selectedYear);availability=r;year=selectedYear;},'Personal time off saved.','[data-bp-action="pto"]');}
-  else if(f.dataset.bpForm==='photo'){const file=form.get('image');void act(async()=>{const blob=await prepareAvatarImage(file);if(!current())throw Error('Profile account changed.');avatarBusy(true);try{const r=await avatarClient.save(blob,actor,photo);if(current()){photo=r.path;avatarSaved(r);}}finally{avatarBusy(false);}},'Profile picture saved.','[data-bp-action="avatar"]');}
+
  });
  on('keydown',e=>{
-  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(busy)return;if(nested){nested='';redrawMenu();}else if(menu){menu='';render('[data-bp-action="close"]');}else close();}
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(busy)return;if(editing){const key=editing;editing='';note('');render('#bp-edit-'+key);}else if(editingWeek){editingWeek=false;note('');render('[data-bp-action=edit-week]');}else if(nested){nested='';redrawMenu();}else if(menu){menu='';render('[data-bp-action="close"]');}else close();}
   if(e.key==='Tab'){const scope=shell.querySelector('.bp-popup')||shell;const controls=[...scope.querySelectorAll('button:not(:disabled),input:not(:disabled),[tabindex="0"]')].filter(x=>x.getClientRects().length&&!x.closest('[inert]'));if(controls.length&&e.shiftKey&&document.activeElement===controls[0]){e.preventDefault();controls.at(-1).focus();}else if(controls.length&&!e.shiftKey&&document.activeElement===controls.at(-1)){e.preventDefault();controls[0].focus();}}
  });
  render('[data-bp-action="close"]');void load();
