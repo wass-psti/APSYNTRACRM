@@ -59,9 +59,12 @@ export function mountFuelTrans(root,host){
   if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0)return;
   const link=event.target.closest('a[href^="#"]');
   if(!link)return;
-  event.preventDefault();event.stopPropagation();
-  if(link.getAttribute('href')==='#main-content'){document.getElementById('main-content')?.focus();return;}
   const href=link.getAttribute('href');
+  // This legacy role pointer belongs to the CRM shell, not FuelTrans.
+  // Let the browser's normal hash navigation enter the existing Teams route.
+  if(href==='#/workspace/teams/app-roles')return;
+  event.preventDefault();event.stopPropagation();
+  if(href==='#main-content'){document.getElementById('main-content')?.focus();return;}
   location.hash=href.startsWith(host.base+'/')?href.slice(host.base.length+1):href;
  });
 const HOST_EMBEDDED=true;

@@ -3,6 +3,18 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - "frontend/fueltrans/app.js"
+      - "frontend/fueltrans/supabase-client.js"
+      - "frontend/tests/fueltrans-native-entry.test.mjs"
+      - "frontend/app.js"
+      - "frontend/teams-app-roles.js"
+      - "frontend/native-application-role-editor.js"
+      - "frontend/native-application-access-editor.js"
+      - "frontend/native-application-role-access-workspace.js"
+      - "frontend/native-application-role-assignment.js"
+      - "frontend/user-role-management.js"
+      - "frontend/user-role-batch.js"
+      - "frontend/native-access-policy.js"
       - "scripts/cp-native-access-split-02d2-user-directory.mjs"
       - ".github/workflows/cp-native-access-split-02d2-browser.yml"
   push:
@@ -11,6 +23,15 @@ on:
       - "frontend/fueltrans/app.js"
       - "frontend/fueltrans/supabase-client.js"
       - "frontend/tests/fueltrans-native-entry.test.mjs"
+      - "frontend/app.js"
+      - "frontend/teams-app-roles.js"
+      - "frontend/native-application-role-editor.js"
+      - "frontend/native-application-access-editor.js"
+      - "frontend/native-application-role-access-workspace.js"
+      - "frontend/native-application-role-assignment.js"
+      - "frontend/user-role-management.js"
+      - "frontend/user-role-batch.js"
+      - "frontend/native-access-policy.js"
       - "scripts/cp-native-access-split-02d2-user-directory.mjs"
       - ".github/workflows/cp-native-access-split-02d2-browser.yml"
   workflow_dispatch:
