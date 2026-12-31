@@ -78,8 +78,29 @@ try {
   const page = await context.newPage();
   page.setDefaultTimeout(25000);
   const legacy = [], nativeResponses = [], downloads = [], errors = [];
-  let observing = false;
+  let observing = false, observedAt = null;
   let nativePhase = null;
+  const legacyTrace=[], legacyInitiators=[];
+  // Diagnostic only: retain exact initiating function and route without any
+  // credentials, request bodies, query strings, or response contents.
+  const cdp=await context.newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Debugger.enable');
+  await cdp.send('Debugger.setAsyncCallStackDepth',{maxDepth:12});
+  cdp.on('Network.requestWillBeSent',event=>{
+    const url=new URL(event.request.url);
+    if(!observing||url.origin!==api||!url.pathname.endsWith('/wm_list_boards')||event.request.method!=='POST')return;
+    const frames=[];
+    for(let stack=event.initiator?.stack;stack&&frames.length<50;stack=stack.parent){
+      for(const frame of stack.callFrames||[]){
+        let pathname='';
+        try{pathname=frame.url?new URL(frame.url).pathname:'';}catch{}
+        frames.push({fn:frame.functionName,path:pathname,line:frame.lineNumber});
+        if(frames.length>=50)break;
+      }
+    }
+    legacyInitiators.push({elapsed:Math.round(performance.now()-observedAt),frames});
+  });
   const nativeRequestPhases = new Map(), nativeExposures = [];
   const nativePost = request => {
     const url = new URL(request.url());
@@ -102,7 +123,12 @@ try {
     const path = new URL(request.url()).pathname;
     const rpc = path.split('/').pop();
     if (/^(native_application_board_context|work_board_access|wm_(?:list_boards|get_board.*|board_access))$/.test(rpc)) {
-      if (!(rpc==='native_application_board_context' && request.postDataJSON()?.p_module_id==='time-tracker')) legacy.push(rpc);
+      if (!(rpc==='native_application_board_context' && request.postDataJSON()?.p_module_id==='time-tracker')) {
+        legacy.push(rpc);
+        const route=parseFundTrackerApplicationRoute(new URL(request.frame().url()).hash);
+        legacyTrace.push({rpc,elapsed:Math.round(performance.now()-observedAt),phase:nativePhase?.name??'background',
+          view:route?.view??'not-frt',record:!!route?.record,company:route?.companyCode??null});
+      }
     }
   });
   page.on('response',response => {
@@ -124,6 +150,7 @@ try {
   assert.equal(auth.status(),200,'GoTrue password sign-in failed');
   assert.equal((await auth.json()).user?.id,fixture.actor,'GoTrue did not authenticate Finance');
   await page.getByText('Secure session',{exact:true}).waitFor();
+  observedAt=performance.now();
   observing = true;
   // Bind each required route to its signed native POST initiated during this
   // exact phase, rather than counting all responses (including background
@@ -942,6 +969,7 @@ try {
   await mobileContext.close();
   console.log('STAGING PASS: Finance desktop and Requestor mobile name parity, signed inline partial expense submission 50.00, exact supporting PDF bytes, 100.00 remaining and one write.');
 
+  console.log('STAGING LEGACY BOARD TRACE',JSON.stringify({durationMs:Math.round(performance.now()-observedAt),requests:legacyTrace,initiators:legacyInitiators}));
   assert.deepEqual(legacy,[],'Board calls occurred during Fund Tracker entry');
   assert.deepEqual(nativeExposures,fixture.companies.flatMap(company=>
     ['registry','detail','reload'].map(phase=>({company,phase}))),
