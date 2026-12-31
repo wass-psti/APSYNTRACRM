@@ -79,6 +79,14 @@ BEGIN
   OR first_page->>'totalCount'<>'59'
   OR EXISTS(SELECT 1 FROM pg_catalog.jsonb_array_elements((first_page->'rows')||(second_page->'rows')) r WHERE r->>'documentNumber'='TOTAL-QA-060')
  THEN RAISE EXCEPTION 'Signed ordinary viewer access changed'; END IF;
+ PERFORM set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true);
+ PERFORM set_config('request.jwt.claim.session_id','22222222-2222-4222-8222-222222222222',true);
+ first_page:=public.tl03_documents_query(board,'TOTAL-QA-','all','all','all','all',NULL,NULL,'updatedAt','desc',NULL,50);
+ second_page:=public.tl03_documents_query(board,'TOTAL-QA-','all','all','all','all',NULL,NULL,'updatedAt','desc',first_page->'nextCursor',50);
+ IF pg_temp.without_commercial_total(first_page) IS DISTINCT FROM (SELECT payload FROM tl_total_before WHERE label='reviewer_page1')
+  OR pg_temp.without_commercial_total(second_page) IS DISTINCT FROM (SELECT payload FROM tl_total_before WHERE label='reviewer_page2')
+  OR NOT EXISTS(SELECT 1 FROM pg_catalog.jsonb_array_elements(first_page->'rows') r WHERE r->>'assignedStage'='primary')
+ THEN RAISE EXCEPTION 'Assigned reviewer projection changed'; END IF;
  -- Foreign workspace and revoked session must stay denied.
  PERFORM set_config('request.jwt.claim.sub','dddddddd-dddd-4ddd-8ddd-dddddddddddd',true);
  PERFORM set_config('request.jwt.claim.session_id','44444444-4444-4444-8444-444444444444',true);
@@ -107,14 +115,62 @@ BEGIN
  THEN RAISE EXCEPTION 'Identical save changed amount/order'; END IF;
  RAISE NOTICE 'CP-TL-LIST-TOTAL-01 PASS: viewer access/hidden, foreign/revoked denial, revised currency/amount and stable no-op';
 END $verify$;
+-- Six alternating pairs per actual signed manager and ordinary viewer on
+-- 50 visible 250-line documents. Both old and new perform the same bounded
+-- CTE/query and exercise the same role, filter, order and result envelope.
+DO $capacity$
+DECLARE
+ board uuid:='264ca40d-6e4a-4e4f-97e6-3bd77c97cd88'; i integer;
+ actor text; role_name text; old_result jsonb; new_result jsonb;
+ started timestamptz; old_ms double precision; new_ms double precision;
+BEGIN
+ FOREACH role_name IN ARRAY ARRAY['manager','viewer'] LOOP
+  actor:=CASE role_name WHEN 'manager' THEN 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' ELSE '55555555-5555-4555-8555-555555555555' END;
+  PERFORM set_config('request.jwt.claim.sub',actor,true);
+  PERFORM set_config('request.jwt.claim.session_id',CASE role_name WHEN 'manager' THEN '11111111-1111-4111-8111-111111111111' ELSE '66666666-6666-4666-8666-666666666666' END,true);
+  PERFORM private.tl03_total_qa_baseline_query(board,'TOTAL-CAP-','all','all','active','visible',NULL,NULL,'updatedAt','desc',NULL,50);
+  PERFORM public.tl03_documents_query(board,'TOTAL-CAP-','all','all','active','visible',NULL,NULL,'updatedAt','desc',NULL,50);
+  FOR i IN 1..6 LOOP
+   IF i%2=1 THEN
+    started:=clock_timestamp();
+    old_result:=private.tl03_total_qa_baseline_query(board,'TOTAL-CAP-','all','all','active','visible',NULL,NULL,'updatedAt','desc',NULL,50);
+    old_ms:=extract(epoch from clock_timestamp()-started)*1000;
+    started:=clock_timestamp();
+    new_result:=public.tl03_documents_query(board,'TOTAL-CAP-','all','all','active','visible',NULL,NULL,'updatedAt','desc',NULL,50);
+    new_ms:=extract(epoch from clock_timestamp()-started)*1000;
+   ELSE
+    started:=clock_timestamp();
+    new_result:=public.tl03_documents_query(board,'TOTAL-CAP-','all','all','active','visible',NULL,NULL,'updatedAt','desc',NULL,50);
+    new_ms:=extract(epoch from clock_timestamp()-started)*1000;
+    started:=clock_timestamp();
+    old_result:=private.tl03_total_qa_baseline_query(board,'TOTAL-CAP-','all','all','active','visible',NULL,NULL,'updatedAt','desc',NULL,50);
+    old_ms:=extract(epoch from clock_timestamp()-started)*1000;
+   END IF;
+   INSERT INTO tl_total_timings VALUES(role_name||'-capacity-baseline',old_ms),(role_name||'-capacity-candidate',new_ms);
+   IF pg_temp.without_commercial_total(new_result) IS DISTINCT FROM old_result
+     OR new_result->>'totalCount'<>'50' OR pg_catalog.jsonb_array_length(new_result->'rows')<>50
+     OR EXISTS(SELECT 1 FROM pg_catalog.jsonb_array_elements(new_result->'rows') r WHERE r->'commercialTotal' IS DISTINCT FROM '{"currency":"USD","amount":"700.00"}'::jsonb)
+    THEN RAISE EXCEPTION 'Full 50x250 capacity results not exact for %',role_name; END IF;
+  END LOOP;
+ END LOOP;
+END $capacity$;
 RESET ROLE;
 DO $timing$
-DECLARE b double precision;c double precision;
+DECLARE b double precision;c double precision;bp double precision;cp double precision;role_name text;
 BEGIN
  SELECT percentile_cont(.5) within group(order by elapsed_ms) INTO b FROM tl_total_timings WHERE label='baseline';
  SELECT percentile_cont(.5) within group(order by elapsed_ms) INTO c FROM tl_total_timings WHERE label='candidate';
  IF b IS NULL OR c IS NULL OR c>greatest(b*1.15,b+5) THEN RAISE EXCEPTION 'Repository total projection median regression: baseline % ms candidate % ms',b,c; END IF;
  RAISE NOTICE 'CP-TL-LIST-TOTAL-01 performance PASS: baseline median % ms; candidate median % ms; six reads, unchanged bounds',b,c;
+ FOREACH role_name IN ARRAY ARRAY['manager','viewer'] LOOP
+  SELECT percentile_cont(.5) within group(order by elapsed_ms),percentile_disc(.95) within group(order by elapsed_ms)
+   INTO b,bp FROM tl_total_timings WHERE label=role_name||'-capacity-baseline';
+  SELECT percentile_cont(.5) within group(order by elapsed_ms),percentile_disc(.95) within group(order by elapsed_ms)
+   INTO c,cp FROM tl_total_timings WHERE label=role_name||'-capacity-candidate';
+  RAISE NOTICE 'CP-TL-LIST-TOTAL-01 50x250 %: median % -> % ms; nearest-rank p95 % -> % ms',role_name,b,c,bp,cp;
+  IF b IS NULL OR c IS NULL OR bp IS NULL OR cp IS NULL OR c>greatest(b*1.15,b+5) OR cp>greatest(bp*1.25,bp+10)
+   THEN RAISE EXCEPTION 'Full capacity repository performance gate failed for %',role_name; END IF;
+ END LOOP;
  IF pg_catalog.has_function_privilege('anon','public.tl03_documents_query(uuid,text,text,text,text,text,date,date,text,text,jsonb,integer)','EXECUTE')
   OR pg_catalog.has_function_privilege('anon','private.tl03_repository_commercial_total(text,jsonb)','EXECUTE') THEN RAISE EXCEPTION 'Anonymous total projection grant'; END IF;
 END $timing$;

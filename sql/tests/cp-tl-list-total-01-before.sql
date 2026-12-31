@@ -40,8 +40,41 @@ BEGIN
   receipt:=public.tl03_document_save(board,doc,0,'create',payload,'draft');
   IF receipt->>'documentId'<>doc::text OR receipt->>'revision'<>'1' THEN RAISE EXCEPTION 'Signed total fixture save failed'; END IF;
  END LOOP;
+ -- The older disposable write baseline permits 100 lines. Create the
+ -- records via the signed API, then seed the registered capacity payload
+ -- below in isolation, validating it with the exact installed limit rules.
+ FOR i IN 1..50 LOOP
+  doc:=('20000000-0000-4000-8000-'||pg_catalog.lpad(i::text,12,'0'))::uuid;
+  kind:=CASE WHEN i%2=0 THEN 'esi' ELSE 'quotation' END;
+  payload:=pg_catalog.jsonb_build_object('documentType',kind,'documentNumber','TOTAL-CAP-'||pg_catalog.lpad(i::text,3,'0'),
+    'customerName','Disposable capacity fixture','currency','USD','vatType','12','discountType','fixed','discountValue',0,
+    'items','[{"id":"a","kind":"item","quantity":1,"unitPrice":1}]'::jsonb,
+    'verifiedBy','QA Reviewer One','verifiedByEmail','qa-reviewer-one@example.test',
+    'approvedBy','QA Reviewer Two','approvedByEmail','qa-reviewer-two@example.test');
+  receipt:=public.tl03_document_save(board,doc,0,'create',payload,'draft');
+  IF receipt->>'documentId'<>doc::text THEN RAISE EXCEPTION 'Capacity seed save failed'; END IF;
+ END LOOP;
 END $fixtures$;
 RESET ROLE;
+UPDATE public.tradelink_documents d
+ SET content=private.tl03_total_qa_capacity_validate(d.content||pg_catalog.jsonb_build_object('items',(
+  SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id','capacity-'||n,'kind','item',
+    'description','Capacity priced item '||n,'quantity',0.5,'unitPrice',5) ORDER BY n)
+  FROM pg_catalog.generate_series(1,250) n
+ )))
+ WHERE d.document_number LIKE 'TOTAL-CAP-%';
+DO $capacity_baseline$
+DECLARE definition text;
+BEGIN
+ IF (SELECT count(*) FROM public.tradelink_documents d WHERE d.document_number LIKE 'TOTAL-CAP-%'
+      AND jsonb_array_length(d.content->'items')=250 AND octet_length(d.content::text)<=2097152)<>50
+ THEN RAISE EXCEPTION 'Full page of registered-capacity documents missing'; END IF;
+ definition:=pg_catalog.pg_get_functiondef('private.tl03_documents_query(uuid,text,text,text,text,text,date,date,text,text,jsonb,integer)'::regprocedure);
+ IF pg_catalog.strpos(definition,'CREATE OR REPLACE FUNCTION private.tl03_documents_query(')<>1 THEN RAISE EXCEPTION 'Capacity query baseline definition drift'; END IF;
+ EXECUTE pg_catalog.replace(definition,'CREATE OR REPLACE FUNCTION private.tl03_documents_query(','CREATE FUNCTION private.tl03_total_qa_baseline_query(');
+END $capacity_baseline$;
+REVOKE ALL ON FUNCTION private.tl03_total_qa_baseline_query(uuid,text,text,text,text,text,date,date,text,text,jsonb,integer) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.tl03_total_qa_baseline_query(uuid,text,text,text,text,text,date,date,text,text,jsonb,integer) TO authenticated;
 
 -- Make an older document land on page two; manager-only hidden row 60 and
 -- archived row 59 exercise unchanged visibility/paging. Disposable only.
@@ -75,6 +108,13 @@ BEGIN
  first_page:=public.tl03_documents_query(board,'TOTAL-QA-','all','all','all','all',NULL,NULL,'updatedAt','desc',NULL,50);
  INSERT INTO tl_total_before VALUES('viewer_page1',first_page),
  ('viewer_page2',public.tl03_documents_query(board,'TOTAL-QA-','all','all','all','all',NULL,NULL,'updatedAt','desc',first_page->'nextCursor',50));
+ PERFORM set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true);
+ PERFORM set_config('request.jwt.claim.session_id','22222222-2222-4222-8222-222222222222',true);
+ first_page:=public.tl03_documents_query(board,'TOTAL-QA-','all','all','all','all',NULL,NULL,'updatedAt','desc',NULL,50);
+ IF NOT EXISTS(SELECT 1 FROM pg_catalog.jsonb_array_elements(first_page->'rows') r WHERE r->>'assignedStage'='primary')
+ THEN RAISE EXCEPTION 'Assigned reviewer fixture unavailable'; END IF;
+ INSERT INTO tl_total_before VALUES('reviewer_page1',first_page),
+ ('reviewer_page2',public.tl03_documents_query(board,'TOTAL-QA-','all','all','all','all',NULL,NULL,'updatedAt','desc',first_page->'nextCursor',50));
 END $capture$;
 RESET ROLE;
 COMMIT;

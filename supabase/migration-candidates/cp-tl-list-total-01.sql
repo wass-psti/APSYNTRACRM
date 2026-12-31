@@ -7,7 +7,6 @@ RETURNS jsonb
 LANGUAGE plpgsql IMMUTABLE SECURITY INVOKER SET search_path='' SET extra_float_digits=1
 AS $amount$
 DECLARE
- item jsonb;
  currency text;
  vat_code text;
  discount_method text;
@@ -23,9 +22,8 @@ DECLARE
  discount numeric;
  taxable numeric;
  vat_rate numeric;
- quantity numeric;
- price numeric;
- has_priced_item boolean:=false;
+ priced_items integer;
+ valid_items boolean;
 BEGIN
  -- Totals are calculated from the complete current saved revision, never
  -- from the repository's abbreviated line summaries or any browser input.
@@ -53,20 +51,25 @@ BEGIN
   discount_input:=(p_content->>'discountValue')::numeric;
   IF discount_input NOT BETWEEN 0 AND 1000000000000 OR (discount_input>0 AND discount_method IS NULL) THEN RETURN NULL; END IF;
  END IF;
- FOR item IN SELECT value FROM pg_catalog.jsonb_array_elements(p_content->'items') LOOP
-  IF pg_catalog.jsonb_typeof(item) IS DISTINCT FROM 'object' OR item->>'kind' IS NULL
-   OR item->>'kind' NOT IN ('item','note') THEN RETURN NULL; END IF;
-  IF item->>'kind'='note' THEN CONTINUE; END IF;
-  IF pg_catalog.jsonb_typeof(item->'quantity') IS DISTINCT FROM 'number'
-   OR pg_catalog.jsonb_typeof(item->'unitPrice') IS DISTINCT FROM 'number' THEN RETURN NULL; END IF;
-  quantity:=(item->>'quantity')::numeric;
-  price:=(item->>'unitPrice')::numeric;
-  IF quantity NOT BETWEEN 0 AND 1000000000 OR price NOT BETWEEN 0 AND 1000000000 THEN RETURN NULL; END IF;
-  subtotal:=subtotal+quantity*price;
-  subtotal_display:=subtotal_display+quantity::double precision*price::double precision;
-  has_priced_item:=true;
- END LOOP;
- IF NOT has_priced_item THEN RETURN NULL; END IF;
+ -- One bounded aggregate over the saved line array, with ordered
+ -- float summation mirroring the existing preview's ordered reduce.
+ WITH lines AS (
+  SELECT item,ord,item->>'kind' AS kind,
+   CASE WHEN pg_catalog.jsonb_typeof(item->'quantity')='number' THEN (item->>'quantity')::numeric END quantity,
+   CASE WHEN pg_catalog.jsonb_typeof(item->'unitPrice')='number' THEN (item->>'unitPrice')::numeric END price
+  FROM pg_catalog.jsonb_array_elements(p_content->'items') WITH ORDINALITY AS a(item,ord)
+ ), checked AS MATERIALIZED (
+  SELECT *,coalesce(pg_catalog.jsonb_typeof(item)='object' AND
+   (kind='note' OR (kind='item' AND quantity BETWEEN 0 AND 1000000000 AND price BETWEEN 0 AND 1000000000)),false) AS valid
+  FROM lines
+ )
+ SELECT pg_catalog.count(*) FILTER(WHERE kind='item'),
+  pg_catalog.bool_and(valid),
+  coalesce(pg_catalog.sum(quantity*price) FILTER(WHERE kind='item' AND valid),0),
+  coalesce(pg_catalog.sum(quantity::double precision*price::double precision ORDER BY ord) FILTER(WHERE kind='item' AND valid),0)
+ INTO priced_items,valid_items,subtotal,subtotal_display
+ FROM checked;
+ IF valid_items IS DISTINCT FROM true OR priced_items<1 THEN RETURN NULL; END IF;
  -- The established tl03_quotation_route / tl03_analytics_summary formula:
  -- sum(quantity*unitPrice), capped discount, VAT on taxable total.
  -- Preserve the native currency (no exchange-rate conversion). Exact decimal

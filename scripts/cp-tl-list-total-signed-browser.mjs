@@ -45,7 +45,7 @@ async function verified(token){
  assert.equal(response.status,200,'GoTrue failed to verify session');
  return response.json();
 }
-async function account(label,ws,role,manager=false){
+async function account(label,ws,role,manager=false,boardRole=null){
  const email=label.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+randomUUID()+'@example.test';
  const password=randomBytes(24).toString('hex');
  const made=await post('/auth/v1/admin/users',service,{email,password,email_confirm:true});
@@ -55,13 +55,13 @@ async function account(label,ws,role,manager=false){
  psql(`INSERT INTO public.profiles(id,status,display_name,email) VALUES (${literal(actor)},'active',${literal(label)},${literal(email)});
  INSERT INTO public.workspace_members(workspace_id,user_id) VALUES (${literal(ws)},${literal(actor)});
  INSERT INTO public.module_role_assignments(user_id,module_id,role) VALUES (${literal(actor)},'tradelink',${literal(role)});
- ${manager?`INSERT INTO public.work_board_members(board_id,user_id,role) VALUES (${literal(board)},${literal(actor)},'owner');`:''}`);
+ ${manager||boardRole?`INSERT INTO public.work_board_members(board_id,user_id,role) VALUES (${literal(board)},${literal(actor)},${literal(manager?'owner':boardRole)});`:''}`);
  const signed=await post('/auth/v1/token?grant_type=password',anon,{email,password});
  assert.equal(signed.status,200,'GoTrue password login failed');
  assert.equal(signed.body.user.id,actor);
  const token=signed.body.access_token;
  assert.equal((await verified(token)).id,actor);
- return {actor,token,ws,role,manager};
+ return {actor,token,ws,role,manager,email};
 }
 function client(account){
  const calls=[];
@@ -112,6 +112,7 @@ try{
  psql("NOTIFY pgrst,'reload schema';");
  const manager=await account('Disposable Manager',workspace,'General Manager',true);
  const viewer=await account('Disposable User',workspace,'User');
+ const reviewer=await account('Disposable Reviewer',workspace,'User',false,'editor');
  const foreign=await account('Disposable Foreign',foreignWorkspace,'General Manager');
  // Readiness is established by the actual signed RPC, never a write retry.
  const probe={p_board_id:board,p_search:'',p_document_type:'all',p_workflow_state:'all',p_archive_mode:'all',p_visibility_mode:'all',p_updated_from:null,p_updated_to:null,p_sort_by:'updatedAt',p_sort_direction:'desc',p_cursor:null,p_limit:1};
@@ -127,7 +128,7 @@ try{
   const fixture=fixtures[(i-1)%fixtures.length],id=randomUUID();
   const number='TOTAL-SIGNED-'+String(i).padStart(3,'0');
   const content={documentType:fixture.type,documentNumber:number,customerName:'Disposable QA',
-   date:'2026-12-31',verifiedBy:'QA Reviewer One',verifiedByEmail:'qa-reviewer-one@example.test',
+   date:'2026-12-31',verifiedBy:'Disposable Reviewer',verifiedByEmail:reviewer.email,
    approvedBy:'QA Reviewer Two',approvedByEmail:'qa-reviewer-two@example.test',...fixture.content};
   const receipt=await rpc(manager.token,'tl03_document_save',saved(id,content,0));
   assert.equal(receipt.documentId,id);assert.equal(receipt.revision,1);
@@ -139,17 +140,17 @@ try{
  UPDATE public.tradelink_documents SET hidden_at=now(),hidden_by='${manager.actor}' WHERE document_number='TOTAL-SIGNED-054';`);
  const fingerprints=()=>psql("select md5(jsonb_agg(to_jsonb(d) order by d.id)::text) from public.tradelink_documents d; select md5(jsonb_agg(to_jsonb(e) order by e.event_id)::text) from public.tradelink_document_events e;");
  const beforeFingerprint=fingerprints();
- const mgr=client(manager),peer=client(viewer);
+ const mgr=client(manager),peer=client(viewer),assigned=client(reviewer);
  const baseline=new Map();
- for(const lane of [mgr,peer]){
+ for(const lane of [mgr,peer,assigned]){
   const first=await lane.c.searchPage(queryArgs);
   const next=await lane.c.searchPage({...queryArgs,cursor:first.nextCursor});
   baseline.set(lane,[first,next]);
  }
  psql(sql('supabase/migration-candidates/cp-tl-list-total-01.sql'));
  assert.equal(fingerprints(),beforeFingerprint,'Migration modified disposable operational data');
- let firstManager,firstViewer;
- for(const lane of [mgr,peer]){
+ let firstManager,firstViewer,firstReviewer;
+ for(const lane of [mgr,peer,assigned]){
   lane.calls.length=0;
   const first=await lane.c.searchPage(queryArgs);
   const next=await lane.c.searchPage({...queryArgs,cursor:first.nextCursor});
@@ -158,9 +159,10 @@ try{
   assert.deepEqual(strip(next),baseline.get(lane)[1]);
   assert.equal(new Set([...first.rows,...next.rows].map(r=>r.documentId)).size,lane===mgr?54:53);
   for(const row of [...first.rows,...next.rows])assert.deepEqual(row.commercialTotal,docs.get(row.documentId).expected);
-  if(lane===mgr)firstManager=first;else firstViewer=first;
+  if(lane===mgr)firstManager=first;else if(lane===peer)firstViewer=first;else firstReviewer=first;
  }
  assert.ok(firstManager.rows.some(r=>r.hidden)&&!firstViewer.rows.some(r=>r.hidden));
+ assert.ok(firstReviewer.rows.some(r=>r.assignedStage==='primary')&&!firstReviewer.rows.some(r=>r.hidden),'Signed assigned reviewer fixture incorrect');
  const filtered=await mgr.c.searchPage({...queryArgs,documentType:'esi'});
  assert.ok(filtered.rows.length>0&&filtered.rows.every(r=>r.documentType==='esi'));
  for(const row of filtered.rows)assert.deepEqual(row.commercialTotal,docs.get(row.documentId).expected);
@@ -180,7 +182,7 @@ try{
  await outputPage.close();
  // Existing user-facing list markup and CSS are tested with actual signed rows.
  const css=sql('frontend/apsyntra-styles.bundle.css');
- for(const [lane,canManage] of [[mgr,true],[peer,false]]){
+ for(const [lane,canManage,canReview] of [[mgr,true,false],[peer,false,false],[assigned,false,true]]){
   for(const [width,height] of [[1440,900],[390,844]]){
    const context=await browser.newContext({viewport:{width,height},hasTouch:width<500,isMobile:width<500});
    const page=await context.newPage();
@@ -191,7 +193,7 @@ try{
     const filters={...initialTradeLinkDraftListFilters(),...queryArgs};
     const view={...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',sharedVisibility:true,rows:result.rows,listFilters:filters,
      listPage:{server:true,appliedFilters:filters,pageIndex:0,totalCount:result.totalCount,history:[],limit:50,cursor:null,nextCursor:result.nextCursor,hasMore:result.hasMore}};
-    await page.setContent('<html data-aps-monday-theme="'+theme+'"><body><main class="tl-reference-portal">'+renderTradeLinkDocumentRepository({detail,workspaceId:workspace,view,canManage,canCreate:canManage})+'</main></body></html>');
+    await page.setContent('<html data-aps-monday-theme="'+theme+'"><body><main class="tl-reference-portal">'+renderTradeLinkDocumentRepository({detail,workspaceId:workspace,view,canManage,canReview,canCreate:canManage})+'</main></body></html>');
     await page.addStyleTag({content:css});
     const header=page.locator('th.tl-ref-total-amount');
     assert.equal(await header.textContent(),'Total Amount');
@@ -237,5 +239,5 @@ try{
  psql("DELETE FROM auth.sessions WHERE id='"+claims.session_id+"';");
  const revoked=await post('/rest/v1/rpc/tl03_documents_query',anon,request,viewer.token);
  assert.ok([401,403].includes(revoked.status),'Revoked signed session unexpectedly passed');
- console.log('SIGNED PASS: real GoTrue manager and ordinary User; 54/53 visible results, exact old envelope plus totals, one signed read/page, printed totals, 8 desktop/mobile light/dark layouts, revised No.1, no-op and foreign/anonymous/revoked denials.');
+ console.log('SIGNED PASS: real GoTrue manager, ordinary User and assigned reviewer; 54/53 visible results, exact old envelope plus totals, one signed read/page, printed totals, 12 desktop/mobile light/dark layouts, revised No.1, no-op and foreign/anonymous/revoked denials.');
 }finally{await browser?.close();}

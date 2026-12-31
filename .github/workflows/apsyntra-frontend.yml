@@ -285,6 +285,9 @@ on:
       - "scripts/cp-global-refresh-02h-shell-browser.mjs"
       - "scripts/cp-global-refresh-02i-activity-browser.mjs"
       - "scripts/cp-global-refresh-02i-frt-browser.mjs"
+      - "supabase/migration-candidates/cp-tl-list-total-01.sql"
+      - "sql/tests/cp-tl-list-total-01-*.sql"
+      - "scripts/cp-tl-list-total-signed-browser.mjs"
       - "scripts/run-release-browser-checks.test.mjs"
   workflow_dispatch:
 jobs:
