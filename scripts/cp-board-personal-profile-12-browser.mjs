@@ -1,0 +1,91 @@
+/** Isolated browser acceptance for the actual board profile module.
+ * Uses only synthetic signed-service responses; never calls production.
+ * Run: node scripts/cp-board-personal-profile-12-browser.mjs
+ * Set CHROMIUM_EXECUTABLE for system Chromium, PROFILE_ARTIFACT_DIR for screenshots.
+ */
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile,mkdir} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {join} from 'node:path';
+import {chromium} from 'playwright';
+const root=fileURLToPath(new URL('../',import.meta.url));
+const paths=new Set(['/frontend/board/presentation/board-personal-profile.js','/frontend/board/presentation/board-personal-profile.css','/frontend/profile-avatar.js','/frontend/lucide-icons.js','/frontend/apsyntra-styles.bundle.css']);
+const html=`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"><style>body{font:14px system-ui,sans-serif;margin:0;background:#f5f6fa}#app{padding:40px}</style></head><body><main id="app"><h1>Sample board</h1><p>Browser validation fixture</p></main><script type="module">
+import {mountBoardPersonalProfile} from '/frontend/board/presentation/board-personal-profile.js';
+const actor='00000000-0000-4000-8000-000000000001',workspace='00000000-0000-4000-8000-000000000002';
+let detail={contract:'apsyntra-own-profile-details-v1',actorId:actor,workspaceId:workspace,revision:1,teams:['Engineering'],phone:null,mobile:null,location:null,birthMonth:null,birthDay:null,workAnniversary:null,department:'Engineering'};
+let prefs={status:'in_office',theme:'rose',week:Array(7).fill(null),revision:0},pto=[],photo='sample-path';
+const canvas=document.createElement('canvas');canvas.width=canvas.height=256;const ctx=canvas.getContext('2d');ctx.fillStyle='#374b86';ctx.fillRect(0,0,256,256);ctx.fillStyle='#c3dcf5';ctx.beginPath();ctx.arc(128,100,50,0,Math.PI*2);ctx.fill();ctx.fillRect(48,165,160,90);const image=canvas.toDataURL('image/png');window.sampleImage=image;
+const snapshot=year=>({contract:'apsyntra-profile-availability-v1',actorId:actor,workspaceId:workspace,year,...prefs,pto:pto.filter(p=>p.start<=year+'-12-31'&&p.end>=year+'-01-01')});
+window.calls=[];window.failNextDetail=false;
+const api={details:{read:async()=>structuredClone(detail),save:async(revision,values)=>{window.calls.push('details');if(window.failNextDetail){window.failNextDetail=false;throw Error('Test save failure');}if(revision!==detail.revision)throw Error('Stale');detail={...detail,...values,revision:revision+1};return structuredClone(detail);}},read:async y=>structuredClone(snapshot(y)),preferences:async(revision,values,y)=>{if(revision!==prefs.revision)throw Error('Stale');window.calls.push('preferences');prefs={...values,revision:revision+1};return structuredClone(snapshot(y));},add:async(id,start,end,name,y)=>{window.calls.push('add');pto.push({id,start,end,name,days:(Date.parse(end)-Date.parse(start))/86400000+1,type:'personal'});return structuredClone(snapshot(y));},remove:async(id,y)=>{window.calls.push('remove');pto=pto.filter(p=>p.id!==id);return structuredClone(snapshot(y));},presence:async()=>null};
+let dispose;
+window.openProfile=(own=true)=>{const host=document.createElement('div');host.className='aps-board-profile-overlay';document.body.append(host);dispose=mountBoardPersonalProfile(host,{profile:{self:own,id:own?actor:'other',name:'Sample Member',role:'owner',department:'Engineering',email:'sample@example.invalid',avatarPath:photo},actor,workspace,authorized:()=>host.isConnected,api,avatarClient:{signedUrl:async()=>image,save:async()=>({path:photo='new-photo'}),remove:async()=>({path:photo=null})},avatarSaved:()=>{},exploreTeams:()=>window.calls.push('teams'),accountSettings:x=>window.calls.push(x),close:()=>{dispose();host.remove();}})};
+window.openProfile();
+</script></body></html>`;
+const server=createServer(async(req,res)=>{
+ try{const path=new URL(req.url,'http://localhost').pathname;if(path==='/'){res.setHeader('Content-Type','text/html');res.end(html);return;}if(!paths.has(path)){res.writeHead(404);res.end();return;}const body=await readFile(join(root,path));res.setHeader('Content-Type',path.endsWith('.css')?'text/css':'text/javascript');res.end(body);}
+ catch{res.writeHead(404);res.end();}
+});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+let browser;
+try{
+ browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{}),args:['--no-sandbox']});
+ const page=await browser.newPage({viewport:{width:1440,height:900},locale:'en-US'});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+ await page.goto('http://127.0.0.1:'+server.address().port);
+ const action=(a)=>page.locator('[data-bp-action="'+a+'"]');
+ const field=(a)=>page.locator('[data-bp-action="edit-detail"][data-value="'+a+'"]');
+ const visible=async locator=>{await locator.waitFor({state:'visible'});assert.equal(await locator.isVisible(),true);};
+ const screenshot=async name=>{if(process.env.PROFILE_ARTIFACT_DIR){await mkdir(process.env.PROFILE_ARTIFACT_DIR,{recursive:true});await page.screenshot({path:join(process.env.PROFILE_ARTIFACT_DIR,name+'.png')});}};
+ await visible(field('birthday'));
+ const avatar=page.locator('.bp-avatar-image').first();
+ const image=avatar.locator('img');
+ await visible(image);
+ assert.equal(await avatar.locator('[data-avatar-initials]').isVisible(),false,'loaded avatar must hide initials');
+ const sizes=await image.evaluate(img=>({image:img.getBoundingClientRect().height,container:img.parentElement.getBoundingClientRect().height}));
+ assert.equal(sizes.image,sizes.container,'loaded image fills the circle');
+ // Reference geometry is measured from the source-owned mb101 profile rules
+ // in APSYNTRACRM-main(10).zip, not from a third-party screenshot.
+ async function verifyWideLayout(){
+  const g=await page.evaluate(()=>{
+   const rect=s=>{const {x,y,width,height,right,bottom}=document.querySelector(s).getBoundingClientRect();return{x,y,width,height,right,bottom};};
+   return {dialog:rect('.bp-dialog'),header:rect('.bp-header'),rail:rect('.bp-tabs'),body:rect('.bp-body'),identity:rect('.bp-identity'),avatar:rect('.bp-avatar-image'),dates:rect('.bp-dates'),teams:rect('.bp-teams'),contacts:rect('.bp-contacts'),viewport:[innerWidth,innerHeight]};
+  });
+  assert.equal(g.dialog.x,28);assert.equal(g.dialog.y,28);assert.equal(g.dialog.right,g.viewport[0]-28);assert.equal(g.dialog.bottom,g.viewport[1]);
+  assert.equal(g.header.height,84);assert.equal(g.rail.width,260);assert.equal(g.avatar.width,166);assert.equal(g.avatar.height,166);
+  assert.equal(g.identity.x,g.body.x+22);assert.equal(g.identity.y,g.body.y+22);assert.ok(g.identity.height>=275);
+  assert.ok(g.contacts.x>g.avatar.right);assert.equal(g.dates.x,g.identity.x);assert.equal(g.teams.right,g.identity.right);
+  assert.equal(g.dates.y,g.identity.bottom+22);assert.equal(g.teams.y,g.dates.y);
+  assert.ok(g.dates.height>=260);assert.equal(g.dates.bottom,g.teams.bottom);
+  assert.ok(Math.abs(g.dates.bottom-(g.body.bottom-22))<=2,'lower cards fill remaining desktop height');
+ }
+ await verifyWideLayout();
+ await screenshot('personal-desktop');
+ await page.setViewportSize({width:1920,height:900});await verifyWideLayout();await screenshot('personal-wide');
+ await field('phone').click();await page.getByRole('textbox',{name:'Phone',exact:true}).fill('555-0100');
+ await page.evaluate(()=>window.failNextDetail=true);await page.getByRole('button',{name:'Save Phone',exact:true}).click();await page.getByText('Test save failure').waitFor();
+ assert.equal(await page.getByRole('textbox',{name:'Phone',exact:true}).inputValue(),'555-0100');
+ await page.getByRole('button',{name:'Save Phone',exact:true}).click();await page.getByText('555-0100',{exact:true}).waitFor();
+ await field('birthday').click();await visible(page.locator('#bp-edit-birthday'));await screenshot('birthday-edit');await page.locator('#bp-edit-birthday').fill('2000-02-29');await page.getByRole('button',{name:'Save Birthday',exact:true}).click();await page.getByText('February 29',{exact:true}).waitFor();
+ await field('anniversary').click();await visible(page.locator('#bp-edit-anniversary'));await screenshot('anniversary-edit');await page.locator('#bp-edit-anniversary').fill('2020-06-05');await page.getByRole('button',{name:'Cancel Work anniversary',exact:true}).click();assert.match(await field('anniversary').innerText(),/Add a work anniversary/);
+ await action('avatar').click();await action('photo').click();await visible(page.getByRole('heading',{name:'Change profile picture'}));await screenshot('photo');
+ await action('cancel-popup').click();await action('avatar').click();await action('remove-photo').click();await page.getByText('Profile picture removed.',{exact:true}).waitFor();
+ await action('avatar').click();const disabled=page.locator('.bp-disabled');await disabled.hover();assert.equal(await disabled.getAttribute('data-bp-tip'),'No profile picture to remove');
+ await action('theme-menu').hover();await visible(page.locator('.bp-swatches'));assert.equal(await action('theme').count(),21);await screenshot('avatar-theme');
+ const themeBox=await page.locator('.bp-swatches').boundingBox();const themeRow=await action('theme-menu').boundingBox();assert.equal(themeRow.height,32,'avatar theme action must fit on one line');assert.ok(Math.abs(themeBox.y-themeRow.y)<=2);assert.ok(themeBox.x>=themeRow.x+themeRow.width-2);
+ await page.locator('[data-bp-action=theme][data-value=forest]').click();await page.getByText('Preferences saved.',{exact:true}).waitFor();
+ await action('avatar').click();await action('status-menu').hover();await visible(page.locator('.bp-status-list'));assert.equal(await action('status').count(),8);
+ const home=page.locator('[data-bp-action=status][data-value=working_from_home]');await home.hover();assert.match(await home.getAttribute('data-bp-tip'),/working from home/);await screenshot('status-menu');const statusBox=await page.locator('.bp-status-list').boundingBox();const statusRow=await action('status-menu').boundingBox();assert.equal(statusRow.height,32,'working status action must fit on one line');assert.ok(Math.abs(statusBox.y-statusRow.y)<=2);assert.ok(statusBox.x>=statusRow.x+statusRow.width-2);await home.click();await page.getByText('Preferences saved.',{exact:true}).waitFor();
+ await action('avatar').click();await action('photo').click();await page.locator('.bp-photo-file').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from((await page.evaluate(()=>window.sampleImage)).split(',')[1],'base64')});await page.getByText('Profile picture saved.',{exact:true}).waitFor();await visible(page.locator('.bp-avatar-image img'));
+ await page.locator('[data-bp-action=tab][data-value=schedule]').click();await action('edit-week').click();await page.locator('[name=day0]').check();await page.locator('[name=start0]').fill('07:00');await page.locator('[name=end0]').fill('18:00');await page.getByRole('button',{name:'Save working hours'}).click();await page.getByText('Weekly capacity: 11h 0m').waitFor();
+ const year=new Date().getFullYear();await action('pto').click();await page.locator('[name=start]').fill(year+'-06-01');await page.locator('[name=end]').fill(year+'-06-02');await page.getByRole('button',{name:'Add',exact:true}).click();await page.getByText('Personal time off saved.',{exact:true}).waitFor();
+ await action('close').click();await page.evaluate(()=>window.openProfile());await visible(field('phone'));assert.match(await field('phone').innerText(),/555-0100/);assert.match(await page.locator('.bp-presence').innerText(),/Working from home/);
+ await page.locator('[data-bp-action=tab][data-value=schedule]').click();await page.getByText('Weekly capacity: 11h 0m').waitFor();assert.equal(await action('remove-pto').count(),1);await screenshot('schedule');await action('remove-pto').click();await page.getByText('There is no time off for this year.').waitFor();
+ await action('close').click();await page.evaluate(()=>window.openProfile(false));await visible(page.locator('.bp-identity'));assert.equal(await action('edit-detail').count(),0);assert.equal(await action('avatar').count(),0);await action('close').click();await page.evaluate(()=>window.openProfile());await visible(field('birthday'));
+ await page.setViewportSize({width:1024,height:768});await screenshot('personal-tablet');assert.equal(await page.locator('.bp-body').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+ await page.setViewportSize({width:390,height:844});await page.evaluate(()=>document.documentElement.dataset.apsMondayTheme='dark');await screenshot('personal-mobile-dark');
+ assert.equal(await page.locator('.bp-dialog').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);await action('avatar').click();await action('status-menu').click();await visible(page.locator('.bp-status-list'));await screenshot('mobile-status-dark');
+ assert.deepEqual(errors,[]);console.log('BOARD_PROFILE_12_BROWSER_PASS');
+}finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}

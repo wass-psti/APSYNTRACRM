@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validWeek,weekCapacity,validPtoRange,validAvailability,statuses,tones} from '../board/presentation/board-personal-profile.js';
+import {validWeek,weekCapacity,validPtoRange,validAvailability,statuses,tones,detailChange} from '../board/presentation/board-personal-profile.js';
 const week=[{start:'08:00',end:'17:30'},null,{start:'09:00',end:'12:00'},null,null,null,null];
 test('working hours use explicit configured days, without inferred company hours',()=>{
  assert.equal(validWeek(week),true);assert.equal(weekCapacity(week),750);
@@ -27,4 +27,17 @@ test('status options include all seven requested indicators and an explicit rese
  assert.equal(statuses.length,8);
  assert.match(statuses.find(s=>s[0]==='do_not_disturb')[3],/preferences are unchanged/);
  assert.equal(Object.keys(tones).length,21);
+});
+
+test('inline editing preserves other signed values and saves birthday without storing a year',()=>{
+ const detail={phone:'555',mobile:'123',location:'Office',birthMonth:2,birthDay:29,workAnniversary:'2020-01-31'};
+ assert.deepEqual(detailChange(detail,'location','Remote'),{...detail,location:'Remote'});
+ assert.deepEqual(detailChange(detail,'birthday','2024-02-29'),detail);
+ assert.deepEqual(detailChange(detail,'birthday',''),{...detail,birthMonth:null,birthDay:null});
+ assert.deepEqual(detailChange(detail,'anniversary','2026-12-31'),{...detail,workAnniversary:'2026-12-31'});
+ assert.equal(detailChange(detail,'birthday','2025-02-29'),null);
+ assert.equal(detailChange(detail,'anniversary','invalid'),null);
+ assert.equal(detailChange(detail,'phone','x'.repeat(161)),null);
+ assert.equal(detailChange(detail,'role','admin'),null);
+ assert.equal(detail.phone,'555');
 });
