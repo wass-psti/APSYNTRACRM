@@ -154,7 +154,6 @@ export function FundTrackerReactOverview({
   const canImport = frtFinanceRole(result.role);
   const metricAmount = (key: string) => {
     const totals = result.totals;
-    if (key === "total_requests"&&(model.exactFacets||model.facetUnavailable))return "";
     if (key === "total_requests") {
       return pesoWhole(totals?.requested || result.analytics?.requestedTotal);
     }
@@ -414,9 +413,9 @@ export function FundTrackerReactOverview({
               <span className="frt-ref-metric-copy">
                 <span>{metric.label}</span>
                 <strong data-frt-filtered-total={metric.key==="total_requests"&&model.exactFacets?"" :undefined}>{metricValue(metric.key)}</strong>
-                {metric.key==="total_requests"&&model.exactFacets&&<small>Matching register · company amounts unchanged</small>}
+                {metric.key==="total_requests"&&model.exactFacets&&<small>Matching register</small>}
                 {metricAmount(metric.key) && (
-                  <small>{metricAmount(metric.key)}</small>
+                  <small>{metric.key==="total_requests"&&model.exactFacets?result.companyCode+" total (unfiltered): ":""}{metricAmount(metric.key)}</small>
                 )}
               </span>
               <span className="frt-ref-metric-icon" aria-hidden="true">

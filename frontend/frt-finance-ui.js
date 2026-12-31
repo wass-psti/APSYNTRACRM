@@ -586,7 +586,7 @@ export function renderFRTFinanceReadOnly({
   if(formatAmount(value)==='—')return '';
   return '₱'+((amountCents(value)+50n)/100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,',');
  };
- const amountFor=status=>status==='all'&&model.exactFacets?'':wholePesos({all:result.totals?.requested||result.analytics?.requestedTotal,completed:result.totals?.completed,in_progress:result.totals?.inProgress,BLOCKED:result.totals?.blockedCount?result.totals.blocked:''}[status]);
+ const amountFor=status=>wholePesos({all:result.totals?.requested||result.analytics?.requestedTotal,completed:result.totals?.completed,in_progress:result.totals?.inProgress,BLOCKED:result.totals?.blockedCount?result.totals.blocked:''}[status]);
  const metrics=[
   ['Total Requests',model.exactFacets?model.exactMatchCount:model.facetUnavailable?null:summary.total_requests,'violet','trending-up','all'],
   ['Approved',summary.completed,'teal','circle-check','completed'],
@@ -597,7 +597,7 @@ export function renderFRTFinanceReadOnly({
   '<button type="button" class="frt-ref-metric frt-ref-metric-button frt-ref-'+tone+
    (filter===status&&status!=='all'?' is-selected':'')+'" data-action="frt-finance-filter-status" data-status="'+status+
    '" aria-pressed="'+String(filter===status)+'" title="'+escape(status==='all'&&model.exactFacets?'Verified matching requests in the current register filters':status==='BLOCKED'&&model.blockedPartial?'Counted from the most recent requests loaded for '+result.companyCode:label+' for '+result.companyCode)+
-   '"><span class="frt-ref-metric-copy"><span>'+label+'</span><strong'+(status==='all'&&model.exactFacets?' data-frt-filtered-total':'')+'>'+count(value)+'</strong>'+(status==='all'&&model.exactFacets?'<small>Matching register · company amount totals unchanged</small>':(amountFor(status)?'<small>'+amountFor(status)+'</small>':''))+'</span>'+
+   '"><span class="frt-ref-metric-copy"><span>'+label+'</span><strong'+(status==='all'&&model.exactFacets?' data-frt-filtered-total':'')+'>'+count(value)+'</strong>'+(status==='all'&&model.exactFacets?'<small>Matching register'+(amountFor(status)?' · '+escape(result.companyCode)+' total (unfiltered): '+amountFor(status):'')+'</small>':(amountFor(status)?'<small>'+amountFor(status)+'</small>':''))+'</span>'+
    '<span class="frt-ref-metric-icon" aria-hidden="true">'+frtReferenceIcon(icon)+'</span></button>').join('')+'</div>';
  html+='<div class="frt-ref-analytics"><section class="frt-ref-chart"><header><strong>Status Distribution</strong>'+
   '<small>Breakdown by approval status · '+escape(result.companyCode)+'</small></header>'+chartDonut(summary)+

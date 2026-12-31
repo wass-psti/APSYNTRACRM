@@ -320,7 +320,6 @@ export function FundTrackerOverviewFallback(props: {
   const canImport = () => frtFinanceRole(props.result.role);
   const metricAmount = (key: string) => {
     const totals = props.result.totals;
-    if (key === "total_requests"&&(props.model.exactFacets||props.model.facetUnavailable))return "";
     if (key === "total_requests")
       return pesoWhole(
         totals?.requested || props.result.analytics?.requestedTotal,
@@ -584,9 +583,9 @@ export function FundTrackerOverviewFallback(props: {
               <span class="frt-ref-metric-copy">
                 <span>{metric.label}</span>
                 <strong data-frt-filtered-total={metric.key==="total_requests"&&props.model.exactFacets?"" :undefined}>{metricValue(metric.key)}</strong>
-                <Show when={metric.key==="total_requests"&&props.model.exactFacets}><small>Matching register · company amounts unchanged</small></Show>
+                <Show when={metric.key==="total_requests"&&props.model.exactFacets}><small>Matching register</small></Show>
                 <Show when={metricAmount(metric.key)}>
-                  {(amount) => <small>{amount()}</small>}
+                  {(amount) => <small>{metric.key==='total_requests'&&props.model.exactFacets?props.result.companyCode+' total (unfiltered): ':''}{amount()}</small>}
                 </Show>
               </span>
               <span class="frt-ref-metric-icon" aria-hidden="true">
