@@ -1415,11 +1415,14 @@
 }
 .tl-reference-portal .tl-document-repository .tl-records-table{
  width:100%;
- min-width:1708px;
+ min-width:1620px;
  table-layout:fixed;
  border-collapse:separate;
  border-spacing:0;
 }
+.tl-reference-portal .tl-document-repository .tl-records-table[data-tl-repository-no-selection]{min-width:1576px}
+.tl-reference-portal .tl-document-repository .tl-records-table[data-tl-repository-no-visibility]{min-width:1508px}
+.tl-reference-portal .tl-document-repository .tl-records-table[data-tl-repository-no-selection][data-tl-repository-no-visibility]{min-width:1464px}
 .tl-reference-portal .tl-document-repository .tl-records-table thead th{
  position:sticky;
  top:0;
@@ -1499,12 +1502,16 @@
  font-size:10px;
 }
 .tl-reference-portal .tl-document-repository .tl-records-table .tl-ref-total-amount{
- width:248px;
- min-width:248px;
+ width:160px;
+ min-width:160px;
  text-align:right;
  font-variant-numeric:tabular-nums;
  white-space:normal;
  overflow-wrap:anywhere;
+}
+.tl-reference-portal .tl-document-repository .tl-records-table thead th.tl-ref-total-amount,
+.tl-reference-portal .tl-document-repository .tl-records-table tbody td.tl-ref-total-amount{
+ text-align:right;
 }
 .tl-reference-portal .tl-document-repository .tl-records-table .tl-ref-workflow-status{
  width:145px;
