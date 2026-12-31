@@ -75,7 +75,7 @@ export function renderFRTBatchLiquidationForm(candidates = [], excluded = []) {
     (candidates.some(({ snapshot }) => snapshot?.detailVersion === 1)
       ? '<fieldset class="frt-receipt-row" data-frt-batch-shared-documents><legend>Shared supporting documents</legend>' +
         '<p class="note">Choose files once to attach to every included request. Keep request-specific receipts in each section. Files are not uploaded until you submit.</p>' +
-        '<label class="field">Add shared documents<input type="file" accept="image/*,application/pdf,.pdf" multiple data-frt-batch-shared-input></label>' +
+        '<label class="field">Add shared documents<input id="frt-batch-shared-documents-input" name="frtBatchSharedDocuments" type="file" accept="image/*,application/pdf,.pdf" multiple data-frt-batch-shared-input></label>' +
         '<ul class="frt-collab-thread" data-frt-batch-shared-list></ul><p role="status" aria-live="polite" data-frt-batch-shared-status>No shared documents selected.</p></fieldset>'
       : "") +
     candidates
