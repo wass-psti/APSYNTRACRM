@@ -41,6 +41,7 @@ export async function readLegacyOfficeContent(
   blob: Blob,
   filename: string,
   signal: AbortSignal,
+  assetsBase: string = new URL(".", import.meta.url).href,
 ): Promise<OfficeSection[]> {
   const format = filename.toLowerCase().split(".").pop() || "";
   if (!["doc", "xls", "ppt"].includes(format) || !blob.size || blob.size > MAX_INPUT)
@@ -49,7 +50,7 @@ export async function readLegacyOfficeContent(
   // Transfer only a fresh copy. The original Blob and its download URL survive.
   const buffer = await blob.arrayBuffer();
   if (signal.aborted) throw new Error("Preview closed.");
-  const url = new URL("chatroom-legacy-office-content.js", new URL(".", import.meta.url));
+  const url = new URL("chatroom-legacy-office-content.js", assetsBase);
   return new Promise<OfficeSection[]>((resolve, reject) => {
     let worker: Worker;
     try { worker = new Worker(url, { type: "module" }); }

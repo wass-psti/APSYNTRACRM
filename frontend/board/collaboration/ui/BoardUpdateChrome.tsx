@@ -1,7 +1,8 @@
-import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {createPortal} from "react-dom";
 import {Bell,BellRing,Check,Search,UserMinus,UserPlus,X} from "lucide-react";
 import {BoardAvatar} from "./BoardAvatar";
+import {exactTime} from "./BoardUpdateHover";
 import {matchingPeople,type MentionSource} from "./BoardUpdateMentionInput";
 import type {ScheduleCallbacks,ScheduleEntry} from "./BoardUpdateSchedule";
 import {manilaScheduleInput,parseManilaSchedule} from "../board-update-scheduling.js";
@@ -24,7 +25,7 @@ export function relativeTime(value:string,now=Date.now()){
 export function UpdateTime({value}:{value:string}){
  const [,tick]=useState(0);
  useEffect(()=>{const timer=setInterval(()=>tick(n=>n+1),60000);return()=>clearInterval(timer);},[]);
- return <time dateTime={value} title={full.format(new Date(value))}>{relativeTime(value)}</time>;
+ return <time dateTime={value} title={exactTime(value)}>{relativeTime(value)}</time>;
 }
 
 /** Closes a small menu on an outside click or Escape and returns the focus. */
@@ -145,4 +146,19 @@ export function BoardReminderMenu({callbacks,boardId,itemId,updateId,toast,chang
    {error&&<p role="alert" className="bu-dialog-error">{error}</p>}
   </div>}
  </div>;
+}
+
+/** Long updates fold after a few lines, with "See more". */
+export function Foldable({children,limit=250}:{children:ReactNode;limit?:number}){
+ const box=useRef<HTMLDivElement>(null),[tall,setTall]=useState(false),[open,setOpen]=useState(false);
+ useLayoutEffect(()=>{
+  const node=box.current;if(!node)return;
+  const measure=()=>setTall(node.scrollHeight>limit);measure();
+  if(typeof ResizeObserver==="undefined")return;
+  const observer=new ResizeObserver(measure);for(const child of node.children)observer.observe(child);
+  return()=>observer.disconnect();
+ },[]);
+ return <><div ref={box} className={"bu-feed-body"+(tall&&!open?" is-folded":"")}
+  onFocusCapture={event=>{if(tall&&!open&&event.target.matches(":focus-visible")&&event.target.getBoundingClientRect().bottom>box.current!.getBoundingClientRect().bottom)setOpen(true);}}>{children}</div>
+  {tall&&<button type="button" className="bu-feed-more" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?"See less":"… See more"}</button>}</>;
 }

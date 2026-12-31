@@ -80,6 +80,7 @@ export function BoardSelectedFileLinks({files,busy,progress,onRemove}:{
  if(!files.length&&!progress)return null;
  return <div className="bu-attached-links">
   {!!files.length&&<ul aria-label="Attached files">{files.map(file=><li key={file.id}>
+   {/^image\/(?:png|jpeg|webp|gif)$/.test(file.mimeType)&&<img className="bu-attached-picture" src={urls.get(file.id)} alt="" draggable={false}/>}
    <a href={urls.get(file.id)} target="_blank" rel="noopener noreferrer" title={file.fileName+" · "+formattedSize(file.sizeBytes)}>{file.fileName}</a>
    <button type="button" className="bu-attached-remove" disabled={busy} onClick={()=>onRemove(file.id)} aria-label={"Remove "+file.fileName} title="Remove"><X size={14} aria-hidden="true"/></button>
   </li>)}</ul>}

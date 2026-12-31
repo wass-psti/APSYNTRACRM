@@ -168,11 +168,12 @@ export async function readOfficePreview(
   blob: Blob,
   filename: string,
   signal: AbortSignal = new AbortController().signal,
+  assetsBase?: string,
 ): Promise<OfficeSection[]> {
   const extension = filename.toLowerCase().split(".").pop();
   if (extension === "rtf") return readRtfPreview(blob);
   if (["doc", "xls", "ppt"].includes(extension || ""))
-    return readLegacyOfficeContent(blob, filename, signal);
+    return readLegacyOfficeContent(blob, filename, signal, assetsBase);
   const archive = await openBoundedXmlArchive(blob);
   let sections: OfficeSection[] = [];
   if (extension === "docx") {

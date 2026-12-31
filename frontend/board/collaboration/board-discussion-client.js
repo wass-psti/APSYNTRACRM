@@ -5,7 +5,7 @@ import {BOARD_UPDATE_TEXT_LIMIT} from './board-update-limits.js';
 import {ApiError} from '../../session.js';
 import {validUuid} from '../../data.js';
 import {managed} from './board-update-management.js';
-import {normalizeSocial,normalizeSocialHistoryWindow,normalizeThreadWindow,BOARD_UPDATE_REACTIONS} from './board-updates-social.js';
+import {normalizeSocial,normalizeSocialHistoryWindow,normalizeThreadWindow,seenDevice,loadBoardUpdateSeenBy,BOARD_UPDATE_REACTIONS} from './board-updates-social.js';
 import {normalizeRichReply} from './board-update-replies.js';
 import {normalizeMentionPeople} from './board-update-mentions.js';
 import {equalJson} from './board-updates-rich.js';
@@ -83,12 +83,19 @@ export async function checkBoardDiscussion(api,boardId,entry,path,checked){
 }
 async function mark(api,boardId,ids,action,reaction=null){
  if(!Array.isArray(ids)||!ids.length||ids.length>50||ids.some(id=>!postId(id))||new Set(ids).size!==ids.length)throw invalid();
- const raw=await api.rpc('wm_board_discussion_mark_v1',{...board(boardId),p_post_ids:ids,p_action:action,p_reaction:reaction},once);
+ return marks(await api.rpc('wm_board_discussion_mark_v1',{...board(boardId),p_post_ids:ids,p_action:action,p_reaction:reaction},once),boardId,ids);
+}
+function marks(raw,boardId,ids){
  const left=new Set(ids);
  if(raw?.boardId!==boardId||!Array.isArray(raw.updates)||raw.updates.length!==ids.length||raw.updates.some(row=>!left.delete(row?.id)))throw invalid();
  return raw.updates.map(row=>({id:row.id,social:normalizeSocial(row.social)}));
 }
-export const markBoardDiscussionSeen=(api,boardId,ids)=>mark(api,boardId,ids,'seen');
+export async function markBoardDiscussionSeen(api,boardId,ids){
+ if(!Array.isArray(ids)||!ids.length||ids.length>50||ids.some(id=>!postId(id))||new Set(ids).size!==ids.length)throw invalid();
+ try{return marks(await api.rpc('wm_board_discussion_seen_v2',{...board(boardId),p_post_ids:ids,p_device:seenDevice()},once),boardId,ids);}
+ catch(error){if(error?.code!=='PGRST202'&&error?.status!==404)throw error;return mark(api,boardId,ids,'seen');}
+}
+export const loadBoardDiscussionSeenBy=(api,boardId,id)=>loadBoardUpdateSeenBy(api,boardId,boardId,id);
 export async function reactBoardDiscussion(api,boardId,id,reaction){
  if(reaction!==null&&!BOARD_UPDATE_REACTIONS.includes(reaction))throw invalid();
  const [row]=await mark(api,boardId,[id],'react',reaction);

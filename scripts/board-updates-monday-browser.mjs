@@ -87,7 +87,7 @@ for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
    wm_board_item_update_counts_v1:{boardId,counts:(args.p_item_ids||[]).map(itemId=>{const rows=updates[itemId]||[];let done=0,total=0;const walk=n=>{if(n?.type==='taskItem'){total++;if(n.attrs.checked)done++;}n?.content?.forEach(walk);};rows.forEach(r=>walk(r.richContent?.document));return {itemId,count:String(rows.length),latestCreatedAt:rows[0]?.createdAt??null,checklist:{done,total}};})},
    wm_board_item_updates_page_v6:{boardId,itemId:args.p_item_id,richEnabled:true,attachmentsEnabled:true,socialEnabled:true,mentionsEnabled:true,managementEnabled:true,itemSubscription:true,savedOnly:!!args.p_saved_only,canPost:true,hasMore:false,totalCount:String(list.length),updates:list.map(decorate),pinnedUpdate:null},
    wm_board_mention_directory_v2:{boardId,itemId:args.p_item_id,canEdit:true,itemMembers:[actor],people:[{id:mate,label:'Ann Cruz',title:'Accountant',avatarPath:null,self:false},{id:actor,label:'Fixture Owner',title:'',avatarPath:null,self:true}]},
-   wm_board_update_seen_batch_v1:{boardId,itemId:args.p_item_id,updates:(args.p_update_ids||[]).map(updateId=>({id:updateId,social:{...social,seenCount:1,seenByMe:true}}))}
+   wm_board_update_seen_batch_v2:{boardId,itemId:args.p_item_id,updates:(args.p_update_ids||[]).map(updateId=>({id:updateId,social:{...social,seenCount:1,seenByMe:true}}))}
   };
   return reply(mapped[rpc]??false);
  });
@@ -118,7 +118,7 @@ for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
   await page.waitForFunction(id=>document.querySelector('[data-board-update-count="'+id+'"]')?.textContent==='1',items[0].id);
   assert.deepEqual(await shown(0),['bu-row-filled']);
   if(width>700){
-   await drawer.getByRole('button',{name:'Expand updates'}).click();
+   await drawer.getByRole('button',{name:'Open as modal'}).click();
    await drawer.getByRole('button',{name:'Next item',exact:true}).click();
    await page.locator('.bu-expanded #board-updates-title').getByText('Item 2',{exact:true}).waitFor();
    assert.equal(await drawer.getByRole('button',{name:'Previous item',exact:true}).isEnabled(),true);

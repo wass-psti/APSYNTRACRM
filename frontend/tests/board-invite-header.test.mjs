@@ -43,7 +43,9 @@ test('modal renders named members, roles, owner crown and viewer-only revoke',()
  assert.doesNotMatch(html,/aps-invite-feedback/,'the dead feedback control is gone');
  assert.match(html,/Alex Rivera/);
  assert.match(html,/Blair Santos/);
- assert.match(html,/Board owner/);
+ // The blue crown marks an owner; no role is written out under a name.
+ assert.match(html,/aps-invite-crown is-owner"[^>]*aria-label="Alex Rivera is an owner of this board"/);
+ assert.doesNotMatch(html,/Board owner|>Viewer<|>Editor</);
  assert.match(html,/data-aps-invite-revoke="22222222-/);
  assert.doesNotMatch(html,/data-aps-invite-revoke="11111111-/);
  // Reference layout: the email request opens from the search dropdown; no footnote.
@@ -72,7 +74,7 @@ test('search can find an existing signed candidate, disables previously invited 
 });
 test('unverified or nonmanager directory fails closed with no assignable candidates',()=>{
  const unauthorized=renderBoardInviteDialog({people,directory,manage:false,accessEnabled:true,query:'Jerome'});
- assert.match(unauthorized,/Only a board owner can invite people to this board/);
+ assert.match(unauthorized,/Only board owners and Admins can invite people to this board/);
  assert.match(unauthorized,/id="aps-invite-search"[^>]* disabled/);
  assert.match(unauthorized,/data-aps-invite-assign="33333333-[^>]* disabled/);
  const unavailable=renderBoardInviteDialog({people,directory:{status:'UNAVAILABLE'},manage:true,

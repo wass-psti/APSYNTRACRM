@@ -27,7 +27,7 @@ test('reaction desired state and one seen batch are scoped, idempotent receipts'
  let writes=0;
  const result=await setBoardUpdateReaction({rpc:async(name,args,opts)=>{writes++;assert.equal(name,'wm_board_update_reaction_set_v1');assert.equal(opts.retryUnauthorized,false);assert.equal(args.p_reaction,'like');return {boardId,itemId,updateId,social};}},boardId,itemId,updateId,'like');
  assert.equal(writes,1);assert.equal(result.myReaction,'like');
- const seen=await markBoardUpdatesSeen({rpc:async(name,args,opts)=>{assert.equal(name,'wm_board_update_seen_batch_v1');assert.deepEqual(args.p_update_ids,[updateId,'2']);assert.equal(opts.retryUnauthorized,false);return {boardId,itemId,updates:[{id:'2',social},{id:updateId,social}]};}},boardId,itemId,[updateId,'2']);
+ const seen=await markBoardUpdatesSeen({rpc:async(name,args,opts)=>{assert.equal(name,'wm_board_update_seen_batch_v2');assert.ok(['desktop','mobile','tablet'].includes(args.p_device));assert.deepEqual(args.p_update_ids,[updateId,'2']);assert.equal(opts.retryUnauthorized,false);return {boardId,itemId,updates:[{id:'2',social},{id:updateId,social}]};}},boardId,itemId,[updateId,'2']);
  assert.equal(seen.length,2);
  await assert.rejects(markBoardUpdatesSeen({rpc:async()=>({boardId,itemId,updates:[{id:'99',social}]})},boardId,itemId,[updateId]));
 });

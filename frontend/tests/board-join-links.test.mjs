@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {boardLinkMarkup, renderBoardInviteDialog} from '../board/collaboration/invite.js';
+import {renderBoardInviteDialog} from '../board/collaboration/invite.js';
+import {renderBoardOptions} from '../board/presentation/board-options.js';
 
 const sql = readFileSync('supabase/migrations/20261227190000_board_join_links.sql', 'utf8');
 const app = readFileSync('frontend/app.js', 'utf8');
@@ -45,19 +46,12 @@ test('opening a link joins first, strips the token and explains every refusal', 
   assert.match(app, /const BOARD_JOIN_TOKEN=\/\^\[0-9a-f\]\{64\}\$\/;/);
 });
 
-test('the invite dialog shows link controls to owners only', () => {
-  const owner = renderBoardInviteDialog({people, directory: null, manage: true, linkEnabled: true, workspaceName: 'Work Management'});
-  assert.match(owner, /data-aps-invite-link aria-live="polite"/);
-  const member = renderBoardInviteDialog({people, directory: null, manage: false, linkEnabled: true});
-  assert.doesNotMatch(member, /data-aps-invite-link/);
-  const on = boardLinkMarkup({enabled: true, role: 'editor'}, {workspaceName: '<Work>'});
-  assert.match(on, /People in &lt;Work&gt; with the link join as/);
-  assert.match(on, /<option value="editor" selected>Editor<\/option>/);
-  for (const action of ['copy', 'reset', 'disable']) assert.match(on, new RegExp('data-aps-invite-link-action="' + action + '"'));
-  const off = boardLinkMarkup({enabled: false, role: 'viewer'});
-  assert.match(off, /Board link is off/);
-  assert.match(off, /data-aps-invite-link-action="enable"/);
-  assert.doesNotMatch(on + off, /\sstyle=/);
+test('link controls are in the board menu for owners, not in the invite dialog', () => {
+  const owner = renderBoardInviteDialog({people, directory: null, manage: true, workspaceName: 'Work Management'});
+  assert.doesNotMatch(owner, /aps-invite-link|join as/);
+  assert.match(renderBoardOptions({canLink: true}), /data-action="board-link-reset"[\s\S]*data-action="board-link-off"/);
+  assert.doesNotMatch(renderBoardOptions({canLink: false}), /board-link-/);
+  assert.match(app, /p_action:off\?'disable':'reset',p_role:null/);
 });
 
 test('signed-out visitors with a board link see the log-in gate, and the link continues after sign-in', () => {

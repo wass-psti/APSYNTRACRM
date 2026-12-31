@@ -7,9 +7,9 @@ import {isOverlayDismissClick} from '../../form-dismissal.js';
 import {showForegroundPopover} from '../../foreground-overlay.js?v=cp-crm-dropdown-02a2-20261205';
 import {avatarImageMarkup} from '../../profile-avatar.js';
 import {memberAvatarPath} from '../../member-avatars.js';
-import {workspaceEmployeeLabel} from '../../organization/workspace-directory.js?v=cp-ws-dir-07';
+import {workspaceEmployee,workspaceEmployeeLabel} from '../../organization/workspace-directory.js?v=cp-ws-dir-07';
 import {boardInviteCount} from './people.js';
-import {bulkInviteSelection,renderBulkInvitePanel} from './bulk-invite.js?v=department-invite-01';
+import {bulkInviteSelection,renderBulkInvitePanel} from './bulk-invite.js?v=department-invite-01-cp-board-sharing-13';
 import {lucideMarkup} from '../../lucide-icons.js?v=cp-crm-icon-01d-20261204';
 export {boardInviteCount,boardInviteControl} from './people.js';
 
@@ -35,7 +35,6 @@ function teamSuggestions(data,query,{enabled=false}={}){
    '<span class="aps-invite-candidate-state">'+(t.hasAccess?'Already invited':enabled?'Invite team':'Unavailable')+'</span></button>'
   ).join(''):'<p class="aps-invite-none">No matching teams</p>')+'</div>';
 }
-const cap=v=>v.charAt(0).toUpperCase()+v.slice(1);
 
 function avatar(person){
  // Board membership only carries the signed-in user's own photo; fall back to the
@@ -49,56 +48,37 @@ const lucide=(name,size=18)=>'<svg width="'+size+'" height="'+size+'" viewBox="0
 const lockIcon=lucide('lock',16);
 const crownIcon=lucide('crown',18);
 const firstName=name=>String(name||'').trim().split(/\s+/)[0]||'this person';
-/** Crown: shows who owns the board; managers can make someone an owner or remove them from the owners. */
-/** Board join link controls (owners): role, copy, reset, turn off. */
-export function boardLinkMarkup(link,{workspaceName='',state='ready'}={}){
- if(state==='loading')return '<p class="aps-invite-link-note">Loading the board link…</p>';
- if(state==='error')return '<p class="aps-invite-link-note is-error">The board link could not be loaded. Close and reopen Invite to retry.</p>';
- if(!link?.enabled){
-  return '<span class="aps-invite-link-icon" aria-hidden="true">'+lucide('link',16)+'</span>'+
-   '<p class="aps-invite-link-text">Board link is off. A copied link shares the address only.</p>'+
-   '<button type="button" class="aps-invite-link-button" data-aps-invite-link-action="enable">Turn on</button>';
- }
- return '<span class="aps-invite-link-icon" aria-hidden="true">'+lucide('link',16)+'</span>'+
-  '<label class="aps-invite-link-text" for="aps-invite-link-role">People in '+esc(workspaceName||'this workspace')+' with the link join as</label>'+
-  '<select id="aps-invite-link-role" class="aps-invite-link-role" data-aps-invite-link-role>'+
-   '<option value="viewer"'+(link.role==='editor'?'':' selected')+'>Viewer</option>'+
-   '<option value="editor"'+(link.role==='editor'?' selected':'')+'>Editor</option></select>'+
-  '<span class="aps-invite-link-actions">'+
-   '<button type="button" class="aps-invite-link-button is-primary" data-aps-invite-link-action="copy">Copy link</button>'+
-   '<button type="button" class="aps-invite-link-button" data-aps-invite-link-action="reset">Reset</button>'+
-   '<button type="button" class="aps-invite-link-button" data-aps-invite-link-action="disable">Turn off</button>'+
-  '</span>';
-}
-function crownControl(person,{canOwn=false,ownerCount=0}){
- const owner=person.role==='owner';
- if(!canOwn){
-  return owner?'<span class="aps-invite-crown is-owner" tabindex="0" aria-label="Board owner" data-aps-board-tip-side="top" data-aps-board-tip="'+esc(person.name+' is an owner of this board')+'">'+crownIcon+'</span>':
-   '<span class="aps-invite-crown" aria-hidden="true"></span>';
- }
- if(owner&&ownerCount<=1){
-  return '<span class="aps-invite-crown is-owner" tabindex="0" aria-label="'+esc(person.name+' is the only owner. A board needs at least one owner.')+'" data-aps-board-tip-side="top" data-aps-board-tip="A board needs at least one owner">'+crownIcon+'</span>';
- }
+/** Crown: blue for an owner. Managers see a gray one to make someone an owner. */
+const isAdmin=(facts,id)=>facts?.adminIds?.includes(id)===true;
+function crownControl(person,{canOwn=false,ownerCount=0,facts=null}){
+ const owner=person.role==='owner',note=(tip,label=tip)=>'<span class="aps-invite-crown is-owner" tabindex="0" aria-label="'+esc(label)+'" data-aps-board-tip-side="top" data-aps-board-tip="'+esc(tip)+'">'+crownIcon+'</span>';
+ if(!canOwn)return owner?note(person.name+' is an owner of this board'):'<span class="aps-invite-crown" aria-hidden="true"></span>';
+ if(owner&&ownerCount<=1)return note('A board needs at least one owner',person.name+' is the only owner. A board needs at least one owner.');
+ // The person who made the board keeps the crown unless an Admin takes it.
+ if(owner&&facts&&facts.creatorId===person.id&&!facts.admin)return note('Only an Admin can take the crown from the person who created this board');
  const tip=owner?'Remove '+person.name+' from owners':'Make '+firstName(person.name)+' owner';
  return '<button type="button" class="aps-invite-crown'+(owner?' is-owner':' is-candidate')+'" data-aps-invite-owner="'+esc(person.id)+'" data-owner="'+(!owner)+'"'+
   ' aria-label="'+esc(tip)+'" data-aps-board-tip-side="top" data-aps-board-tip="'+esc(tip)+'">'+crownIcon+'</button>';
 }
-function personLine(person,{canRemove=false,highlight=false,currentUserId=null,canOwn=false,ownerCount=0}={}){
- const role=person.role;
- const removable=canRemove&&person.id!==currentUserId&&(role==='viewer'||role==='editor');
+/** What a person does here: the job title, or the department until a title is entered. */
+const jobLabel=id=>{const person=workspaceEmployee(id);return person?.jobTitle||person?.department||'';};
+function personLine(person,{canRemove=false,highlight=false,currentUserId=null,canOwn=false,ownerCount=0,facts=null}={}){
+ const role=person.role,admin=isAdmin(facts,person.id);
+ const removable=canRemove&&!admin&&person.id!==currentUserId&&(role==='viewer'||role==='editor');
  // Why removal is unavailable, shown on the disabled control so the rule is
  // discoverable. Presentation only: the server still authorizes every revoke.
- const reason=role==='owner'?'Board owners cannot be removed here':
-  person.id===currentUserId?'Your own access cannot be removed here':
-  'Only authorized board managers can remove eligible members';
+ const reason=person.id===currentUserId?'Your own access cannot be removed here':
+  admin?'Admins are on every board':
+  role==='owner'?'Take the crown first, then remove this person':
+  'Only board owners and Admins can remove people';
+ const job=jobLabel(person.id);
  return '<div class="aps-invite-person'+(highlight?' is-new':'')+'">'+
   '<button type="button" class="aps-invite-profile-trigger" data-r99-profile="'+esc(person.id)+'" aria-expanded="false" aria-label="View profile for '+esc(person.name)+'">'+avatar(person)+
-  '<span class="aps-invite-person-copy"><strong>'+esc(person.name)+'</strong>'+
-  '<small>'+esc([role==='owner'?'Board owner':'Board '+cap(role),workspaceEmployeeLabel(person.id)].filter(Boolean).join(' · '))+'</small></span></button>'+
-  crownControl(person,{canOwn,ownerCount})+
+  '<span class="aps-invite-person-copy"><strong>'+esc(person.name)+'</strong>'+(job?'<small>'+esc(job)+'</small>':'')+'</span></button>'+
+  crownControl(person,{canOwn,ownerCount,facts})+
   (removable?
    '<button type="button" class="aps-invite-remove" data-aps-invite-revoke="'+esc(person.id)+
-   '" aria-label="Remove '+esc(person.name)+' from this board" data-aps-board-tip-side="top" data-aps-board-tip="Remove board access">'+xIcon+'</button>':
+   '" aria-label="Remove '+esc(person.name)+' from this board" data-aps-board-tip-side="top" data-aps-board-tip="Remove from board">'+xIcon+'</button>':
    '<span class="aps-invite-remove-placeholder" tabindex="0" aria-label="'+esc(reason)+'" data-aps-board-tip-side="top" data-aps-board-tip="'+esc(reason)+'">'+
    '<button type="button" class="aps-invite-remove" disabled aria-label="Remove unavailable">'+xIcon+'</button></span>')+'</div>';
 }
@@ -137,11 +117,11 @@ export function inviteContactEmail(person,people,directory){
   /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/u.test(member.email)?member.email:'';
 }
 /** Read-only member card shown from a row. Role is displayed, never editable. */
-export function renderInviteProfile(person,people,directory){
+export function renderInviteProfile(person,people,directory,facts=null){
  const email=inviteContactEmail(person,people,directory);
  return '<div class="r99-profile-main">'+avatar(person)+'<div class="r99-profile-copy"><strong>'+esc(person.name)+'</strong>'+
-  '<span>'+esc(person.role==='owner'?'Board owner':'Board '+cap(person.role))+'</span>'+
-  '<span class="r99-profile-role">'+esc(cap(person.role))+'</span></div></div>'+
+  (workspaceEmployeeLabel(person.id)?'<span>'+esc(workspaceEmployeeLabel(person.id))+'</span>':'')+
+  '<span class="r99-profile-role">'+esc(person.role==='owner'?'Board owner':isAdmin(facts,person.id)?'Admin':person.role==='editor'?'Can edit':'Can view')+'</span></div></div>'+
   '<button type="button" class="r99-contact-toggle" data-r99-contact aria-expanded="false">Contact Details '+
   '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>'+
   '<div class="r99-contact-details" hidden>'+(email?
@@ -149,7 +129,7 @@ export function renderInviteProfile(person,people,directory){
    '<button type="button" data-r99-copy="'+esc(email)+'">Copy</button></div>':
    '<p>Contact details are not available for your account.</p>')+'</div>';
 }
-export function renderBoardInviteDialog({people,directory,teamDirectory=null,workspaceName='',manage=false,accessEnabled=false,teamInviteEnabled=false,bulkInviteEnabled=false,tab='people',ownerEnabled=false,linkEnabled=false,query='',highlightId=null,currentUserId=null,boardType='private'}={}){
+export function renderBoardInviteDialog({people,directory,teamDirectory=null,workspaceName='',manage=false,accessEnabled=false,teamInviteEnabled=false,bulkInviteEnabled=false,tab='people',ownerEnabled=false,facts=null,query='',highlightId=null,currentUserId=null,boardType='private'}={}){
  const verified=verifiedMembers(people);
  const list=verified?people.people:[];
  const ownerCount=list.filter(p=>p.role==='owner').length;
@@ -177,13 +157,12 @@ export function renderBoardInviteDialog({people,directory,teamDirectory=null,wor
   '<h3 class="aps-invite-sr" id="aps-invite-members-title">People invited to this board</h3>'+
   '<div class="aps-invite-members" data-aps-invite-members>'+(
    !verified?'<p class="aps-invite-help" role="status">Unable to verify board members. Refresh the board and try again.</p>':
-   list.length?list.map(p=>personLine(p,{canRemove:canWrite&&!directory.members.find(m=>m.id===p.id)?.protected&&(p.role==='viewer'||directory?.source==='SIGNED_ADMIN_BOARD_DIRECTORY'),highlight:p.id===highlightId,currentUserId,canOwn,ownerCount})).join(''):
-   '<p class="aps-invite-help">Invite teammates to view this board.</p>')+'</div>')+
+   list.length?list.map(p=>personLine(p,{facts,canRemove:canWrite&&!directory.members.find(m=>m.id===p.id)?.protected&&(p.role==='viewer'||!!facts||directory?.source==='SIGNED_ADMIN_BOARD_DIRECTORY'),highlight:p.id===highlightId,currentUserId,canOwn,ownerCount})).join(''):
+   '<p class="aps-invite-help">Invite teammates to work on this board.</p>')+'</div>')+
   // Invites by email are offered from the search dropdown, as in the reference;
   // only real limits are explained here.
-  (!teamsTab&&manage&&linkEnabled?'<div class="aps-invite-link" data-aps-invite-link aria-live="polite"></div>':'')+
   '<div class="aps-invite-footer">'+
-   (!manage?'<p class="aps-invite-help">Only a board owner can invite people to this board.</p>'+requestButton:
+   (!manage?'<p class="aps-invite-help">Only board owners and Admins can invite people to this board.</p>'+requestButton:
     !canWrite&&verifiedCandidates(directory)?'<p class="aps-invite-help">Board access updates are currently disabled. Search is read-only.</p>':'')+
    '<p class="aps-invite-status" data-aps-invite-status role="status" aria-live="polite"></p>'+
    '</div></section>';
@@ -217,16 +196,8 @@ export function openBoardInviteDialog(options={}){
  const manage=options.manage===true,accessEnabled=manage&&options.accessEnabled===true;
  const bulkInviteEnabled=manage&&options.bulkInviteEnabled===true&&typeof options.onBulkInvitePreview==='function'&&typeof options.onBulkInviteCommit==='function';
  const ownerEnabled=manage&&typeof options.onSetOwner==='function';
- const linkEnabled=manage&&typeof options.onLinkRead==='function'&&typeof options.onLinkSet==='function';
- let link=null,linkState='loading';
- const paintLink=()=>{
-  const host=overlay.querySelector('[data-aps-invite-link]');
-  if(host)host.innerHTML=boardLinkMarkup(link,{workspaceName:options.workspaceName,state:linkState});
- };
- const validLink=value=>value?.contract==='wm-board-join-link-v1'&&value.boardId===options.boardId&&
-  (value.enabled===false||/^[0-9a-f]{64}$/.test(value.token||''));
  overlay.innerHTML=renderBoardInviteDialog({people,directory,workspaceName:options.workspaceName,
-  manage,accessEnabled,teamDirectory,teamInviteEnabled:options.teamInviteEnabled,bulkInviteEnabled,tab,ownerEnabled,linkEnabled,currentUserId:options.currentUserId});
+  manage,accessEnabled,teamDirectory,teamInviteEnabled:options.teamInviteEnabled,bulkInviteEnabled,tab,ownerEnabled,facts:options.facts,currentUserId:options.currentUserId});
  const status=(message,isError=false)=>{
   const el=overlay.querySelector('[data-aps-invite-status]');
   if(el){el.textContent=message;el.classList.toggle('is-error',isError);}
@@ -237,8 +208,7 @@ export function openBoardInviteDialog(options={}){
   releaseSuggestions();
   closeProfile();
   existing.outerHTML=renderBoardInviteDialog({people,directory,workspaceName:options.workspaceName,
-   manage,accessEnabled,teamDirectory,teamInviteEnabled:options.teamInviteEnabled,bulkInviteEnabled,tab,ownerEnabled,linkEnabled,query,highlightId,currentUserId:options.currentUserId});
-  paintLink();
+   manage,accessEnabled,teamDirectory,teamInviteEnabled:options.teamInviteEnabled,bulkInviteEnabled,tab,ownerEnabled,facts:options.facts,query,highlightId,currentUserId:options.currentUserId});
   paintBulk();
   options.onMountAvatars?.(overlay);
   if(focus){
@@ -304,7 +274,7 @@ export function openBoardInviteDialog(options={}){
    if(after?.status!=='VERIFIED_BULK_INVITE'||!selection.users.every(id=>after.rows.some(row=>row.userId===id&&row.state==='existing')))
     throw Error('Board membership readback could not be reconciled');
    bulkPreview=after;bulkChoice={all:false,departments:[]};
-   const message=receipt.addedCount+' Viewer invitation(s) added. '+receipt.existingCount+' already invited; '+receipt.protectedCount+' protected/self skipped.';
+   const message=receipt.addedCount+(receipt.addedCount===1?' person':' people')+(receipt.role==='editor'?' can now edit this board. ':' can now view this board. ')+receipt.existingCount+' already invited; '+receipt.protectedCount+' protected/self skipped.';
    try{
     await reconcile();
     if(active?.overlay!==overlay)return;
@@ -355,47 +325,6 @@ export function openBoardInviteDialog(options={}){
   people=updatedMembers;
   options.onCountChange?.(boardInviteCount(people));
  };
- const setLink=async(action,role=null,message='')=>{
-  if(working||!linkEnabled)return false;
-  working=true;
-  try{
-   const next=await options.onLinkSet(action,role);
-   if(!validLink(next))throw Error('Board link answer could not be verified.');
-   if(active?.overlay!==overlay)return false;
-   link=next;linkState='ready';paintLink();
-   if(message)status(message);
-   return true;
-  }catch{
-   if(active?.overlay===overlay){status('The board link could not be changed. Refresh and retry.',true);paintLink();}
-   return false;
-  }finally{working=false;}
- };
- overlay.addEventListener('change',event=>{
-  const select=event.target?.closest?.('[data-aps-invite-link-role]');
-  if(!select)return;
-  const role=select.value==='editor'?'editor':'viewer';
-  void setLink('enable',role,'People who open the link now join as '+(role==='editor'?'editors.':'viewers.'));
- });
- overlay.addEventListener('click',async event=>{
-  const button=event.target?.closest?.('[data-aps-invite-link-action]');
-  if(!button||!linkEnabled)return;
-  const action=button.dataset.apsInviteLinkAction;
-  if(action==='copy'){
-   if(!link?.enabled)return;
-   try{
-    await navigator.clipboard.writeText(options.linkUrl(link.token));
-    status('Link copied.');
-   }catch{status('The link could not be copied.',true);}
-  }else if(action==='reset'){
-   if(!window.confirm('Reset the board link? Copies of the current link stop working. People who already joined keep their access.'))return;
-   await setLink('reset',null,'Board link reset. Share the new link.');
-  }else if(action==='disable'){
-   await setLink('disable',null,'Board link turned off. People already on the board keep their access.');
-  }else if(action==='enable'){
-   await setLink('enable',null,'Board link turned on.');
-  }
-  overlay.querySelector('[data-aps-invite-link-action="'+(action==='disable'?'enable':action==='enable'?'copy':action)+'"]')?.focus();
- });
  overlay.addEventListener('input',event=>{
   if(event.target?.id!=='aps-invite-search'||working)return;
   query=event.target.value.slice(0,120);
@@ -468,7 +397,7 @@ export function openBoardInviteDialog(options={}){
   profile.setAttribute('popover','manual');
   profile.setAttribute('role','region');
   profile.setAttribute('aria-label','Board member profile');
-  profile.innerHTML=renderInviteProfile(person,people,directory);
+  profile.innerHTML=renderInviteProfile(person,people,directory,options.facts);
   overlay.querySelector('.aps-invite-dialog').append(profile);
   profile.showPopover();
   anchor.setAttribute('aria-expanded','true');
@@ -522,7 +451,7 @@ export function openBoardInviteDialog(options={}){
    const person=people.people.find(p=>p.id===userId);
    if(!person||(person.role==='owner')===makeOwner)return;
    if(!makeOwner&&userId===options.currentUserId&&
-     !window.confirm('Remove yourself from the owners? You will stay on the board as an editor and can no longer manage it.'))return;
+     !window.confirm('Remove yourself from the owners? You will stay on the board as an editor'+(options.facts?.admin?'.':' and can no longer manage it.')))return;
    working=true;ownerButton.disabled=true;
    status(makeOwner?'Making '+person.name+' an owner…':'Removing '+person.name+' from owners…');
    try{
@@ -539,7 +468,7 @@ export function openBoardInviteDialog(options={}){
     options.onToast?.(makeOwner?person.name+' is now an owner of this board.':person.name+' is no longer an owner of this board.');
    }catch(error){
     if(active?.overlay===overlay){
-     status(String(error?.message||'').includes('at least one owner')?'A board needs at least one owner.':
+     status(/at least one owner|Only an Admin/.test(String(error?.message||''))?String(error.message).replace(/\.?$/,'.'):
       'Board ownership could not be changed. Refresh and retry.',true);
      ownerButton.disabled=false;
     }
@@ -575,24 +504,24 @@ export function openBoardInviteDialog(options={}){
   const removing=target.hasAttribute('data-aps-invite-revoke');
   const userId=removing?target.dataset.apsInviteRevoke:target.dataset.apsInviteAssign;
   const person=removing?people.people.find(p=>p.id===userId&&
-     (p.role==='viewer'||directory.source==='SIGNED_ADMIN_BOARD_DIRECTORY'&&p.role==='editor')):
+     !isAdmin(options.facts,userId)&&(p.role==='viewer'||p.role==='editor'&&(!!options.facts||directory.source==='SIGNED_ADMIN_BOARD_DIRECTORY'))):
    directory.members.find(p=>p.id===userId&&!p.boardRole);
   if(!person||directory.members.find(p=>p.id===userId)?.protected)return;
   if(removing&&userId===options.currentUserId&&!window.confirm('Remove your own access to this board?'))return;
   working=true;target.disabled=true;
-  status(removing?'Removing viewer access…':'Adding viewer to this board…');
+  status(removing?'Removing '+person.name+'…':'Inviting '+person.name+'…');
   try{
    await (removing?options.onRemoveBoard:options.onAssignBoard)(userId);
    if(active?.overlay!==overlay)return;
    await reconcile();
    if(active?.overlay!==overlay)return;
    const current=people.people.find(p=>p.id===userId);
-   if((removing&&current)||( !removing&&current?.role!=='viewer'))
+   if((removing&&current)||( !removing&&!['viewer','editor'].includes(current?.role)))
      throw Error('Board membership did not reconcile after the signed write.');
    highlightId=removing?null:userId;
    query='';
    repaint();
-   options.onToast?.(removing?'Board viewer removed.':person.name+' can now view this board.');
+   options.onToast?.(removing?person.name+' was removed from this board.':person.name+(current.role==='editor'?' can now edit this board.':' can now view this board.'));
   }catch(error){
    if(active?.overlay===overlay){
     status('Board access could not be verified. Refresh and retry.',true);
@@ -615,14 +544,6 @@ export function openBoardInviteDialog(options={}){
  document.body.append(overlay);
  active={overlay,previous,keyHandler,releaseSuggestions:()=>{closeProfile();releaseSuggestions();}};
  options.onMountAvatars?.(overlay);
- if(linkEnabled){
-  paintLink();
-  Promise.resolve().then(()=>options.onLinkRead()).then(value=>{
-   if(active?.overlay!==overlay)return;
-   if(!validLink(value))throw Error('invalid');
-   link=value;linkState='ready';paintLink();
-  }).catch(()=>{if(active?.overlay===overlay){linkState='error';paintLink();}});
- }
  const field=overlay.querySelector('#aps-invite-search');
  (field&&!field.disabled?field:overlay.querySelector('[data-aps-invite-close]'))?.focus();
  return overlay;

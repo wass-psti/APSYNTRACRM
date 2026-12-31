@@ -49,6 +49,7 @@ export async function openBoardApp(browser,{width=1440,height=820,theme='light',
   const live=items.filter(item=>!item.archived_at).sort((a,b)=>a.position-b.position||a.id.localeCompare(b.id)),list=updates[args.p_item_id]||[];
   const decorate=row=>({attachments:[],mentions:[],updatedAt:row.createdAt,...row,boardId,itemId:args.p_item_id,social,management:{pinned:false,bookmarked:false,canEdit:row.authorId===actor,canDelete:true,canPin:true}});
   const custom=await rpcReply?.({rpc,args,url:u,method:req.method(),app:api,updates:list,decorate});
+  if(custom?.bytes)return route.fulfill({status:200,headers,contentType:'application/octet-stream',body:custom.bytes});
   if(custom!==undefined)return reply(custom?.body??custom,custom?.status??200);
   const mapped={
    wm_auth_access_context:{user_id:actor,workspace_id:workspaceId,profile:{id:actor,status:'active',platform_role:'member',email,display_name:'Fixture Owner',avatar_path:null,updated_at:'2026-12-29T10:00:00Z'}},
@@ -61,7 +62,7 @@ export async function openBoardApp(browser,{width=1440,height=820,theme='light',
    wm_board_item_update_counts_v1:{boardId,counts:(args.p_item_ids||[]).map(itemId=>{const rows=updates[itemId]||[];let done=0,total=0;const walk=n=>{if(n?.type==='taskItem'){total++;if(n.attrs.checked)done++;}n?.content?.forEach(walk);};rows.forEach(r=>walk(r.richContent?.document));return {itemId,count:String(rows.length),latestCreatedAt:rows[0]?.createdAt??null,checklist:{done,total}};})},
    wm_board_item_updates_page_v6:{boardId,itemId:args.p_item_id,richEnabled:true,attachmentsEnabled:true,socialEnabled:true,mentionsEnabled:true,managementEnabled:true,itemSubscription:true,savedOnly:!!args.p_saved_only,canPost:true,hasMore:false,totalCount:String(list.length),updates:list.map(decorate),pinnedUpdate:null},
    wm_board_mention_directory_v2:{boardId,itemId:args.p_item_id,canEdit:true,itemMembers:[actor],people:[{id:mate,label:'Ann Cruz',title:'Accountant',avatarPath:null,self:false},{id:actor,label:'Fixture Owner',title:'',avatarPath:null,self:true}]},
-   wm_board_update_seen_batch_v1:{boardId,itemId:args.p_item_id,updates:(args.p_update_ids||[]).map(updateId=>({id:updateId,social:{...social,seenCount:1,seenByMe:true}}))}
+   wm_board_update_seen_batch_v2:{boardId,itemId:args.p_item_id,updates:(args.p_update_ids||[]).map(updateId=>({id:updateId,social:{...social,seenCount:1,seenByMe:true}}))}
   };
   return reply(mapped[rpc]??fallback[rpc]??false);
  });

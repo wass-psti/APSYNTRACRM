@@ -89,15 +89,18 @@ export function boardTable({columns=[],rows=[],empty='No persisted records',layo
  const colorAttr=(row,key)=>{const color=teamDesign&&row.itemId&&key!=='actions'?cellColor(viewOptions?.displayRules||[],viewOptions?.colorIndex?.get(row.itemId),key):'';return color?' data-mb82-color="'+esc(color)+'"':'';};
  const headerHeight=teamDesign&&[1,2,3].includes(Number(viewOptions?.headerHeight))?Number(viewOptions.headerHeight):1;
  const itemHeight=teamDesign&&[1,2,3].includes(Number(viewOptions?.itemHeight))?Number(viewOptions.itemHeight):1;
- const tableWidth=visible.reduce((total,k)=>total+pref.widths[k],0)+(addColumn?56:0);
+ // Everyone gets the last, empty column: without it the others would stretch to
+ // fill the board, and people without "+" would see different widths.
+ const endColumn=addColumn||teamDesign;
+ const tableWidth=visible.reduce((total,k)=>total+pref.widths[k],0)+(endColumn?56:0);
  const renderRows=(batch,offset=0)=>batch.map((row,index)=>'<tr data-searchable="'+esc(row.search||'')+'"'+
    (selection?.enabled&&row.itemId&&selection.selected?.has(row.itemId)?' class="board-row-selected" aria-selected="true"':'')+
    (selection?.enabled&&row.itemId?' data-bulk-row="'+esc(row.itemId)+'"':'')+
    ' aria-rowindex="'+(offset+index+2)+'">'+
    visible.map((k,i)=>'<td'+(i===0?' class="board-frozen-column"':row.statusKeys?.includes(k)?' class="board-status-click-cell"':'')+pinAttr(i)+colorAttr(row,k)+'>'+
     (i===0&&selection?.enabled&&row.itemId?'<input id="board-row-select-'+esc(row.itemId)+'" name="board-row-select-'+esc(row.itemId)+'" type="checkbox" class="board-row-select" data-board-select-item="'+esc(row.itemId)+'" aria-label="Select this record"'+(selection.selected?.has(row.itemId)?' checked':'')+' />':'')+
-    String(row.cells?.[k]??'<span class="board-empty-cell" aria-label="Empty cell"></span>')+'</td>').join('')+(addColumn?'<td class="board-add-column-spacer"></td>':'')+'</tr>').join('');
- const windowed=virtualize?registerBoardWindow(groupId,rows,renderRows,visible.length+(addColumn?1:0),36*itemHeight):null;
+    String(row.cells?.[k]??'<span class="board-empty-cell" aria-label="Empty cell"></span>')+'</td>').join('')+(endColumn?'<td class="board-add-column-spacer"></td>':'')+'</tr>').join('');
+ const windowed=virtualize?registerBoardWindow(groupId,rows,renderRows,visible.length+(endColumn?1:0),36*itemHeight):null;
  const teamTone=teamGroupTone(groupId);
  const panelClass='panel board-group-panel'+(teamDesign?' mb-board-grid':'');
  const toneMarkup=teamDesign?' data-mb-tone="'+teamTone+'"'+groupColorAttribute(groupAccent):'';
@@ -108,7 +111,7 @@ export function boardTable({columns=[],rows=[],empty='No persisted records',layo
   (pinCount?' data-mb81-pin-count="'+pinCount+'"':'')+(teamDesign?' data-mb82-header="'+headerHeight+'" data-mb82-item="'+itemHeight+'"':'')+
   (windowed!==null?' data-board-virtual="true" aria-rowcount="'+(rows.length+1)+'"':'')+
   ' width="'+tableWidth+'">'+
-  '<colgroup>'+visible.map(k=>'<col data-column-key="'+esc(k)+'" width="'+pref.widths[k]+'">').join('')+(addColumn?'<col width="56">':'')+'</colgroup>'+
+  '<colgroup>'+visible.map(k=>'<col data-column-key="'+esc(k)+'" width="'+pref.widths[k]+'">').join('')+(endColumn?'<col width="56">':'')+'</colgroup>'+
   '<thead><tr>'+cells.map((c,i)=>'<th scope="col" data-column-key="'+esc(c.key)+'" draggable="'+(i>1||(minimal&&i>0))+'"'+
     (i===0?' class="board-frozen-column"':'')+pinAttr(i)+
     (i>1||(minimal&&i>0)?' tabindex="0" aria-keyshortcuts="Alt+Shift+ArrowLeft Alt+Shift+ArrowRight" title="Drag column to reorder; Alt+Shift+Left/Right to move"':'')+'>'+
@@ -120,16 +123,16 @@ export function boardTable({columns=[],rows=[],empty='No persisted records',layo
     'aria-haspopup="menu" aria-expanded="false" title="Column options">'+(teamDesign?icon('ellipsis',18):'⋮')+'</button>'+
    '<button type="button" class="board-column-resize" data-column-key="'+esc(c.key)+'" '+
     'aria-label="Resize '+esc(c.title)+' column" title="Drag to resize">↔</button>'+
-   '</th>').join('')+(addColumn?'<th scope="col" class="board-add-column-header"><button type="button" data-action="board-add-column" aria-label="Add a new board column" aria-haspopup="dialog" aria-expanded="false" data-aps-board-tip="Add column"><svg class="mb111-add-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button></th>':'')+'</tr></thead>'+
+   '</th>').join('')+(addColumn?'<th scope="col" class="board-add-column-header"><button type="button" data-action="board-add-column" aria-label="Add a new board column" aria-haspopup="dialog" aria-expanded="false" data-aps-board-tip="Add column"><svg class="mb111-add-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button></th>':endColumn?'<th class="board-add-column-header" aria-hidden="true"></th>':'')+'</tr></thead>'+
   // An empty message of '' leaves an empty group with only its header and add row, as in Monday.
   '<tbody>'+(rows.length?(windowed??renderRows(rows)):empty===''?'':
-   '<tr><td colspan="'+(visible.length+(addColumn?1:0))+'" class="board-empty-row">'+esc(empty)+'</td></tr>')+
+   '<tr><td colspan="'+(visible.length+(endColumn?1:0))+'" class="board-empty-row">'+esc(empty)+'</td></tr>')+
   '</tbody>'+
   (footer||summaries?'<tfoot class="board-footer">'+
-   (footer?'<tr class="board-add-item-row"><td colspan="'+(visible.length+(addColumn?1:0))+'">'+footer+'</td></tr>':'')+
+   (footer?'<tr class="board-add-item-row"><td colspan="'+(visible.length+(endColumn?1:0))+'">'+footer+'</td></tr>':'')+
    (summaries?'<tr class="board-column-summaries">'+visible.map((k,i)=>
     // The item column and anything before it carry no summary (reference boards).
-    '<td'+(k==='record'?' class="board-frozen-column board-summary-lead"':i<visible.indexOf('record')?' class="board-summary-lead"':'')+pinAttr(i)+' aria-label="'+esc(lookup.get(k)?.title||k)+' summary">'+(typeof summaryMarkup?.[k]==='string'&&summaryMarkup[k]?summaryMarkup[k]:esc(summaries[k]??'—'))+'</td>').join('')+(addColumn?'<td class="board-add-column-spacer"></td>':'')+'</tr>':'')+
+    '<td'+(k==='record'?' class="board-frozen-column board-summary-lead"':i<visible.indexOf('record')?' class="board-summary-lead"':'')+pinAttr(i)+' aria-label="'+esc(lookup.get(k)?.title||k)+' summary">'+(typeof summaryMarkup?.[k]==='string'&&summaryMarkup[k]?summaryMarkup[k]:esc(summaries[k]??'—'))+'</td>').join('')+(endColumn?'<td class="board-add-column-spacer"></td>':'')+'</tr>':'')+
   '</tfoot>':'')+
   '</table></div></div>';
 }
