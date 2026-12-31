@@ -12,9 +12,10 @@ import {readFileSync,existsSync} from 'node:fs';
 const read=path=>readFileSync(path,'utf8');
 const hint=' (owner-approved CP-SHELL change was overwritten; rebase on latest main)';
 
-test('splash is the animated logo, not the WebGL neural scene',()=>{
+test('splash is the animated one-line A (CP-CRM-SPLASH-01), not the WebGL neural scene',()=>{
  const html=read('index.html');
- assert.match(html,/class="aps-init-logo" src="\.\/frontend\/apsyntra-logo\.webp"/,'logo splash missing'+hint);
+ assert.match(html,/class="aps-init-stroke aps-init-mint"/,'one-line A splash missing'+hint);
+ assert.doesNotMatch(html,/aps-init-ring|aps-init-logo/,'previous ring splash restored'+hint);
  assert.doesNotMatch(html,/NEURAL CORE|aps-init-orb-fallback/,'old neural splash restored'+hint);
  assert.equal(existsSync('frontend/initialization-neural-scene.js'),false,'neural scene file restored'+hint);
 });

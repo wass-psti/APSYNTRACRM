@@ -1,4 +1,4 @@
-/** CP-BRAND-01: uploaded APSYNTRA icon is the only first-party CRM mark. */
+/** CP-BRAND-01 / CP-CRM-SPLASH-01: the one-line A is the only first-party CRM mark. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';

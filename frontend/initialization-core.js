@@ -29,8 +29,8 @@ export function startInitialization(){
  const overlay=document.getElementById('apsyntra-init');
  if(!overlay)return;
  setInitializationPhase('startup');
- // The splash is the uploaded logo with CSS-only motion: nothing to download,
- // nothing to await. Reduced motion keeps a still logo (handled in CSS).
+ // The splash is the one-line A with CSS-only motion: nothing to download,
+ // nothing to await. Reduced motion keeps the finished A still (handled in CSS).
  overlay.dataset.graphics=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'reduced':'logo';
 }
 export function finishInitialization(){
