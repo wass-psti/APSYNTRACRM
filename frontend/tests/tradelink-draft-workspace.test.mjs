@@ -913,15 +913,15 @@ test('read-only listing presents filters but never reveals rows or enables RPC u
 
 test('source-bound local document search filters only previously authorized page entries',()=>{
  const rows=[
-  {documentNumber:'Q-100',documentType:'quotation',workflowState:'draft',archived:false,createdAt:'2026-11-01T00:00:00Z'},
-  {documentNumber:'Q-200',documentType:'quotation',workflowState:'approved',archived:false,createdAt:'2026-11-02T00:00:00Z'},
-  {documentNumber:'PO-300',documentType:'po',workflowState:'draft',archived:true,createdAt:'2026-11-03T00:00:00Z'},
-  {documentNumber:'PL-400',documentType:'packing',workflowState:'completed',archived:false,createdAt:'2026-11-04T00:00:00Z'},
-  {documentNumber:'E-500',documentType:'esi',workflowState:'revision-required',archived:false,createdAt:'2026-11-05T00:00:00Z'}
+  {documentNumber:'Q-100',documentType:'quotation',workflowState:'draft',archived:false,createdAt:'2026-11-01T00:00:00Z',updatedAt:'2026-11-01T00:00:00Z'},
+  {documentNumber:'Q-200',documentType:'quotation',workflowState:'approved',archived:false,createdAt:'2026-11-02T00:00:00Z',updatedAt:'2026-11-02T00:00:00Z'},
+  {documentNumber:'PO-300',documentType:'po',workflowState:'draft',archived:true,createdAt:'2026-11-03T00:00:00Z',updatedAt:'2026-11-03T00:00:00Z'},
+  {documentNumber:'PL-400',documentType:'packing',workflowState:'completed',archived:false,createdAt:'2026-11-04T00:00:00Z',updatedAt:'2026-11-04T00:00:00Z'},
+  {documentNumber:'E-500',documentType:'esi',workflowState:'revision-required',archived:false,createdAt:'2026-11-05T00:00:00Z',updatedAt:'2026-11-05T00:00:00Z'}
  ];
  assert.deepEqual(initialTradeLinkDraftListFilters(),{
   query:'',documentType:'all',workflowState:'all',archiveMode:'active',
-  visibilityMode:'visible',sortBy:'createdAt',sortDirection:'desc',updatedFrom:null,updatedTo:null});
+  visibilityMode:'visible',sortBy:'updatedAt',sortDirection:'desc',updatedFrom:null,updatedTo:null});
  assert.deepEqual(filterTradeLinkDraftAuthorizedRows(rows).map(x=>x.documentNumber),
   ['E-500','PL-400','Q-200','Q-100']);
  assert.deepEqual(filterTradeLinkDraftAuthorizedRows(rows,{query:' q-',documentType:'quotation',
@@ -936,7 +936,7 @@ test('source-bound local document search filters only previously authorized page
  assert.equal(unsafe.documentType,'all');
  assert.equal(unsafe.workflowState,'all');
  assert.equal(unsafe.archiveMode,'active');
- assert.equal(unsafe.sortBy,'createdAt');
+ assert.equal(unsafe.sortBy,'updatedAt');
  assert.equal(unsafe.sortDirection,'desc');
  assert.deepEqual(filterTradeLinkDraftAuthorizedRows(null,{}),[]);
  assert.equal(filterTradeLinkDraftAuthorizedRows(Array.from({length:120},
@@ -1023,7 +1023,7 @@ test('sorting handles numbered document IDs and numeric revision without re-quer
   .map(r=>r.revision),[11,4,2]);
  const normalized=normalizeTradeLinkDraftListFilters({
   sortBy:'../metadata',sortDirection:'drop',query:'x'.repeat(200)});
- assert.equal(normalized.sortBy,'createdAt');
+ assert.equal(normalized.sortBy,'updatedAt');
  assert.equal(normalized.sortDirection,'desc');
  assert.equal(normalized.query.length,120);
 });
