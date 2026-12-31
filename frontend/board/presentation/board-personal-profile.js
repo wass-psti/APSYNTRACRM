@@ -46,13 +46,33 @@ const displayDate=d=>new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeZ
 const textInput=(label,key,value,placeholder,type='text')=>`<label class="bp-field"><span>${label}</span><input name="${key}" type="${type}" value="${esc(value)}" placeholder="${placeholder}" maxlength="160" autocomplete="off"></label>`;
 const button=(label,action,extra='')=>`<button type="button" data-bp-action="${action}" ${extra}>${label}</button>`;
 
+// The stylesheet is scoped to the profile overlay. Keep it in the document
+// across modal lifetimes so a reopened profile cannot paint unstyled while
+// the cached CSS is being requested again. Retry after a failed load.
+let profileStylesReady=null;
+function ensureProfileStyles(){
+ if(profileStylesReady)return profileStylesReady;
+ const link=document.createElement('link');
+ link.rel='stylesheet';
+ link.href=new URL('./board-personal-profile.css?v=14',import.meta.url).href;
+ link.dataset.bpStyles='true';
+ profileStylesReady=new Promise((resolve,reject)=>{
+  link.addEventListener('load',()=>resolve(),{once:true});
+  link.addEventListener('error',()=>{
+   link.remove();profileStylesReady=null;
+   reject(new Error('Profile styles could not be loaded.'));
+  },{once:true});
+ });
+ document.head.append(link);
+ return profileStylesReady;
+}
+
 export function mountBoardPersonalProfile(host,{profile,actor,workspace,authorized,api,avatarClient,avatarSaved,avatarBusy=()=>{},exploreTeams,accountSettings,close}){
  const own=profile.self===true&&profile.id===actor;
  let details=null,availability=null,presence=null,year=new Date().getFullYear(),tab='personal',busy=false,disposed=false,menu='',nested='',requestId=null;
  let editing='',editingWeek=false, photo=profile.avatarPath||null,detailError='',availabilityError='',notice='',error=false;
  const initial=profile.name.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase();
  const current=()=>!disposed&&host.isConnected&&authorized();
- const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href=new URL('./board-personal-profile.css?v=14',import.meta.url).href;host.append(stylesheet);
  const shell=document.createElement('section');shell.className='bp-dialog';shell.setAttribute('role','dialog');shell.setAttribute('aria-modal','true');shell.setAttribute('aria-labelledby','bp-title');
  host.append(shell);
  const events=new AbortController(),on=(name,fn)=>host.addEventListener(name,fn,{signal:events.signal});
@@ -253,6 +273,19 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(busy)return;if(editing){const key=editing;editing='';note('');render('#bp-edit-'+key);}else if(editingWeek){editingWeek=false;note('');render('[data-bp-action=edit-week]');}else if(nested){nested='';redrawMenu();}else if(menu==='avatar'||menu==='status'){const trigger=menu==='status'?'status-badge':'avatar';menu=nested='';redrawMenu(true,trigger);}else if(menu){menu='';render(tab==='schedule'?'[data-bp-action="pto"]':'[data-bp-action="avatar"]');}else close();}
   if(e.key==='Tab'){const scope=shell.querySelector('.bp-popup')||shell;const controls=[...scope.querySelectorAll('button:not(:disabled),input:not(:disabled),[tabindex="0"]')].filter(x=>x.getClientRects().length&&!x.closest('[inert]'));if(controls.length&&e.shiftKey&&document.activeElement===controls[0]){e.preventDefault();controls.at(-1).focus();}else if(controls.length&&!e.shiftKey&&document.activeElement===controls.at(-1)){e.preventDefault();controls[0].focus();}}
  });
- render('[data-bp-action="close"]');void load();
+ // Do not expose an unstyled dialog, run layout-dependent code, or start a
+ // signed profile read until the scoped CSS has actually loaded.
+ void ensureProfileStyles().then(()=>{
+  if(!current())return;
+  render('[data-bp-action="close"]');void load();
+ },()=>{
+  if(!current())return;
+  // A failed CSS request must leave a usable close control and allow retry
+  // on the next open rather than strand the user in an empty overlay.
+  Object.assign(host.style,{position:'fixed',inset:'0',zIndex:'12000',display:'grid',placeItems:'center',padding:'16px',background:'rgba(13,23,43,.52)'});
+  Object.assign(shell.style,{width:'min(420px,100%)',padding:'24px',borderRadius:'12px',background:'var(--panel,#fff)',color:'var(--text,#263242)'});
+  shell.innerHTML='<h2 id="bp-title">Profile unavailable</h2><p role="alert">Profile styles could not be loaded. Close and reopen the profile to try again.</p>'+button('Close','close');
+  shell.querySelector('[data-bp-action="close"]')?.focus();
+ });
  return ()=>{disposed=true;events.abort();};
 }

@@ -35,7 +35,21 @@ try{
  browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{}),args:['--no-sandbox']});
  const page=await browser.newPage({viewport:{width:1440,height:900},locale:'en-US'});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
- await page.goto('http://127.0.0.1:'+server.address().port);
+ // Hold the CSS response until the mounted overlay is observable. This
+ // deterministically reproduces the loading race instead of adding a sleep
+ // or relaxing the geometry assertions on a fast runner.
+ let cssRequests=0,signalCSSRequested,releaseCSS;
+ const cssRequested=new Promise(resolve=>signalCSSRequested=resolve);
+ const cssGate=new Promise(resolve=>releaseCSS=resolve);
+ const cssURL=/\/board-personal-profile\.css(?:\?.*)?$/;
+ await page.route(cssURL,async route=>{cssRequests++;signalCSSRequested();await cssGate;await route.continue();});
+ const fixtureURL='http://127.0.0.1:'+server.address().port;
+ await page.goto(fixtureURL,{waitUntil:'commit'});
+ try{
+  await cssRequested;
+  await page.locator('.aps-board-profile-overlay').waitFor({state:'attached'});
+  assert.equal(await page.locator('[data-bp-action="close"]').count(),0,'profile controls must not render before their stylesheet loads');
+ }finally{releaseCSS();}
  const action=(a)=>page.locator('[data-bp-action="'+a+'"]');
  const field=(a)=>page.locator('[data-bp-action="edit-detail"][data-value="'+a+'"]');
  const visible=async locator=>{await locator.waitFor({state:'visible'});assert.equal(await locator.isVisible(),true);};
@@ -44,6 +58,8 @@ try{
  assert.equal(await page.locator('.bp-role').innerText(),'CRM Employee');
  assert.equal(await page.locator('.bp-status-badge').count(),0);
  assert.equal(await page.locator('.bp-presence').count(),0);
+ const cssLoaded=()=>page.evaluate(()=>{const sheets=document.head.querySelectorAll('link[data-bp-styles]');return sheets.length===1&&Boolean(sheets[0].sheet);});
+ assert.equal(await cssLoaded(),true,'exactly one loaded profile stylesheet in the document head');
  const avatar=page.locator('.bp-avatar-image').first();
  const image=avatar.locator('img');
  await visible(image);
@@ -97,8 +113,10 @@ try{
  const badge=action('status-badge');
  const assertBadge=async status=>{
   await visible(page.locator('.bp-status-badge[data-status="'+status+'"]'));
-  const g=await page.evaluate(()=>{const a=document.querySelector('.bp-avatar-anchor'),b=a.querySelector('.bp-status-badge'),r=a.getBoundingClientRect(),s=b.getBoundingClientRect();return {left:s.left-r.left,bottom:s.bottom-r.bottom,width:s.width,height:s.height,icon:b.querySelector('svg').childElementCount};});
-  assert.ok(g.left>=0&&g.left<20);assert.ok(g.bottom>=0&&g.bottom<=5);assert.equal(g.width,g.height);assert.ok(g.icon>0);
+  const g=await page.evaluate(()=>{const a=document.querySelector('.bp-avatar-anchor'),b=a.querySelector('.bp-status-badge'),r=a.getBoundingClientRect(),s=b.getBoundingClientRect();return {left:s.left-r.left,bottom:s.bottom-r.bottom,width:s.width,height:s.height,icon:b.querySelector('svg').childElementCount,position:getComputedStyle(b).position};});
+  assert.equal(await cssLoaded(),true,'stylesheet remains loaded after profile reopen');
+  assert.equal(g.position,'absolute','badge must remain anchored to the avatar');
+  assert.ok(g.left>=0&&g.left<20,'badge left offset: '+JSON.stringify(g));assert.ok(g.bottom>=0&&g.bottom<=5,'badge bottom offset: '+JSON.stringify(g));assert.equal(g.width,g.height);assert.ok(g.icon>0);
  };
  await assertBadge('working_from_home');await screenshot('status-home');
  await badge.click();await visible(page.locator('.bp-status-direct'));
@@ -127,5 +145,23 @@ try{
  await page.setViewportSize({width:390,height:844});await page.evaluate(()=>document.documentElement.dataset.apsMondayTheme='dark');await screenshot('personal-mobile-dark');
  assert.equal(await page.locator('.bp-dialog').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);await action('avatar').click();await action('status-menu').click();await visible(page.locator('.bp-status-list'));await screenshot('mobile-status-dark');await page.keyboard.press('Escape');await page.keyboard.press('Escape');await assertBadge('working_from_home');await badge.click();await visible(page.locator('.bp-status-direct'));await screenshot('mobile-badge-dark');
  await page.keyboard.press('Escape');await action('avatar').click();await action('photo').click();await page.setViewportSize({width:390,height:480});await verifyPhoto();await screenshot('photo-mobile-short');
- assert.deepEqual(errors,[]);console.log('BOARD_PROFILE_14_BROWSER_PASS');
+ assert.equal(cssRequests,1,'reopening profiles must never request the scoped stylesheet again');
+ assert.deepEqual(errors,[]);
+ // Verify recovery when the initial stylesheet request fails. A real retry
+ // uses a fresh link and must render the same signed profile normally.
+ const recovery=await browser.newPage({viewport:{width:1440,height:900},locale:'en-US'});
+ let attempts=0;const recoveryErrors=[];recovery.on('pageerror',e=>recoveryErrors.push(e.message));
+ await recovery.route(cssURL,async route=>{attempts++;if(attempts===1)await route.abort();else await route.continue();});
+ await recovery.goto(fixtureURL);
+ await recovery.getByRole('heading',{name:'Profile unavailable'}).waitFor();
+ await recovery.getByRole('button',{name:'Close',exact:true}).click();
+ assert.equal(await recovery.locator('.aps-board-profile-overlay').count(),0);
+ await recovery.evaluate(()=>window.openProfile());
+ await recovery.getByRole('heading',{name:'Profile',exact:true}).waitFor();
+ await recovery.locator('[data-bp-action="edit-detail"][data-value="birthday"]').waitFor({state:'visible'});
+ assert.equal(attempts,2);
+ assert.equal(await recovery.locator('head link[data-bp-styles]').count(),1);
+ assert.deepEqual(recoveryErrors,[]);
+ await recovery.close();
+ console.log('BOARD_PROFILE_14_BROWSER_PASS');
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
