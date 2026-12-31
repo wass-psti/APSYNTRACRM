@@ -478,28 +478,83 @@ try {
         for(const name of index===0?['individual.pdf','shared-batch.pdf']:['shared-batch.pdf']){
           const receipt=editor.locator('.frt-inline-files li').filter({has:page.getByText(name,{exact:true})});
           const readTrace=[];
-          const onReceiptResponse=async response=>{
-            const url=new URL(response.url());
-            if(url.origin===api&&url.pathname.startsWith('/storage/v1/object/authenticated/frt-attachments/')){
-              readTrace.push({status:response.status(),method:response.request().method()});
-            }
+          const attachment=row.attachments.find(file=>file.name===name);
+          const expectedPath='/storage/v1/object/authenticated/frt-attachments/'+attachment.path.split('/').map(encodeURIComponent).join('/');
+          const describeRequest=request=>{
+            const url=new URL(request.url());
+            if(url.origin!==api)return null;
+            if(url.pathname.startsWith('/storage/v1/object/authenticated/frt-attachments/'))
+              return {operation:'receipt-storage-read',method:request.method(),expectedFile:url.pathname===expectedPath};
+            if(!/\/rpc\/(frt_liquidation_snapshot|wm_auth_access_context|native_fund_tracker_context)$/.test(url.pathname))return null;
+            const operation=url.pathname.split('/').pop();
+            return {operation,method:request.method(),...(operation==='frt_liquidation_snapshot'
+              ?{expectedRequest:request.postDataJSON()?.p_request_id===entry.id}:{})};
           };
+          const trace=(phase,request,status)=>{
+            const event=describeRequest(request);
+            if(event&&readTrace.length<100)readTrace.push({phase,...event,...(status===undefined?{}:{status})});
+          };
+          const onReceiptRequest=request=>trace('request',request);
+          const onReceiptFailed=request=>trace('failed',request);
+          const onReceiptResponse=response=>trace('response',response.request(),response.status());
+          page.on('request',onReceiptRequest);
+          page.on('requestfailed',onReceiptFailed);
           page.on('response',onReceiptResponse);
           try{
             await receipt.waitFor({state:'visible'});
             const button=receipt.getByRole('button',{name:'Download',exact:true});
-            const [file]=await Promise.all([page.waitForEvent('download'),button.click()]);
+            await button.evaluate(original=>{
+              const events=[];
+              const observer=new MutationObserver(records=>{
+                for(const record of records)if(events.length<60)
+                  events.push({type:'disabled-change',wasDisabled:record.oldValue!==null,disabled:original.disabled,connected:original.isConnected});
+              });
+              observer.observe(original,{attributes:true,attributeFilter:['disabled'],attributeOldValue:true});
+              const record=event=>{
+                if(events.length>=60)return;
+                const target=event.target?.closest?.('button');
+                events.push({type:event.type,trusted:event.isTrusted,sameButton:target===original,
+                  originalConnected:original.isConnected,disabled:target?.disabled??null,
+                  inEditor:!!target?.closest('[data-frt-inline-liquidation-form]')});
+              };
+              const types=['pointerdown','pointerup','click','touchstart','touchend'];
+              for(const type of types)document.addEventListener(type,record,true);
+              window.__frtBatchReceiptProbe={
+                events,state:()=>({originalConnected:original.isConnected,originalDisabled:original.disabled}),
+                stop:()=>{observer.disconnect();for(const type of types)document.removeEventListener(type,record,true);}
+              };
+            });
+            const [file,storageResponse]=await Promise.all([
+              page.waitForEvent('download'),
+              page.waitForResponse(response=>{
+                const match=describeRequest(response.request());
+                return match?.operation==='receipt-storage-read'&&match.method==='GET'&&match.expectedFile;
+              }),
+              button.click()
+            ]);
+            assert.equal(storageResponse.status(),200,'Saved receipt Storage read failed');
+            assert.equal(file.suggestedFilename(),name,'Saved receipt filename changed');
             assert.deepEqual(await readFile(await file.path()),name==='individual.pdf'?individual:shared);
             console.log('STAGING PASS:',lane,'request',index+1,name,'exact bytes');
           }catch(error){
-            const state=await editor.evaluate(node=>({
-              alert:node.querySelector('[role=alert]')?.textContent?.slice(0,250)||'',
-              mounted:node.isConnected,
-              pendingDownloads:[...node.querySelectorAll('button')].filter(b=>b.disabled&&/Download/i.test(b.textContent||'')).length
-            })).catch(()=>({mounted:false}));
+            const state=await page.evaluate(()=>{
+              const node=document.querySelector('[data-frt-inline-liquidation-form]');
+              const alert=node?.querySelector('[role=alert]');
+              const probe=window.__frtBatchReceiptProbe;
+              return {mounted:!!node?.isConnected,alertPresent:!!alert,
+                pendingDownloads:[...(node?.querySelectorAll('button')||[])].filter(b=>b.disabled&&/Download/i.test(b.textContent||'')).length,
+                detailCount:document.querySelectorAll('[data-frt-detail-root]').length,
+                recordRoute:location.hash.startsWith('#/fund-tracker/record/'),
+                clickTrace:probe?.events||[],originalButton:probe?.state()||null};
+            }).catch(()=>({mounted:false}));
             console.error('STAGING BATCH DOWNLOAD DIAGNOSTIC',JSON.stringify({lane,index,name,readTrace,state}));
             throw error;
-          }finally{page.off('response',onReceiptResponse);}
+          }finally{
+            page.off('request',onReceiptRequest);
+            page.off('requestfailed',onReceiptFailed);
+            page.off('response',onReceiptResponse);
+            await page.evaluate(()=>{window.__frtBatchReceiptProbe?.stop();delete window.__frtBatchReceiptProbe;}).catch(()=>{});
+          }
         }
         await editor.getByRole('button',{name:'Cancel',exact:true}).click();
         await editor.waitFor({state:'detached'});
