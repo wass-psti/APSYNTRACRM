@@ -1,5 +1,5 @@
-import {useEffect,useRef,useState} from "react";
-import {ImageOff} from "lucide-react";
+import {createContext,useContext,useEffect,useRef,useState} from "react";
+import {Download,ImageOff} from "lucide-react";
 import type {SelectedUpdateFile,SignedUpdateAttachment} from "./BoardUpdateAttachments";
 export type InlineImageAttrs={fileKey:string;width:number;alt:string};
 export type InlineImageResolver=(key:string)=>Blob|null|Promise<Blob|null>;
@@ -29,9 +29,11 @@ export function useImageURL(key:string,resolver:InlineImageResolver|undefined,en
  },[key,enabled]);
  return {url,failed,setFailed};
 }
+/** On where BoardAttachmentPreviews beside the text opens and downloads its pictures. */
+export const InlineImageControls=createContext(false);
 /** No network read until an already-authorized rendered message approaches view. */
 export function BoardInlineImage({attrs,resolve}:{attrs:InlineImageAttrs;resolve?:InlineImageResolver}){
- const target=useRef<HTMLSpanElement>(null),[visible,setVisible]=useState(false);
+ const target=useRef<HTMLSpanElement>(null),[visible,setVisible]=useState(false),controls=useContext(InlineImageControls);
  useEffect(()=>{
   if(!target.current||!resolve)return;
   if(typeof IntersectionObserver==="undefined"){setVisible(true);return;}
@@ -40,6 +42,8 @@ export function BoardInlineImage({attrs,resolve}:{attrs:InlineImageAttrs;resolve
  },[!!resolve,attrs.fileKey]);
  const {url,failed,setFailed}=useImageURL(attrs.fileKey,resolve,visible);
  return <span ref={target} className="bu-inline-image" data-inline-image={attrs.fileKey} style={{width:attrs.width+"%"}}>
-  {url&&!failed?<button type="button" className="bu-inline-open" aria-label={"Preview "+(attrs.alt||"image")}><img src={url} alt={attrs.alt||"Inline image"} draggable={false} onError={()=>setFailed(true)}/></button>:<span className="bu-inline-image-placeholder"><ImageOff size={17}/>{failed?"Image unavailable":"Inline image"}{attrs.alt?" · "+attrs.alt:""}</span>}
+  {url&&!failed?<><img src={url} alt={attrs.alt||"Inline image"} draggable={false} onError={()=>setFailed(true)}/>
+   {controls&&<><button type="button" className="bu-inline-open" aria-label={"Preview "+(attrs.alt||"image")}/>
+   <button type="button" className="bu-inline-save" title="Download"><Download size={16} aria-hidden="true"/><span className="bu-sr">Download {attrs.alt||"image"}</span></button></>}</>:<span className="bu-inline-image-placeholder"><ImageOff size={17}/>{failed?"Image unavailable":"Inline image"}{attrs.alt?" · "+attrs.alt:""}</span>}
  </span>;
 }

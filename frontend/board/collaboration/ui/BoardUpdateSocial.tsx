@@ -11,7 +11,7 @@ import type {MentionSource} from "./BoardUpdateMentionInput";
 import {mentionRecipients} from "../board-update-mentions.js";
 import {BoardMentionPicker,MentionLabels,type MentionPerson,type MentionDirectory} from "./BoardUpdateMentions";
 import {BoardUpdateRichContent} from "./BoardUpdateRichContent";
-import {inlineMediaDraft,resolveSignedImage,type InlineImageAttrs} from "./BoardInlineImageDisplay";
+import {inlineMediaDraft,InlineImageControls,resolveSignedImage,type InlineImageAttrs} from "./BoardInlineImageDisplay";
 import {BoardUpdateAttachmentPicker,BoardSelectedFileLinks,BoardUpdateAttachmentList,type SelectedUpdateFile,type SignedUpdateAttachment} from "./BoardUpdateAttachments";
 import type {BoardUpdateRichEditorProps} from "./BoardUpdateRichEditor";
 import {normalizeBoardUpdateDocument,inlineImageKeys,mentionTargets,type BoardUpdateDocument,type BoardUpdateNode} from "./board-update-document";
@@ -42,7 +42,7 @@ const choices=[
  {key:"insightful",label:"Insightful",icon:Lightbulb},{key:"eyes",label:"Eyes",icon:Eye}
 ] as const;
 function ReplyContent({row,download,preview,pdfAssetBase}:{row:UpdateReply;download:(file:SignedUpdateAttachment)=>Promise<void>;preview?:SocialCallbacks["previewAttachment"];pdfAssetBase?:string}){
- return <>{row.richContent?<BoardUpdateRichContent document={row.richContent.document} body={row.body} resolveImage={key=>resolveSignedImage(row.attachments,key,preview)}/>:<p>{row.body}</p>}<MentionLabels people={row.teams?.map(team=>({...team,kind:"team"}))}/>{!mentionTargets(row.richContent?.document).length&&<MentionLabels people={row.mentions}/>}
+ return <>{row.richContent?<InlineImageControls.Provider value={true}><BoardUpdateRichContent document={row.richContent.document} body={row.body} resolveImage={key=>resolveSignedImage(row.attachments,key,preview)}/></InlineImageControls.Provider>:<p>{row.body}</p>}<MentionLabels people={row.teams?.map(team=>({...team,kind:"team"}))}/>{!mentionTargets(row.richContent?.document).length&&<MentionLabels people={row.mentions}/>}
   {!!row.attachments?.length&&(preview?<BoardAttachmentPreviews files={row.attachments} inlineKeys={inlineImageKeys(row.richContent?.document)} source={{load:preview,download,pdfAssetBase}}/>:<BoardUpdateAttachmentList files={row.attachments} onDownload={download}/>)}
  </>;
 }

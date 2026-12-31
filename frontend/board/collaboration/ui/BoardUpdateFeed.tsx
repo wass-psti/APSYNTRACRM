@@ -4,7 +4,7 @@ import {BoardScheduleList,type ScheduleCallbacks} from "./BoardUpdateSchedule";
 import {BoardUpdateRichContent} from "./BoardUpdateRichContent";
 import type {SignedUpdateAttachment} from "./BoardUpdateAttachments";
 import {BoardAttachmentPreviews} from "./BoardAttachmentPreview";
-import {resolveSignedImage} from "./BoardInlineImageDisplay";
+import {InlineImageControls,resolveSignedImage} from "./BoardInlineImageDisplay";
 import {BoardUpdateSocial,type SocialCallbacks,type SocialSummary} from "./BoardUpdateSocial";
 import {MentionLabels,type MentionPerson} from "./BoardUpdateMentions";
 import {AvatarContext,BoardAvatar,type AvatarLoader} from "./BoardAvatar";
@@ -72,7 +72,7 @@ function FeedCard({row,props,busy,mark,summarize,follow,say}:{row:FeedEntry;prop
   <nav className="bu-feed-path" aria-label="Where this update is">
    <button type="button" title={row.boardName} onClick={()=>props.openBoard?props.openBoard(row.boardId):open()}><BoardGlyph/><span>{row.boardName}</span></button><ChevronRight size={14} aria-hidden="true"/>
    <button type="button" className="bu-feed-location" title={row.itemTitle} onClick={open}><MessageSquareText size={14} aria-hidden="true"/><span>{row.itemTitle}</span></button></nav>
-  <Foldable>{row.richContent?<BoardUpdateRichContent document={row.richContent.document} body={row.body} resolveImage={key=>resolveSignedImage(row.attachments,key,actions?.preview)}/>:<p className="bu-body">{row.body}</p>}
+  <Foldable>{row.richContent?<InlineImageControls.Provider value={true}><BoardUpdateRichContent document={row.richContent.document} body={row.body} resolveImage={key=>resolveSignedImage(row.attachments,key,actions?.preview)}/></InlineImageControls.Provider>:<p className="bu-body">{row.body}</p>}
    {!mentionTargets(row.richContent?.document).length&&<MentionLabels people={row.mentions}/>}
    {!!row.attachments?.length&&actions&&<BoardAttachmentPreviews files={row.attachments} inlineKeys={inlineImageKeys(row.richContent?.document)} source={{load:actions.preview,download:actions.download,pdfAssetBase:actions.pdfAssetBase}}/>}</Foldable>
   {row.social&&actions&&props.actorId&&props.loadRichEditor&&<BoardUpdateSocial id={row.id} summary={row.social} callbacks={actions.social} scheduling={props.schedules} boardId={row.boardId} itemId={row.itemId} canPost={row.canPost===true} authorNames={{...row.authorNames,[row.authorId]:row.authorName}} actorId={props.actorId} current={props.current} onSummary={(summary,fields)=>summarize(row.id,summary,fields)} loadRichEditor={props.loadRichEditor} downloadAttachment={actions.download}/>}

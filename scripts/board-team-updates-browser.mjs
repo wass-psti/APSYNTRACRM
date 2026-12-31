@@ -472,7 +472,7 @@ try{
   await richReplyCard.locator('.bu-rich-content .bu-inline-image').scrollIntoViewIfNeeded();
   const inlineImage=richReplyCard.locator('.bu-rich-content .bu-inline-image img');await inlineImage.waitFor();await inlineImage.evaluate(img=>img.decode());
   assert.equal(await inlineImage.locator('xpath=ancestor::*[@data-inline-image]').evaluate(el=>el.style.width),'65%');
-  await inlineImage.click();const viewer=page.locator('.bu-viewer');await viewer.locator('.bu-viewer-body img').waitFor();
+  await richReplyCard.getByRole('button',{name:'Preview inline-proof.png'}).click();const viewer=page.locator('.bu-viewer');await viewer.locator('.bu-viewer-body img').waitFor();
   const inlineDownload=page.waitForEvent('download');await viewer.getByRole('button',{name:'Download inline-proof.png'}).click();assert.deepEqual(await readFile(await (await inlineDownload).path()),replyImage);await page.keyboard.press('Escape');await viewer.waitFor({state:'detached'});assert.equal(await dialog.count(),1);
   const richReplyDownload=page.waitForEvent('download');await richReplyCard.getByRole('button',{name:'Download reply-proof.txt'}).click();
   assert.deepEqual(await readFile(await (await richReplyDownload).path()),replyProof);

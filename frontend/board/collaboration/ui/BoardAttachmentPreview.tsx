@@ -162,24 +162,30 @@ function PreviewCard({file,source,open}:{file:SignedUpdateAttachment;source:Prev
  </div>;
 }
 /** Files under an update or reply. A file that cannot be shown keeps its plain row. A
- * picture that is already inside the text is not repeated; clicking it opens the same viewer. */
+ * picture that is already inside the text is not repeated; clicking it opens the same viewer,
+ * and its own button downloads it. */
 export function BoardAttachmentPreviews({files,source,inlineKeys=[]}:{files?:SignedUpdateAttachment[];source:PreviewSource;inlineKeys?:string[]}){
  const [open,setOpen]=useState<number|null>(null),holder=useRef<HTMLDivElement>(null);
  const all=files??[],inline=(file:SignedUpdateAttachment)=>inlineKeys.some(key=>file.storagePath.endsWith("-"+key));
  const shown=all.filter(file=>!inline(file));
  const viewable=[...all.filter(inline),...shown].filter(file=>{const kind=previewKind(file);return kind&&kind!=="video";});
  const latest=useRef(viewable);latest.current=viewable;
+ const download=useRef(source.download);download.current=source.download;
+ const [failed,setFailed]=useState(false);
  useEffect(()=>{
   const scope=holder.current?.parentElement;
   if(!scope||!inlineKeys.length)return;
   const click=(event:Event)=>{
-   const key=(event.target as Element).closest?.(".bu-inline-open")?.closest<HTMLElement>("[data-inline-image]")?.dataset.inlineImage;
+   const button=(event.target as Element).closest?.(".bu-inline-open,.bu-inline-save"),key=button?.closest<HTMLElement>("[data-inline-image]")?.dataset.inlineImage;
    const at=key?latest.current.findIndex(file=>file.storagePath.endsWith("-"+key)):-1;
-   if(at>=0)setOpen(at);
+   if(at<0)return;
+   if(button!.classList.contains("bu-inline-open")){setOpen(at);return;}
+   setFailed(false);void download.current(latest.current[at]).catch(()=>setFailed(true));
   };
   scope.addEventListener("click",click);return()=>scope.removeEventListener("click",click);
  },[inlineKeys.length]);
  if(!all.length)return null;
  return <><div ref={holder} className="bu-previews" hidden={!shown.length}>{shown.map(file=><PreviewCard key={file.id} file={file} source={source} open={()=>setOpen(viewable.findIndex(row=>row.id===file.id))}/>)}</div>
+  {failed&&<p className="bu-feedback" role="status">The file could not be downloaded. Try again.</p>}
   {open!==null&&open>=0&&<Viewer files={viewable} start={open} source={source} close={()=>setOpen(null)}/>}</>;
 }

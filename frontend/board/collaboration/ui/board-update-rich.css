@@ -443,6 +443,9 @@ body>.board-updates-backdrop.bu-expanded>.board-updates-drawer{width:100%;max-wi
 .board-updates-drawer .bu-header.is-modal>.bu-icon:first-child{order:4}
 body>.board-updates-backdrop.bu-expanded>.board-updates-drawer>.bu-scroll>section{box-sizing:border-box;width:100%;max-width:752px;margin-inline:auto}
 @media(max-width:720px){body>.board-updates-backdrop.bu-expanded{padding:0}body>.board-updates-backdrop.bu-expanded>.board-updates-drawer{border-radius:0}.board-updates-drawer .bu-card:has(.bu-management-meta span[title="Pinned update"]) .bu-card-header{padding-right:190px}}
-.bu-inline-image .bu-inline-open{display:block;width:100%;margin:0;padding:0;border:0;background:transparent;cursor:zoom-in}
-.bu-inline-image .bu-inline-open:focus-visible{outline:2px solid var(--bu-accent,#0073ea);outline-offset:2px}
+.bu-inline-image .bu-inline-open{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;border-radius:5px;background:transparent;cursor:zoom-in}
+.bu-inline-image .bu-inline-save{position:absolute;top:6px;right:6px;display:grid;place-items:center;width:30px;height:30px;min-height:0;padding:0;border:0;border-radius:4px;background:rgba(24,27,52,.72);color:#fff;opacity:0;cursor:pointer}
+.bu-inline-image:is(:hover,:focus-within) .bu-inline-save{opacity:1}
+@media(hover:none){.bu-inline-image .bu-inline-save{opacity:1;width:36px;height:36px}}
+.bu-inline-image :is(.bu-inline-open,.bu-inline-save):focus-visible{outline:2px solid var(--bu-accent,#0073ea);outline-offset:2px}
 .board-updates-drawer .bu-previews[hidden]{display:none}

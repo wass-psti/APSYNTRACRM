@@ -27542,6 +27542,7 @@ function nw(e, t, n) {
 		setFailed: o
 	};
 }
+(0, _.createContext)(!1);
 // frontend/board/collaboration/ui/BoardInlineImage.tsx
 function rw({ node: e, extension: t, updateAttributes: n, deleteNode: r, editor: i, selected: a, getPos: o }) {
 	let s = e.attrs, c = t.options.resolve, { url: l, failed: u, setFailed: d } = nw(s.fileKey, c, !0), f = (0, _.useRef)(null), [p, m] = (0, _.useState)(null), h = (0, _.useRef)(null), g = p ?? s.width, [v, y] = (0, _.useState)(!1), b = (0, _.useRef)(!1), x = (e) => {

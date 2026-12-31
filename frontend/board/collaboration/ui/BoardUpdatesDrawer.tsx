@@ -9,7 +9,7 @@ import type {MentionSource} from "./BoardUpdateMentionInput";
 import {mentionRecipients} from "../board-update-mentions.js";
 
 import {BoardUpdateRichContent} from "./BoardUpdateRichContent";
-import {inlineMediaDraft,resolveSignedImage,type InlineImageAttrs} from "./BoardInlineImageDisplay";
+import {inlineMediaDraft,InlineImageControls,resolveSignedImage,type InlineImageAttrs} from "./BoardInlineImageDisplay";
 import {inlineImageKeys,mentionTargets} from "./board-update-document";
 import {normalizeBoardUpdateDocument,type BoardUpdateDocument,type BoardUpdateNode} from "./board-update-document";
 import type {BoardUpdateRichEditorProps} from "./BoardUpdateRichEditor";
@@ -498,8 +498,8 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
     <ol className="bu-feed">{visibleEntries.map((entry,index) => {
                 const name = people.names[entry.authorId] || (entry.authorId === props.actorId ? "You" : "Board member");
                 const reminder=props.scheduling&&props.boardId&&props.itemId?<BoardReminderMenu callbacks={props.scheduling} boardId={props.boardId} itemId={props.itemId} updateId={entry.id} toast={(message,options)=>notify(message,options?.error)} changed={()=>setScheduleRevision(n=>n+1)}/>:null;
-                const text=entry.richContent ? <BoardUpdateRichContent document={entry.richContent.document} body={entry.body} resolveImage={key=>resolveSignedImage(entry.attachments,key,props.social?.previewAttachment)}
-                    toggle={canPost&&!busy&&!historyBusy&&!managementBusy&&!checkBusy&&!checkUncertain.has(entry.id)&&entry.updatedAt?(path,checked)=>void toggle(entry,path,checked):undefined}/>
+                const text=entry.richContent ? <InlineImageControls.Provider value={true}><BoardUpdateRichContent document={entry.richContent.document} body={entry.body} resolveImage={key=>resolveSignedImage(entry.attachments,key,props.social?.previewAttachment)}
+                    toggle={canPost&&!busy&&!historyBusy&&!managementBusy&&!checkBusy&&!checkUncertain.has(entry.id)&&entry.updatedAt?(path,checked)=>void toggle(entry,path,checked):undefined}/></InlineImageControls.Provider>
                     : <p className="bu-body">{entry.body}</p>;
                 const preview=props.social?.previewAttachment;
                 const content=<Foldable limit={entry.attachments?.length?320:560}>{text}
