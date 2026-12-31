@@ -24,7 +24,7 @@ test('startup phases describe real work without invented progress or access succ
  assert.ok(app.lastIndexOf('finishInitialization()')>app.lastIndexOf('await onRoute()'));
  assert.doesNotMatch(app,/await startInitialization\(/);
 });
-test('splash is the uploaded logo with CSS-only motion; no WebGL scene or CDN libraries',()=>{
+test('splash is the one-line A with CSS-only motion; no WebGL scene or CDN libraries',()=>{
  const html=readFileSync('index.html','utf8');
  const source=readFileSync('frontend/initialization-core.js','utf8');
  const css=readFileSync('frontend/initialization-core.css','utf8');
@@ -32,7 +32,10 @@ test('splash is the uploaded logo with CSS-only motion; no WebGL scene or CDN li
  assert.match(html,/id="apsyntra-init"/);
  assert.match(html,/id="apsyntra-init-phase"/);
  assert.match(html,/id="app"><\/div>/);
- assert.match(splash,/<img class="aps-init-logo" src="\.\/frontend\/apsyntra-logo\.webp" alt=""/);
+ for(const stroke of ['violet','mint','blue'])
+  assert.match(splash,new RegExp('class="aps-init-stroke aps-init-'+stroke+'"><i></i>'));
+ assert.match(splash,/class="aps-init-mark" aria-hidden="true"/);
+ assert.doesNotMatch(splash,/<img|style=/);
  assert.match(splash,/class="aps-init-name"/);
  assert.match(splash,/class="aps-init-content"/);
  assert.doesNotMatch(splash,/aps-init-scene|aps-init-orb|Neural|NEURAL/);
@@ -40,7 +43,10 @@ test('splash is the uploaded logo with CSS-only motion; no WebGL scene or CDN li
  assert.doesNotMatch(source,/import\(|three@|gsap@|webgl/i);
  assert.match(source,/prefers-reduced-motion: reduce/);
  assert.match(css,/prefers-reduced-motion:reduce/);
- assert.match(css,/@keyframes aps-logo-in/);
+ for(const name of ['mint','violet','blue','hop'])assert.match(css,new RegExp('@keyframes aps-a-'+name+'\\{'));
+ // The loop must stay off the main thread while modules evaluate.
+ const loop=css.slice(css.indexOf('@keyframes aps-a-mint'),css.indexOf('/* The mark speaks'));
+ assert.doesNotMatch(loop,/(?:width|height|left|top|stroke-dashoffset|filter|background)\s*:/);
  assert.doesNotMatch(css,/https?:\/\//);
  assert.doesNotMatch(source,/fetch\(|XMLHttpRequest|access_token|role|permission/);
  assert.doesNotMatch(html,/data-progress="\d+"/);
@@ -83,4 +89,22 @@ test('reduced-motion fallback remains accessible and is removed immediately on r
  assert.equal(label.textContent,'Restoring signed session…');
  delete globalThis.document;
  delete globalThis.window;
+});
+test('saved theme is applied before the stylesheet so the splash never flashes',()=>{
+ const html=readFileSync('index.html','utf8');
+ const theme=readFileSync('frontend/startup-theme.js','utf8');
+ const tag=html.indexOf('<script src="./frontend/startup-theme.js"></script>');
+ assert.ok(tag>0&&tag<html.indexOf('rel="stylesheet"'));
+ const owner=readFileSync('frontend/monday-inspired-ui.js','utf8');
+ const key=owner.match(/const THEME_KEY = '([^']+)'/)[1];
+ assert.ok(theme.includes("'"+key+"'"),'same saved preference as the theme owner');
+ const run=getItem=>{
+  const document={documentElement:{dataset:{}}};
+  new Function('document','localStorage',theme)(document,{getItem});
+  return document.documentElement.dataset.apsMondayTheme;
+ };
+ assert.equal(run(()=>'dark'),'dark');
+ assert.equal(run(()=>null),'light');
+ assert.equal(run(()=>'other'),'light');
+ assert.equal(run(()=>{throw Error('blocked')}),'light');
 });
