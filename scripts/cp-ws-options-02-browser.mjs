@@ -28,7 +28,7 @@ for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
   const req=route.request(),u=new URL(req.url());
   if(u.origin===origin){
    const path=resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));if(!path.startsWith(root+sep))return route.abort();
-   try{return await route.fulfill({status:200,contentType:mime[extname(path)]||'application/octet-stream',body:await readFile(path)});}
+   try{return await route.fulfill({status:200,contentType:mime[extname(path)]||'application/octet-stream',body:path.endsWith('/frontend/workspace-ui.js')?await readFile(path,'utf8').then(source=>source.replace('options.notify?.(switchErrorMessage(error),true);','console.log(\"workspace-switch-diagnostic:\"+JSON.stringify({code:error?.code,status:error?.status,message:error?.message})); options.notify?.(switchErrorMessage(error),true);')):await readFile(path)});}
    catch{return route.fulfill({status:404,body:'missing'});}
   }
   if(!u.hostname.endsWith('.supabase.co'))return route.abort();
@@ -54,7 +54,7 @@ for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
  });
  const page=await context.newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message));
  // A failure prints the messages shown and the request order: this check can depend on timing.
- page.on('console',m=>{if(m.text().startsWith('toast:'))toasts.push([Date.now()-began,m.text()]);});
+ page.on('console',m=>{if(m.text().startsWith('toast:')||m.text().startsWith('workspace-switch-diagnostic:'))toasts.push([Date.now()-began,m.text()]);});
  await page.addInitScript(()=>new MutationObserver(list=>list.forEach(x=>x.addedNodes.forEach(n=>{if(n.classList?.contains('toast'))console.log('toast:'+n.textContent);}))).observe(document,{childList:true,subtree:true}));
  const shot=name=>shots?page.screenshot({path:shots+'/ws2-'+name+'-'+width+'-'+theme+'.png'}):null;
  const title=text=>page.locator('#aps-ws-title').getByText(text,{exact:true}).waitFor({timeout:30000});
