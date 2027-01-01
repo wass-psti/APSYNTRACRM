@@ -16,6 +16,9 @@ on:
       - 'sql/cp-board-profile-settings-17/**'
       - 'sql/cp-board-profile-notifications-18/**'
       - 'sql/cp-board-profile-notifications-19/**'
+      - 'sql/cp-board-profile-notifications-20/**'
+      - 'supabase/functions/apsyntra-board-email/**'
+      - 'server/tests/board-email-worker.test.mjs'
       - 'frontend/tests/notification-sources.test.mjs'
       - 'frontend/tests/board-profile-notifications-18.test.mjs'
       - 'frontend/notification-host.js'
@@ -36,6 +39,7 @@ jobs:
           node-version: '22'
       - run: npm ci --ignore-scripts
       - run: node --test frontend/tests/board-personal-profile-availability.test.mjs frontend/tests/board-profile-settings-17.test.mjs frontend/tests/board-profile-notifications-18.test.mjs frontend/tests/notification-sources.test.mjs
+      - run: node --test server/tests/board-email-worker.test.mjs
       - name: Browser workflow with synthetic signed-service responses
         run: |
           browser="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
@@ -70,4 +74,4 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      - run: psql -v ON_ERROR_STOP=1 -f sql/cp-board-profile-notifications-19/verify_fixture.sql
+      - run: psql -v ON_ERROR_STOP=1 -f sql/cp-board-profile-notifications-20/verify_fixture.sql

@@ -33,6 +33,8 @@ let mention={contract:'apsyntra-own-board-mention-preferences-v1',actorId:actor,
 let desktop={contract:'apsyntra-own-board-desktop-preferences-v1',actorId:actor,workspaceId:workspace,enabled:false,revision:0,activity:{own_reply:true,thread_reply:true,reactions:true,owned:false,subscribed:false,assigned:false}};
 window.Notification=class {static permission='default';static async requestPermission(){this.permission='granted';return 'granted';}};
 api.notifications={mentions:{read:async()=>structuredClone(mention),save:async(revision,enabled,id)=>{if(revision!==mention.revision)throw Error('Stale');if(window.failNotification){window.failNotification=false;throw Error('Notification save rejected');}window.calls.push('mention');if(id){mention={...mention,revision:revision+1,mutedBoards:[]};return {...mention,boardId:id,boardMuted:false};}mention={...mention,mentionsEnabled:enabled,revision:revision+1};return structuredClone(mention);}},desktop:{read:async()=>structuredClone(desktop),save:async(revision,enabled)=>{if(revision!==desktop.revision)throw Error('Stale');window.calls.push('desktop');desktop={...desktop,enabled,revision:revision+1};return structuredClone(desktop);}},activity:{save:async(rev,activity)=>{if(rev!==desktop.revision)throw Error('Stale');desktop={...desktop,activity,revision:rev+1};return structuredClone(desktop);}},bulk:async(mr,dr,enabled)=>{if(mr!==mention.revision||dr!==desktop.revision)throw Error('Stale');mention={...mention,mentionsEnabled:enabled,revision:mr+1};desktop={...desktop,activity:{own_reply:enabled,thread_reply:enabled,reactions:enabled,owned:enabled,subscribed:enabled,assigned:enabled},revision:dr+1};return {mention:structuredClone(mention),desktop:structuredClone(desktop)};},afterSave:()=>window.calls.push('refresh-notifications')};
+let email={contract:'apsyntra-own-board-email-preferences-v1',actorId:actor,workspaceId:workspace,revision:0,deliveryReady:false,events:{mention:false,owned:false,subscribed:false,thread_reply:false,own_reply:false,assigned:false,reminder:false}};
+api.notifications.email={read:async()=>structuredClone(email),save:async(revision,events)=>{if(revision!==email.revision)throw Error('Stale email');if(window.failEmail){window.failEmail=false;throw Error('Email save rejected');}window.calls.push('email');email={...email,events,revision:revision+1};return structuredClone(email);}};
 let dispose;
 window.openProfile=(own=true)=>{subject=own?actor:'other';const host=document.createElement('div');host.className='aps-board-profile-overlay';document.body.append(host);dispose=mountBoardPersonalProfile(host,{profile:{self:own,id:own?actor:'other',name:own?displayName:'Other Member',role:'owner',crmRole:own?'employee':null,department:'Engineering',email:'sample@example.invalid',avatarPath:photo},actor,workspace,authorized:()=>host.isConnected,api,avatarClient:{signedUrl:async()=>image,save:async()=>({path:photo='new-photo'}),remove:async()=>({path:photo=null})},avatarSaved:()=>{},exploreTeams:()=>window.calls.push('teams'),accountSettings:x=>window.calls.push(x),close:()=>{dispose();host.remove();}})};
 window.openProfile();
@@ -208,6 +210,20 @@ try{
  await tab('notifications').click();await visible(page.locator('[data-bp-notification=mention]'));
  assert.equal(await page.locator('.bp-notifications h3').innerText(),'Notifications');
  assert.equal(await page.locator('[data-bp-notification]').count(),7);
+ assert.equal(await page.locator('[data-bp-email]').count(),7);
+ await page.getByText('Email preferences can be saved.',{exact:false}).waitFor();
+ assert.equal(await page.locator('[data-bp-email=mention]').isChecked(),false);
+ await page.locator('[data-bp-email=mention]').click();
+ await page.waitForFunction(()=>document.querySelector('[data-bp-email=mention]').checked&&!document.querySelector('[data-bp-email=mention]').disabled);
+ await action('notification-email-menu').click();await action('notification-email-bulk').filter({hasText:'Select all'}).click();
+ await page.waitForFunction(()=>Array.from(document.querySelectorAll('[data-bp-email]')).every(e=>e.checked&&!e.disabled));
+ assert.equal(await page.locator('[data-bp-notification=owned]').isChecked(),false);
+ await action('notification-email-menu').click();await action('notification-email-bulk').filter({hasText:'Select none'}).click();
+ await page.waitForFunction(()=>Array.from(document.querySelectorAll('[data-bp-email]')).every(e=>!e.checked&&!e.disabled));
+ await page.locator('[data-bp-email=assigned]').press('Space');
+ await page.waitForFunction(()=>document.querySelector('[data-bp-email=assigned]').checked&&!document.querySelector('[data-bp-email=assigned]').disabled);
+ await page.evaluate(()=>window.failEmail=true);await page.locator('[data-bp-email=assigned]').click();
+ await page.getByText('Email save rejected').waitFor();assert.equal(await page.locator('[data-bp-email=assigned]').isChecked(),true);
  assert.equal(await page.getByRole('switch',{name:'Desktop notifications'}).getAttribute('aria-checked'),'false');
  assert.equal(await page.locator('[data-bp-notification=owned]').isChecked(),false);
  assert.equal(await page.locator('.bp-n-label small').first().evaluate(el=>getComputedStyle(el).fontSize),'14px');
@@ -239,6 +255,7 @@ try{
  await page.setViewportSize({width:390,height:844});await screenshot('notifications-mobile');assert.equal(await page.locator('.bp-body').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);await page.setViewportSize({width:1440,height:900});
  assert.equal(await page.getByRole('switch',{name:'Desktop notifications'}).getAttribute('aria-checked'),'true');
  assert.equal(await page.locator('[data-bp-notification=assigned]').isChecked(),false);
+ assert.equal(await page.locator('[data-bp-email=assigned]').isChecked(),true);
  await page.getByRole('switch',{name:'Desktop notifications'}).press('Space');await page.getByText('Off for your account',{exact:false}).waitFor();
  await tab('region').click();await visible(page.getByRole('combobox',{name:'Language'}));
  await screenshot('region');

@@ -376,3 +376,6 @@ html[data-aps-monday-theme="dark"] .aps-board-profile-overlay .bp-primary{color:
  .aps-board-profile-overlay .bp-n-channel-button{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){.aps-board-profile-overlay .bp-n-switch-track,.aps-board-profile-overlay .bp-n-switch-track>span{transition:none}}
+/* Email settings remain independently editable if transport is paused. */
+.aps-board-profile-overlay .bp-n-email-status{display:flex;align-items:flex-start;gap:8px;margin:0 0 12px;padding:10px 14px;border:1px solid var(--bp-line);border-radius:8px;color:var(--bp-text);font-size:13px}
+.aps-board-profile-overlay .bp-n-email-status svg{flex:none;margin-top:1px}
