@@ -25,10 +25,16 @@ const cpuSnapshot=()=>cpus().map(c=>c.times); const cpuBefore=cpuSnapshot();
 function instrument(s){
  const invalidation='onStatus:updatePlatformSyncIndicator,onInvalidate:async event=>{';
  assert.equal(s.split(invalidation).length,2);s=s.replace(invalidation,invalidation+"(globalThis.__syncEvents??=[]).push({at:Date.now(),reason:event.reason,boardIds:event.boardIds});");
+ if(process.env.PROVENANCE==='1'){
+  const tap=(marker,label)=>{assert.equal(s.split(marker).length,2);s=s.replace(marker,marker+"(globalThis.__requestProvenance??=[]).push({at:Date.now(),name:"+JSON.stringify(label)+",stack:new Error().stack?.split('\\n').slice(1,5),view:state.view,boardId:state.boardId,query:state.boardItemSearch});");};
+  tap('function mountBoardTable(){','mountBoardTable');
+  tap('async function loadSharedWidths(){','loadSharedWidths');
+  tap('async function syncStatusIndicators(){','syncStatusIndicators');
+ }
  const render='function render(){';
  const preferences='async function readBoardGroupPreferences(snapshot){';
  assert.ok(s.includes(render)&&s.includes(preferences));
- return s.replace(render,render+"if(state.view==='board'&&!state.loading&&state.board?.items?.length==="+TOTAL+"){globalThis.__mounts++;globalThis.__themeAtMount=[...document.head.querySelectorAll('link[data-aps-board-team-theme],link[data-aps-board-essentials]')].filter(link=>!!link.sheet).length;}return renderFixture();}\nfunction renderFixture(){")
+ return s.replace(render,render+"globalThis.__qaReadContextDiagnostics??=()=>db.getWorkspaceContextDiagnostics();if(state.view==='board'&&!state.loading&&state.board?.items?.length==="+TOTAL+"){globalThis.__mounts++;globalThis.__themeAtMount=[...document.head.querySelectorAll('link[data-aps-board-team-theme],link[data-aps-board-essentials]')].filter(link=>!!link.sheet).length;}return renderFixture();}\nfunction renderFixture(){")
   .replace(preferences,preferences+"try{return await readPreferencesFixture(snapshot)}finally{globalThis.__preferencesDone++}}\nasync function readPreferencesFixture(snapshot){");
 }
 const mime={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2'};
@@ -37,7 +43,7 @@ try{
  for(const width of [Number(process.env.WIDTH||1440)]){
  const context=await browser.newContext({viewport:{width,height:860},serviceWorkers:'block'});
  await context.addInitScript(({actor,email})=>{globalThis.__mounts=0;globalThis.__preferencesDone=0;globalThis.__themeAtMount=0;localStorage.setItem('apsyntra.crm.auth.v1',JSON.stringify({access_token:'disposable-signed-access',refresh_token:'disposable-signed-refresh',expires_at:Math.floor(Date.now()/1e3)+3600,user:{id:actor,email}}));},{actor,email});
- const calls=[],errors=[];let loaded=false;
+ const calls=[],errors=[];let loaded=false;const receiptMode=process.env.RECEIPTS||'valid';const receiptAttempts=new Map();
  await context.route('**/*',async route=>{
   const req=route.request(), u=new URL(req.url());
   if(u.origin===origin){
@@ -48,6 +54,18 @@ try{
     if(process.env.LOCAL_QUERY==='1'&&path.endsWith('/frontend/board/presentation/monday-board.css'))bytes=await readFile('/tmp/monday-board-local-query.css');
     if(process.env.STAGED_BOARD==='1'&&path.endsWith('/frontend/board/presentation/window.js'))bytes=await readFile('/tmp/window-board-staged.js');
     if(process.env.STAGED_BOARD==='1'&&path.endsWith('/frontend/board/presentation/presentation.js'))bytes=await readFile('/tmp/presentation-board-staged.js');
+    if(process.env.PROVENANCE==='1'&&path.endsWith('/frontend/board/presentation/window.js')){
+     let windowSource=bytes.toString('utf8');
+     const tap=(marker,label,details='{}')=>{assert.equal(windowSource.split(marker).length,2);windowSource=windowSource.replace(marker,marker+"(globalThis.__windowProvenance??=[]).push({at:Date.now(),route:location.hash,name:"+JSON.stringify(label)+",...("+details+")});");};
+     tap('export function resetBoardWindows(){','reset',{ } && '{models:models.size,mounted:mounted.length,dispose:!!dispose,pending:!!cancelPending}');
+     tap('export function mountBoardWindows(root,onUpdate=()=>{}){','mount','{models:models.size,mounted:mounted.length,dispose:!!dispose,pending:!!cancelPending}');
+     tap('function replaceWindow(model,tbody,top,viewport){','replace-window','{group:model.groupId,start:model.start,end:model.end,ids:[...tbody.querySelectorAll("tr[data-bulk-row]")].map(r=>r.dataset.bulkRow)}');
+     tap('function slideWindow(model,tbody,view){','slide-attempt','{group:model.groupId,oldStart:model.start,oldEnd:model.end,newStart:view.start,newEnd:view.end,ids:[...tbody.querySelectorAll("tr[data-bulk-row]")].map(r=>r.dataset.bulkRow)}');
+     const slideDone='model.start=start;model.end=end;\n return true;';assert.equal(windowSource.split(slideDone).length,2);
+     windowSource=windowSource.replace(slideDone,'model.start=start;model.end=end; (globalThis.__windowProvenance??=[]).push({at:Date.now(),route:location.hash,name:"slide-success",group:model.groupId,start:model.start,end:model.end,ids:[...tbody.querySelectorAll("tr[data-bulk-row]")].map(r=>r.dataset.bulkRow)});\n return true;');
+     if(windowSource.includes('export function commitBoardWindowRegistration(token){'))tap('export function commitBoardWindowRegistration(token){','commit-registration','{models:models.size,mounted:mounted.length,dispose:!!dispose,pending:!!cancelPending}');
+     bytes=Buffer.from(windowSource);
+    }
     // Delay Board-only styles independently of signed reads to exercise the
     // bounded readiness gate, rather than relying on cached network timing.
     if(/\/(monday-board|essential-columns|essential-monday)\.css$/.test(path))
@@ -73,7 +91,13 @@ try{
    wm_board_item_update_counts_v1:{boardId,counts:(args.p_item_ids||[]).map(itemId=>({itemId,count:'0',latestCreatedAt:null}))}
   };
   if(rpc==='wm_board_group_view_read')await new Promise(r=>setTimeout(r,120));
-  const value=u.pathname==='/auth/v1/user'?{id:actor,email}:mapped[rpc]??false;
+  let value=u.pathname==='/auth/v1/user'?{id:actor,email}:mapped[rpc]??false;
+  if(['wm_board_widths_read_v1','wm_board_status_policy_indicators_v1'].includes(rpc)){
+   const attempt=(receiptAttempts.get(rpc)||0)+1;receiptAttempts.set(rpc,attempt);
+   value=receiptMode==='malformed'||(receiptMode==='malformed-first'&&attempt===1)?false:
+    rpc==='wm_board_widths_read_v1'?{boardId,canSet:true,widths:{}}:{board_id:boardId,updated_at:stamp,view_restriction_supported:false,rows:[]};
+   calls.at(-1).receipt=value;
+  }
   return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify(value)});
  });
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
@@ -90,13 +114,17 @@ try{
   mounts:window.__mounts,themeAtMount:window.__themeAtMount,rows:document.querySelectorAll('table.board-table-custom tbody tr[aria-rowindex]').length,
   rail:document.querySelector('[data-board-horizontal-rail]')?.scrollWidth-document.querySelector('[data-board-horizontal-rail]')?.clientWidth,
   widest:Math.max(...[...document.querySelectorAll('.board-group-scroll')].map(e=>e.scrollWidth-e.clientWidth)),
-  narrow:document.querySelector('table.board-table-custom')?.hasAttribute('data-mb-narrow-scroll')
+  narrow:document.querySelector('table.board-table-custom')?.hasAttribute('data-mb-narrow-scroll'),
+  nameWidth:document.querySelector('table.board-table-custom thead th:first-child')?.getBoundingClientRect().width,
+  groupWidth:document.querySelector('.board-group-scroll')?.clientWidth,
+  rowHeight:document.querySelector('table.board-table-custom tbody tr[aria-rowindex]')?.getBoundingClientRect().height
  }));
  assert.equal(actual.mounts,1,'Matching signed group defaults must not remount the populated Board');
  assert.equal(actual.themeAtMount,4,'All Board-only styles must be ready at the first populated render');
  assert.equal(actual.rows,MOUNTED);
  assert.ok(Math.abs(actual.rail-actual.widest)<=1,'Rail must still cover the widest table');
- assert.equal(actual.narrow,width===390);
+ assert.equal(actual.narrow,actual.nameWidth>actual.groupWidth-120,'Exact pin-fit rule for the measured viewport');
+ if(width===390){assert.equal(actual.rowHeight,44,'Latest phone row height');assert.ok(actual.nameWidth<=216,'Latest on-screen phone name width');assert.equal(actual.narrow,false,'Phone name column fits and remains pinned');}
  if(process.env.LOCAL_QUERY==='1')assert.equal(await page.locator('[data-mb71-clear]').isVisible(),false);
  const preflight=process.env.PREFLIGHT==='1';
  await page.waitForFunction(()=>{const b=document.querySelector('[data-r135-count]');return b?.textContent==='3'&&!b.hidden&&b.getAttribute('aria-label')==='3 subitems'},null,{timeout:15000});
@@ -110,6 +138,20 @@ try{
   const f=getComputedStyle(field),i=getComputedStyle(input),c=getComputedStyle(clear);
   return {width:el.getBoundingClientRect().width,height:field.getBoundingClientRect().height,background:f.backgroundColor,border:f.borderColor,inputFont:i.fontFamily,inputSize:i.fontSize,clearDisplay:c.display};
  });
+ if(receiptMode==='malformed-first'){
+  // Purposefully reject initial receipts, then test the same first user query
+  // in both arms. It must use the existing legacy redraw/retry, not defer the read.
+  await page.evaluate(()=>window.__failedReceiptInput=document.querySelector('#search-board-items'));
+  await page.keyboard.type('S');
+  await page.waitForFunction(()=>!window.__failedReceiptInput.isConnected&&document.querySelector('#search-board-items')?.value==='S',null,{timeout:15000});
+  const deadline=Date.now()+8000;
+  while(['wm_board_widths_read_v1','wm_board_status_policy_indicators_v1'].some(r=>(receiptAttempts.get(r)||0)<2)&&Date.now()<deadline)await new Promise(r=>setTimeout(r,30));
+  for(const r of ['wm_board_widths_read_v1','wm_board_status_policy_indicators_v1'])assert.equal(receiptAttempts.get(r),2,'First search retries rejected receipt: '+r);
+  await page.locator('[data-mb71-clear]').click();
+  await page.waitForFunction(n=>document.querySelector('#search-board-items')?.value===''&&document.querySelectorAll('table.board-table-custom tbody tr[aria-rowindex]').length===n,MOUNTED,{timeout:15000});
+  await page.locator('#search-board-items').focus();
+  console.log('FAILED_RECEIPT_LEGACY_RETRY_PASS');
+ }
  const emptyStyles=await styles();
  await page.keyboard.press('Tab');
  assert.equal(await page.evaluate(()=>document.activeElement?.hasAttribute('data-mb71-options')),true,'empty Clear must be skipped in keyboard tab order');
@@ -118,9 +160,9 @@ try{
    if(!event.isTrusted||event.target.id!=='search-board-items'||event.key.length!==1)return;
    const record={key:event.key,inputQueue:performance.now()-event.timeStamp};window.samples.push(record);
    requestAnimationFrame(()=>requestAnimationFrame(()=>record.inputToPaint=performance.now()-event.timeStamp));},true);});
- const dispatch=[],started=Date.now();
+ const dispatch=[],dispatchCadence=[],started=Date.now();
  for(const [i,ch] of [...query].entries())dispatch.push(new Promise((done,reject)=>setTimeout(async()=>{
-  try {const timestamp=Date.now()/1000;await cdp.send('Input.dispatchKeyEvent',{type:'keyDown',key:ch,text:ch,unmodifiedText:ch,timestamp});await cdp.send('Input.dispatchKeyEvent',{type:'keyUp',key:ch,timestamp:Date.now()/1000});done();}catch(error){reject(error);}
+  try {const dispatchAt=Date.now();dispatchCadence.push({index:i,scheduledMs:i*180,actualMs:dispatchAt-started,delayMs:dispatchAt-started-i*180});const timestamp=dispatchAt/1000;await cdp.send('Input.dispatchKeyEvent',{type:'keyDown',key:ch,text:ch,unmodifiedText:ch,timestamp});await cdp.send('Input.dispatchKeyEvent',{type:'keyUp',key:ch,timestamp:Date.now()/1000});done();}catch(error){reject(error);}
  },i*180)));
  await Promise.all(dispatch);const lastDispatch=Date.now();
  await page.waitForFunction(({query,match})=>document.querySelector('#search-board-items')?.value===query&&document.querySelectorAll('table.board-table-custom tbody tr[aria-rowindex]').length===match,{query,match:MATCH},{timeout:35000});
@@ -149,7 +191,7 @@ try{
  const totalLogical=await page.evaluate(()=>[...document.querySelectorAll('table.board-table-custom')].reduce((n,table)=>n+(table.hasAttribute('aria-rowcount')?Number(table.getAttribute('aria-rowcount'))-1:table.querySelectorAll('tbody tr[data-bulk-row]').length),0));
  assert.equal(totalLogical,TOTAL);
  const retainedAfterClear=process.env.STAGED_BOARD==='1'?await page.evaluate(()=>({input:window.__burstOriginal===document.querySelector('#search-board-items'),rows:window.__queryRows.filter(r=>r.isConnected).length,stagedHits:window.__stagedHits})):null;
- if(retainedAfterClear){assert.equal(retainedAfterClear.input,true);assert.equal(retainedAfterClear.rows,9,'unchanged matching row nodes retained through clear');assert.ok(retainedAfterClear.stagedHits>=2);}
+ if(retainedAfterClear){assert.equal(retainedAfterClear.input,true);assert.equal(retainedAfterClear.rows,MATCH,'unchanged matching row nodes retained through clear');assert.ok(retainedAfterClear.stagedHits>=2);}
 
  if(process.env.LOCAL_QUERY==='1')assert.equal(await page.locator('[data-mb71-clear]').isVisible(),false);
  assert.equal(await page.evaluate(()=>document.activeElement?.id),'search-board-items');
@@ -159,13 +201,13 @@ try{
  const verticalScroll=[];
  for(const offset of (TOTAL===138?[110,90,50,0]:[20,15,5,0])){
   const begin=await page.evaluate(({offset,groupId})=>{const body=document.querySelector('table[data-group-id="'+groupId+'"] tbody'),top=body.getBoundingClientRect().top+window.scrollY;
-   const t=performance.now();window.scrollTo(0,offset===0?0:top+offset*36);return t;},{offset,groupId:groups[0].id});
+   const rowHeight=body.querySelector('tr[aria-rowindex]')?.getBoundingClientRect().height||36;const t=performance.now();window.scrollTo(0,offset===0?0:top+offset*rowHeight);return t;},{offset,groupId:groups[0].id});
   await page.waitForFunction(({offset,groupId})=>!!document.querySelector('table[data-group-id="'+groupId+'"] tbody tr[aria-rowindex="'+(offset+2)+'"]'),{offset,groupId:groups[0].id},{timeout:20000});
   const reachedId=await page.locator('table[data-group-id="'+groups[0].id+'"] tbody tr[aria-rowindex="'+(offset+2)+'"]').getAttribute('data-bulk-row');assert.equal(reachedId,items[offset].id);
   const end=await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(performance.now())))));verticalScroll.push(end-begin);
  }
  const p95=values=>values.sort((a,b)=>a-b)[Math.ceil(values.length*0.95)-1];
- console.log('ACTUAL_BOARD_NOOP_SCREEN '+JSON.stringify({mode:process.env.KEY_GUARD==='1'?'key-guard':process.env.LOCAL_QUERY==='1'?'local-query':process.env.STAGED_BOARD==='1'?'staged':process.env.PERF_APP_SOURCE?'candidate':'baseline',width,total:TOTAL,revision:process.env.REVISION,run:process.env.RUN,cpuBefore,cpuAfter:cpuSnapshot(),queueP95:p95(samples.map(e=>e.inputQueue)),eventToTwoFramesP95:p95(samples.map(e=>e.inputToPaint)),elapsedMs:Date.now()-started,entryMs:entryEnd-entryStart,resultLatency,clearLatency,verticalScroll,totalLogical,retainedAfterClear,emptyStyles,queryStyles,clearedStyles,...stats,samples}));
+ console.log('ACTUAL_BOARD_NOOP_SCREEN '+JSON.stringify({mode:process.env.KEY_GUARD==='1'?'key-guard':process.env.LOCAL_QUERY==='1'?'local-query':process.env.STAGED_BOARD==='1'?'staged':process.env.PERF_APP_SOURCE?'candidate':'baseline',width,total:TOTAL,revision:process.env.REVISION,run:process.env.RUN,cpuBefore,cpuAfter:cpuSnapshot(),queueP95:p95(samples.map(e=>e.inputQueue)),eventToTwoFramesP95:p95(samples.map(e=>e.inputToPaint)),elapsedMs:Date.now()-started,entryMs:entryEnd-entryStart,resultLatency,clearLatency,verticalScroll,totalLogical,retainedAfterClear,emptyStyles,queryStyles,clearedStyles,...stats,samples,dispatchCadence}));
  }else{
   await page.locator('#search-board-items').focus();await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>document.activeElement?.hasAttribute('data-mb71-options')),true);
  }
@@ -212,6 +254,12 @@ try{
  console.log('COUNT_SELECTION_ACCEPTANCE '+JSON.stringify({counts:countState,selectionRestored:true}));
  }else console.log('TIMING_COUNT_ACCEPTANCE '+JSON.stringify({counts:countState}));
  const reads=calls.filter(x=>x.loaded).map(x=>x.rpc);
+ const nonCore=calls.filter(c=>c.receipt!==undefined);
+ console.log('NON_CORE_RECEIPTS '+JSON.stringify({receiptMode,nonCore}));if(process.env.PROVENANCE==='1')console.log('REQUEST_PROVENANCE '+JSON.stringify(await page.evaluate(()=>window.__requestProvenance||[])));
+ if(receiptMode==='valid')for(const rpc of ['wm_board_widths_read_v1','wm_board_status_policy_indicators_v1'])assert.equal(nonCore.filter(c=>c.rpc===rpc).length,1,'Stable successful receipt is read once: '+rpc);
+ if(receiptMode==='malformed-first')for(const rpc of ['wm_board_widths_read_v1','wm_board_status_policy_indicators_v1']){
+  const attempts=nonCore.filter(c=>c.rpc===rpc);assert.equal(attempts.length,2,'Retry after rejected receipt then success: '+rpc);assert.equal(attempts[0].receipt,false);assert.ok(attempts[1].receipt);
+ }
  const syncEvents=await page.evaluate(()=>window.__syncEvents||[]);
  const coreTimeline=calls.filter(x=>x.loaded&&['wm_get_board_shell','wm_get_board_items_page','wm_board_group_view_read'].includes(x.rpc));
  console.log('CORE_READ_TIMELINE '+JSON.stringify({syncEvents,coreTimeline}));
@@ -230,6 +278,8 @@ try{
  await page.waitForFunction(()=>!document.head.querySelector('link[data-aps-board-team-theme],link[data-aps-board-essentials]'));
  assert.equal(await page.locator('link[data-aps-board-team-theme],link[data-aps-board-essentials]').count(),0);
  const navigationMs=await page.evaluate(start=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(performance.now()-start)))),navigationStart);
+ if(process.env.PROVENANCE==='1')console.log('WINDOW_PROVENANCE '+JSON.stringify(await page.evaluate(()=>({events:window.__windowProvenance||[],lateRequests:window.__requestProvenance||[],sync:window.__syncEvents||[]}))));
+ console.log('ALL_RPC_TIMELINE '+JSON.stringify(calls));console.log('CONTEXT_DIAGNOSTICS '+JSON.stringify(await page.evaluate(()=>window.__qaReadContextDiagnostics?.()||[])));
  console.log('BOARD_TEAM_LAYOUT_MOUNT_PASS '+JSON.stringify({width,...actual,navigationMs,coreArgs:coreTimeline.map(({rpc,args})=>({rpc,args})),reads:reads.length,rpcCounts:Object.fromEntries([...new Set(reads)].sort().map(name=>[name,reads.filter(r=>r===name).length]))}));
  }catch(e){if(process.env.PREFLIGHT==='1')console.log('FUNCTIONAL_FAILURE_GEOMETRY '+JSON.stringify(await page.evaluate(()=>({focus:{tag:document.activeElement?.tagName,id:document.activeElement?.id,cls:document.activeElement?.className},rail:[...document.querySelectorAll('[data-board-horizontal-rail],.board-group-scroll')].map(el=>({left:el.scrollLeft,max:el.scrollWidth-el.clientWidth,clientWidth:el.clientWidth,scrollWidth:el.scrollWidth,clientHeight:el.clientHeight,rect:el.getBoundingClientRect().toJSON()})),scrollY,events:window.__functionalEvents||[],syncEvents:window.__syncEvents||[]})).catch(error=>({snapshotError:error.message}))));console.log('FIXTURE_FAILURE',e.message,JSON.stringify(calls.slice(-25)),errors);throw e}finally{await context.close();}
  }
