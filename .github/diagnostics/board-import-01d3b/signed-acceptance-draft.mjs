@@ -7,6 +7,7 @@ import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {longText,phase,positionPhase,benchmark,verifyMatchModes,buildWithSignedWriter} from './match-index/index-acceptance.mjs';
+import {createRetryLogObserver} from './retry-log-observer.mjs';
 assert.equal(process.env.GITHUB_ACTIONS,'true','Disposable CI required');
 const status=JSON.parse(await readFile(process.argv[2],'utf8'));
 const local=v=>{const url=new URL(v);assert.ok(['127.0.0.1','localhost'].includes(url.hostname));return url;};
@@ -1468,28 +1469,40 @@ try{
  try{await assertDenied();}finally{await sql('delete from private.wm_status_view_acl_v1 where column_id=$1',[aclCol]);}
  await sql("update public.apsyntra_crm_platform_roles set role='admin' where workspace_id=$1 and user_id=$2",[ws,owner.id]);
  await assertReceipt();
+ const conflictSnapshot=async row=>first(`select to_jsonb(i) item,to_jsonb(b) board,
+    (select to_jsonb(v) from public.work_board_item_values v where v.item_id=i.id and v.column_id=$2) cell,
+    (select jsonb_agg(to_jsonb(r) order by r.actor_id,r.workspace_id,r.request_id,r.row_ordinal,r.column_id)
+       from private.wm_spreadsheet_attachment_receipts_v1 r where r.item_id=i.id and r.column_id=$2) receipts,
+    (select count(*)::integer from public.work_board_events where entity_id=i.id::text and board_id=b.id and event_type='item.cell_updated') events
+    from public.work_board_items i join public.work_boards b on b.id=i.board_id where i.id=$1`,[row.itemId,col]);
  const pt409=async(row,files,description,verifyRollback=false)=>{
-  const beforeCount=Number(await before(row));
-  let rollbackBase=null;
-  if(verifyRollback){
-   rollbackBase=await dbRollbacks();await new Promise(r=>setTimeout(r,1200));
-   assert.equal(await dbRollbacks(),rollbackBase,'Disposable rollback observer was already noisy');
-  }
-  const started=performance.now(),response=await rpc(owner,'wm_spreadsheet_attachment_save_v1',saveArgs(row,files));
-  const elapsed=performance.now()-started;
-  assert.equal(response.status,409,description);assert.equal(response.body.code,'PT409',description);
-  assert.ok(elapsed<4000,description+' conflict was unbounded: '+elapsed);
-  assert.equal(Number(await before(row)),beforeCount,description+' audit changed on conflict');
-  let rollbackDelta=null;
-  if(verifyRollback){
-   // Hold the contender throughout the observation. PostgreSQL stats are
-   // delayed; poll for the first failure, then check an additional quiet
-   // window. A serialization retry storm cannot be hidden by HTTP count.
-   for(let attempt=0;attempt<40;attempt++){if((await dbRollbacks())>rollbackBase)break;await new Promise(r=>setTimeout(r,100));}
-   await new Promise(r=>setTimeout(r,1200));rollbackDelta=(await dbRollbacks())-rollbackBase;
-   assert.equal(rollbackDelta,1,'Unexpected database rollback delta for one PT409 request');
-  }
-  console.log('SIGNED_ATTACHMENT_PT409',JSON.stringify({description,elapsedMs:Math.round(elapsed),httpRequests:1,rollbackDelta,auditDelta:0}));
+  const snapshotBefore=await conflictSnapshot(row);
+  let observer=null,window=null,rollbackSeries=[],observed=null,httpAccessLogs=null;
+  try{
+   if(verifyRollback){
+    // Database-wide stats can contain deferred rollbacks from earlier denied
+    // requests in other pooled backends. Record their series, but certify this
+    // exact request from the actual server statement + SQLSTATE log window.
+    observer=await createRetryLogObserver(sql);
+    for(let sample=0;sample<5;sample++){rollbackSeries.push(await dbRollbacks());await new Promise(r=>setTimeout(r,500));}
+    window=await observer.start();
+   }
+   const httpSince=new Date().toISOString();
+   const started=performance.now(),response=await rpc(owner,'wm_spreadsheet_attachment_save_v1',saveArgs(row,files));
+   const elapsed=performance.now()-started;
+   assert.equal(response.status,409,description);assert.equal(response.body.code,'PT409',description);
+   if(observer)assert.equal(response.body.message,'Attachment import is busy; review before retrying',description);
+   assert.ok(elapsed<4000,description+' conflict was unbounded: '+elapsed);
+   assert.deepEqual(await conflictSnapshot(row),snapshotBefore,description+' cell, item, Board revision, receipts or audit changed on conflict');
+   if(observer){
+    // Keep contender held through the entire response and quiet log window.
+    await new Promise(r=>setTimeout(r,1200));
+    observed=observer.assertConflictLog(await observer.finish(window));
+    httpAccessLogs=observer.restCount(httpSince);
+    for(let sample=0;sample<5;sample++){rollbackSeries.push(await dbRollbacks());await new Promise(r=>setTimeout(r,500));}
+   }
+   console.log('SIGNED_ATTACHMENT_PT409',JSON.stringify({description,elapsedMs:Math.round(elapsed),httpRequests:1,httpAccessLogs,actualServer:observed,globalRollbackSamples:rollbackSeries,globalRollbackDelta:rollbackSeries.length?rollbackSeries.at(-1)-rollbackSeries[0]:null,auditDelta:0,recordsAndRevisionsUnchanged:true}));
+  }finally{if(observer)await observer.restore();}
  };
  const signedTransaction=async(person,callback)=>{
   await contend.query('begin');

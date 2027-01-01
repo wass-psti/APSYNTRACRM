@@ -20,13 +20,14 @@ jobs:
       BOARD_IMPORT_TEST_DEPS: /tmp/board-import-signed-deps
       BOARD_IMPORT_DRAFT_DIR: .github/diagnostics/board-import-01d3b
       BOARD_IMPORT_DIAGNOSTIC_BASE: 56b9c95d9d0118e96401b5799744e3c4c58e8de0
+      BOARD_IMPORT_DIAGNOSTIC_PARENT: 4dc4e500fd8c685cb45918fe98915e804a4d3db5
       SUPABASE_TELEMETRY_DISABLED: '1'
       TMPDIR: /tmp
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
@@ -35,12 +36,16 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "$BOARD_IMPORT_DIAGNOSTIC_BASE"
-          expected="$(printf '%s\n' .github/diagnostics/board-import-01d3b/SHA256SUMS .github/diagnostics/board-import-01d3b/candidate-lock-review.sql .github/diagnostics/board-import-01d3b/forward-replay-proposed.json .github/diagnostics/board-import-01d3b/match-index/01-preflight.sql .github/diagnostics/board-import-01d3b/match-index/02-create-concurrently.sql .github/diagnostics/board-import-01d3b/match-index/03-patch-writers.sql .github/diagnostics/board-import-01d3b/match-index/04-retirement-preflight.sql .github/diagnostics/board-import-01d3b/match-index/05-drop-concurrently.sql .github/diagnostics/board-import-01d3b/match-index/06-rollback-writers-retain-safe-index.sql .github/diagnostics/board-import-01d3b/match-index/BODY-FINGERPRINTS.json .github/diagnostics/board-import-01d3b/match-index/index-acceptance.mjs .github/diagnostics/board-import-01d3b/position-fix/01-position-patch.sql .github/diagnostics/board-import-01d3b/position-fix/02-position-rollback.sql .github/diagnostics/board-import-01d3b/position-fix/BODY-FINGERPRINTS.json .github/diagnostics/board-import-01d3b/signed-acceptance-draft.mjs .github/workflows/board-import-01d3b-diagnostic.yml | sort)"
+          test "$(git rev-parse HEAD^)" = "$BOARD_IMPORT_DIAGNOSTIC_PARENT"
+          test "$(git rev-parse HEAD^^)" = "$BOARD_IMPORT_DIAGNOSTIC_BASE"
+          revised="$(printf '%s\n' .github/diagnostics/board-import-01d3b/SHA256SUMS .github/diagnostics/board-import-01d3b/retry-log-observer.mjs .github/diagnostics/board-import-01d3b/signed-acceptance-draft.mjs .github/workflows/board-import-01d3b-diagnostic.yml | sort)"
+          test "$(git diff --name-only "$BOARD_IMPORT_DIAGNOSTIC_PARENT" HEAD | sort)" = "$revised"
+          expected="$(printf '%s\n' .github/diagnostics/board-import-01d3b/SHA256SUMS .github/diagnostics/board-import-01d3b/candidate-lock-review.sql .github/diagnostics/board-import-01d3b/forward-replay-proposed.json .github/diagnostics/board-import-01d3b/match-index/01-preflight.sql .github/diagnostics/board-import-01d3b/match-index/02-create-concurrently.sql .github/diagnostics/board-import-01d3b/match-index/03-patch-writers.sql .github/diagnostics/board-import-01d3b/match-index/04-retirement-preflight.sql .github/diagnostics/board-import-01d3b/match-index/05-drop-concurrently.sql .github/diagnostics/board-import-01d3b/match-index/06-rollback-writers-retain-safe-index.sql .github/diagnostics/board-import-01d3b/match-index/BODY-FINGERPRINTS.json .github/diagnostics/board-import-01d3b/match-index/index-acceptance.mjs .github/diagnostics/board-import-01d3b/position-fix/01-position-patch.sql .github/diagnostics/board-import-01d3b/position-fix/02-position-rollback.sql .github/diagnostics/board-import-01d3b/position-fix/BODY-FINGERPRINTS.json .github/diagnostics/board-import-01d3b/retry-log-observer.mjs .github/diagnostics/board-import-01d3b/signed-acceptance-draft.mjs .github/workflows/board-import-01d3b-diagnostic.yml | sort)"
           test "$(git diff --name-only "$BOARD_IMPORT_DIAGNOSTIC_BASE" HEAD | sort)" = "$expected"
           sha256sum -c "$BOARD_IMPORT_DRAFT_DIR/SHA256SUMS"
           node --check "$BOARD_IMPORT_DRAFT_DIR/signed-acceptance-draft.mjs"
           node --check "$BOARD_IMPORT_DRAFT_DIR/match-index/index-acceptance.mjs"
+          node "$BOARD_IMPORT_DRAFT_DIR/retry-log-observer.mjs" --self-test
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
           import {readFileSync} from 'node:fs';

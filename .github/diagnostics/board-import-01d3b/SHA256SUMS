@@ -11,4 +11,5 @@ d6de8dddc6e25a5c15609d6a4bfd2a55d0c41f170f8688f532eedc867e03f13b  .github/diagno
 6ef590b8fe2a13511cdc61521912bd2d99cc68175b9cc3eeceb00bd35e5a5e3b  .github/diagnostics/board-import-01d3b/position-fix/01-position-patch.sql
 3e914d54afa26a87f57adad77c9cf03a502dfcdfb05530c4136c19d226aaa1ec  .github/diagnostics/board-import-01d3b/position-fix/02-position-rollback.sql
 1aacd758e585ffdeb24a5a304208f59f60bddd5b6e32161f1cbff66921b2f420  .github/diagnostics/board-import-01d3b/position-fix/BODY-FINGERPRINTS.json
-5b6682ddf98fd1ed9e40f8f1167430c71272454dc0b81449b378bf391af26412  .github/diagnostics/board-import-01d3b/signed-acceptance-draft.mjs
+e93282fb63353665ece57f1df0f012c4c1cc2585296294b127b0eae95ecaa511  .github/diagnostics/board-import-01d3b/retry-log-observer.mjs
+f8464a541bf6d90c1960aaf459b3c979342895ac8ce925321b871c0e9a1ca1bc  .github/diagnostics/board-import-01d3b/signed-acceptance-draft.mjs
