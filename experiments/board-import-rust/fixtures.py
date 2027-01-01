@@ -73,3 +73,17 @@ workbook("uncached-formula", [("Sheet1", header+'<row r="2">'+inline("A2","Formu
 styles=f'<styleSheet xmlns="{NS}"><cellXfs count="2"><xf numFmtId="0" xfId="0"/><xf numFmtId="14" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>'
 for mode in (False, True):
     workbook(f"date-{1904 if mode else 1900}", [("Sheet1", header+'<row r="2">'+inline("A2","Date")+'<c r="B2" s="1"><v>45000</v></c></row>')], styles=styles, date1904=mode)
+# Lexical values, Unicode, rich runs, explicit empty vs sparse, formula caches.
+workbook("lexical-unicode", [("Sheet1", header+'<row r="2">'+inline("A2","  ñ 東京 🚀 & < >  ")+'<c r="B2"><v>001.2300</v></c><c r="D2" t="inlineStr"><is><r><t>  left </t></r><rPh sb="0" eb="2"><t>IGNORE</t></rPh><r><t> right  </t></r></is></c><c r="E2"/></row>')])
+workbook("formula-variants", [("Sheet1", header+'<row r="2">'+inline("A2","Uncached")+'<c r="B2"><f>SUM(1,2)</f></c><c r="C2" t="str"><f>"A"</f><v>A</v></c><c r="D2"><f>0</f><v/></c></row>')])
+datetime_styles=f'<styleSheet xmlns="{NS}"><numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd hh:mm:ss.000"/></numFmts><cellXfs count="4"><xf numFmtId="0"/><xf numFmtId="22"/><xf numFmtId="20"/><xf numFmtId="164"/></cellXfs></styleSheet>'
+workbook("datetime-variants", [("Sheet1", header+'<row r="2">'+inline("A2","Time")+'<c r="B2" s="1"><v>61.5</v></c><c r="C2" s="2"><v>0.5</v></c><c r="D2" s="3"><v>45000.123456</v></c><c r="E2" t="d"><v>2026-12-31T12:34:56.123Z</v></c></row>')], styles=datetime_styles)
+workbook("date1904-zero", [("Sheet1", header+'<row r="2">'+inline("A2","Date")+'<c r="B2" s="1"><v>0</v></c></row>')], styles=styles, date1904=True)
+for name,value in [("reject-serial60","60"),("reject-serial0","0"),("reject-negative-serial","-1")]:
+    workbook(name, [("Sheet1", header+'<row r="2">'+inline("A2","Date")+f'<c r="B2" s="1"><v>{value}</v></c></row>')],styles=styles)
+workbook("reject-invalid-iso", [("Sheet1",header+'<row r="2">'+inline("A2","Date")+'<c r="B2" t="d"><v>2026-02-30</v></c></row>')])
+workbook("reject-external-formula", [("Sheet1",header+'<row r="2">'+inline("A2","External")+'<c r="B2"><f>[external.xlsx]Sheet1!A1</f><v>1</v></c></row>')])
+workbook("reject-error-cell", [("Sheet1",header+'<row r="2">'+inline("A2","Error")+'<c r="B2" t="e"><v>#REF!</v></c></row>')])
+workbook("reject-duplicate-cell", [("Sheet1",header+'<row r="2">'+inline("A2","First")+inline("A2","Second")+'</row>')])
+workbook("reject-shared-index", [("Sheet1",header+'<row r="2">'+inline("A2","Index")+'<c r="B2" t="s"><v>9</v></c></row>')])
+workbook("reject-boolean", [("Sheet1",header+'<row r="2">'+inline("A2","Bool")+'<c r="B2" t="b"><v>2</v></c></row>')])

@@ -1,4 +1,4 @@
-name: Disposable Board Import Rust XLSX pilot
+name: Disposable Board Import Rust lossless XLSX pilot
 on:
   push:
     branches: ['experiment/cp-crm-backend-rust-01b-xlsx']
@@ -14,7 +14,7 @@ jobs:
   benchmark:
     if: github.ref == 'refs/heads/experiment/cp-crm-backend-rust-01b-xlsx'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: experiments/board-import-rust
@@ -22,9 +22,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Verify original source and toolchain
+      - name: Verify exact original JavaScript source
         run: |
-          git hash-object ../../frontend/board/import/import-parse.js ../../frontend/board/import/import-limits.js ../../frontend/excel-date-normalization.js
           test "$(git hash-object ../../frontend/board/import/import-parse.js)" = 1e513d6b74612c4fcd414e6b1fbaa6353f0c244e
           test "$(git hash-object ../../frontend/board/import/import-limits.js)" = 3c16bb5f75570ae23187f6a5a44816b622eea31b
           test "$(git hash-object ../../frontend/excel-date-normalization.js)" = 0fbbd59cb55b89e566a606d1b3ea09fac0263826
@@ -32,10 +31,9 @@ jobs:
           cargo --version
           node --version
           google-chrome --version
-          lscpu | grep -E '^CPU\(s\):|Model name' || true
-      - name: Generate synthetic fixtures
+      - name: Generate expanded synthetic fixtures
         run: python3 fixtures.py
-      - name: Resolve and build isolated native Rust experiment
+      - name: Build and test native lossless extractor
         run: |
           cargo generate-lockfile
           sha256sum Cargo.lock
@@ -43,8 +41,26 @@ jobs:
           cargo build --release --locked
       - name: Install pinned browser harness
         run: npm install --no-save --ignore-scripts --no-audit --no-fund --prefix . playwright@1.56.1
-      - name: Measure extraction and enforce exact fixture parity
+      - name: Enforce native parity and processing latency gate
         run: |
           export CHROME_BIN="$(command -v google-chrome)"
-          test -n "$CHROME_BIN"
           node benchmark.mjs
+          /usr/bin/time -v target/release/apsyntra-xlsx-pilot fixtures/dense-8000x30.xlsx >/dev/null
+      - name: Compile same Rust library to WebAssembly
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo build --release --locked --lib --target wasm32-unknown-unknown
+          sha256sum target/wasm32-unknown-unknown/release/apsyntra_xlsx_pilot.wasm
+          wc -c target/wasm32-unknown-unknown/release/apsyntra_xlsx_pilot.wasm
+      - name: Start disposable local Workers runtime and compare browser and edge
+        run: |
+          set -euo pipefail
+          export CHROME_BIN="$(command -v google-chrome)"
+          export WRANGLER_SEND_METRICS=false
+          unset CLOUDFLARE_API_TOKEN CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL CLOUDFLARE_ACCOUNT_ID
+          npx --yes wrangler@4.166.0 dev --config wrangler.pilot.jsonc --local --ip 127.0.0.1 --port 8799 >"$RUNNER_TEMP/xlsx-worker.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; tail -80 "$RUNNER_TEMP/xlsx-worker.log"' EXIT
+          for i in $(seq 1 90); do if curl -fsS http://127.0.0.1:8799/ >/dev/null; then break; fi; sleep 1; done
+          curl -fsS http://127.0.0.1:8799/
+          PILOT_WASM=1 PILOT_EDGE_URL=http://127.0.0.1:8799/ node benchmark.mjs
