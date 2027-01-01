@@ -403,7 +403,7 @@
       "source": "frontend/board/presentation/board-options.js",
       "sha256": "5b8c11ed367186dafc72cc44f9af95d69b6c239da449806d484f7b1fabe7f02d",
       "status": "imported candidate module",
-      "runtimeSha256": "473d8be71b87de7b148790158fb3e1cd6173b8ab476bebbc28f024315b9b7d41"
+      "runtimeSha256": "5bfbd1a8a90ab7402b64053b231cfa28a3872f457c689d9c9475cc54f1ef873c"
     },
     {
       "path": "frontend/board/presentation/board-permissions.js",

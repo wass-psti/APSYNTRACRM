@@ -60,3 +60,18 @@
 .spreadsheet-board-dialog th,.spreadsheet-board-dialog td{padding:8px;text-align:left;white-space:nowrap;border-bottom:1px solid currentColor}
 .spreadsheet-board-dialog progress{max-width:100%;margin-right:.6rem}
 @media(max-width:600px){.spreadsheet-board-dialog .aps-import-steps{flex-wrap:wrap;row-gap:6px}.spreadsheet-board-dialog .aps-import-map-row{grid-template-columns:1fr}}
+
+/* CP-BOARD-IMPORT-PARITY-01C: actual spreadsheet coordinates, bounded preview and native controls. */
+.aps-import-dialog{width:min(1400px,calc(100% - 32px));height:min(96dvh,1080px)}
+.spreadsheet-board-dialog .spreadsheet-table-wrap.spreadsheet-grid{max-height:min(46dvh,420px);border:1px solid var(--imp-line);border-radius:8px;overscroll-behavior:contain;margin:12px 0}
+.spreadsheet-grid :is(th,td){border:1px solid var(--imp-line)!important;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.spreadsheet-grid th{background:var(--imp-surface);font-weight:600}
+.spreadsheet-grid :is(th,td):first-child{position:sticky;left:0;background:var(--imp-surface);z-index:1;min-width:64px}
+.spreadsheet-grid tr[data-selected=true]>*,.spreadsheet-grid [data-selected=true]{background:var(--imp-selected)!important;color:var(--imp-text)}
+.spreadsheet-grid [data-excluded=true]{color:var(--imp-muted);text-decoration:line-through}
+.spreadsheet-grid button.spreadsheet-grid-pick{font:inherit;color:var(--imp-text);background:transparent;border:1px solid var(--imp-line);border-radius:5px;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;gap:4px;width:100%}
+.spreadsheet-grid button.spreadsheet-grid-pick[aria-pressed=true]{border-color:var(--imp-accent);color:var(--imp-accent)}
+.spreadsheet-grid :is(button,select):focus-visible{outline:2px solid var(--imp-accent);outline-offset:2px}
+.spreadsheet-grid select{width:100%;min-width:130px}
+.spreadsheet-grid-pages{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between;font-size:13px}
+@media(max-width:700px){.aps-import-dialog{width:100%;height:100dvh}.spreadsheet-board-dialog .spreadsheet-table-wrap.spreadsheet-grid{max-height:36dvh}.spreadsheet-board-dialog .aps-import-steps{flex-wrap:nowrap}}

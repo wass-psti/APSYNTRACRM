@@ -480,7 +480,14 @@ export function mountContentTree(host, api) {
     const model = api.model();
     if (!model) return;
     const items = [{heading: 'Add new'}];
-    if (model.canCreateBoard) items.push({label: 'Board', icon: 'layout-dashboard', run: () => api.createBoard(null)});
+    if (model.canCreateBoard) {
+      items.push({label: 'Board', icon: 'layout-dashboard', run: () => api.createBoard(null)});
+      if (api.importSpreadsheet) items.push({label:'More',icon:'chevron-right',submenu:[
+        {label:'Import data',icon:'file',submenu:[
+          {label:'Excel / CSV',icon:'file',run:()=>api.importSpreadsheet(null)}
+        ]}
+      ]});
+    }
     if (model.canEdit) items.push({label: 'Folder', icon: 'folder', keepFocus: true, run: () => newFolder(null)});
     menuItems(openMenu(trigger, items, {label: 'Add new', side: 'below'}))[0]?.focus();
   }

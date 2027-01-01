@@ -1,5 +1,5 @@
 import React,{useMemo,useState,useRef,useEffect} from "react";
-import {ChevronLeft,ChevronRight,FileUp,FileSpreadsheet,X} from "lucide-react";
+import {Check,ChevronLeft,ChevronRight,FileUp,FileSpreadsheet,X} from "lucide-react";
 
 type Props={
  workspaceLabel:string;folderLabel?:string;workspaceId:string;
@@ -9,8 +9,16 @@ type Props={
  onClose:()=>void;onComplete:(result:any)=>Promise<void>;
 };
 const options=[["text","Text"],["number","Number"],["status","Status"],["email","Email"],["date","Date"],["skip","Don't import"]];
+function columnLetter(index:number){
+ let letter="";
+ for(let n=index+1;n>0;n=Math.floor((n-1)/26))letter=String.fromCharCode(65+(n-1)%26)+letter;
+ return letter;
+}
+const previewCell=(value:any)=>String(value??"").slice(0,150);
+
 export function SpreadsheetBoardWizard(props:Props){
  const [file,setFile]=useState<any>(null),[sheetIndex,setSheetIndex]=useState(0);
+ const [rowPage,setRowPage]=useState(0);
  const [header,setHeader]=useState(0),[item,setItem]=useState(0),[types,setTypes]=useState<string[]>([]);
  const [name,setName]=useState(""),[description,setDescription]=useState("");
  const [step,setStep]=useState(1),[busy,setBusy]=useState(false),[error,setError]=useState("");
@@ -18,9 +26,22 @@ export function SpreadsheetBoardWizard(props:Props){
  const [review,setReview]=useState<any>(null);
  const ref=useRef<HTMLInputElement>(null),dialog=useRef<HTMLDivElement>(null);
  const focusBefore=useRef<Element|null>(document.activeElement);
+ const stepper=useRef<HTMLElement>(null);
+ useEffect(()=>{
+  const nav=stepper.current,current=nav?.querySelector<HTMLElement>('[aria-current="step"]');
+  if(!nav||!current)return;
+  const viewport=nav.getBoundingClientRect(),active=current.getBoundingClientRect();
+  if(active.right>viewport.right)nav.scrollLeft+=active.right-viewport.right;
+  else if(active.left<viewport.left)nav.scrollLeft-=viewport.left-active.left;
+ },[step]);
  useEffect(()=>{dialog.current?.focus();return()=>{(focusBefore.current as HTMLElement)?.focus?.();};},[]);
  const raw=file?.sheets[sheetIndex];
  const choices=useMemo(()=>raw?props.headers(raw):[],[raw]);
+ const validRows=useMemo(()=>new Set(choices.map(c=>c.row)),[choices]);
+ const rawEntries=raw?.entries||[];
+ const visibleEntries=rawEntries.slice(rowPage*20,rowPage*20+20);
+ const previewColumns=Math.min(100,visibleEntries.reduce((n:number,entry:any)=>Math.max(n,entry.values.length),0));
+ const pickItem=(i:number)=>{setItem(i);setTypes(props.suggest(sheet,i));setError("");};
  const sheet=useMemo(()=>{if(!raw||!header)return null;try{return props.selectHeader(raw,header);}catch{return null;}},[raw,header]);
  const pickHeader=(source:any,row:number)=>{
   setHeader(row);setItem(0);setTypes([]);setFormula(false);setError("");
@@ -33,14 +54,14 @@ export function SpreadsheetBoardWizard(props:Props){
   }catch(e:any){setError(e.message||"Select a valid header row.");}
  };
  const selectSheet=(index:number)=>{
-  const source=file.sheets[index];setSheetIndex(index);
+  const source=file.sheets[index];setSheetIndex(index);setRowPage(0);
   pickHeader(source,props.headers(source)[0]?.row||0);
  };
  const read=async(next:File)=>{
   if(busy||locked)return;
   setBusy(true);setError("");
   try{const parsed=await props.parse(next);const raw=parsed.sheets[0];const rows=props.headers(raw);
-   setFile(parsed);setSheetIndex(0);
+   setFile(parsed);setSheetIndex(0);setRowPage(0);
    pickHeader(raw,rows[0]?.row||0);
    setName(next.name.replace(/\.[^.]+$/,"").slice(0,120));
    setStep(2);
@@ -50,14 +71,15 @@ export function SpreadsheetBoardWizard(props:Props){
  const next=()=>{
   try{
    if(step===2){if(!sheet)throw Error("Select a valid header row.");setStep(3);return;}
-   if(step===3){const verified=props.review({sheet,types,name,description,workspaceId:props.workspaceId,formulaConfirmed:formula});setReview(verified);setStep(4);setError("");}
+   if(step===3){setStep(4);setError("");return;}
+   if(step===4){const verified=props.review({sheet,types,name,description,workspaceId:props.workspaceId,formulaConfirmed:formula});setReview(verified);setStep(5);setError("");}
   }catch(e:any){setError(e.message);}
  };
  const commit=async()=>{
   setBusy(true);setLocked(true);setError("");
   try{const result=await props.commit(review,setProgress);await props.onComplete(result);}
   catch(e:any){
-   if(e.canEditReview){setLocked(false);setProgress(null);setStep(3);setError((e.message||"Board creation was rejected.")+" Review your configuration and try again.");}
+   if(e.canEditReview){setLocked(false);setProgress(null);setStep(4);setError((e.message||"Board creation was rejected.")+" Review your configuration and try again.");}
    else setError((e.message||"Import could not be verified.")+" Reselect the same file and mapping to resume without duplicate records.");
   }
   finally{setBusy(false);}
@@ -67,7 +89,7 @@ export function SpreadsheetBoardWizard(props:Props){
   if(e.key==='Tab'){const nodes=Array.from(dialog.current?.querySelectorAll<HTMLElement>("button:not([disabled]),input:not([disabled]):not([hidden]),select:not([disabled]),textarea:not([disabled])")||[]); const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}
  }}>
   <header className="aps-import-head"><strong><FileSpreadsheet size={18}/> Import a new Board</strong>
-   <nav className="aps-import-steps" aria-label="Import progress">{["Upload","Header & item","Column types","Review"].map((label,i)=><span key={label} className={step===i+1?"active":step>i+1?"done":""} aria-current={step===i+1?"step":undefined}><b>{i+1}</b>{label}</span>)}</nav>
+   <nav ref={stepper} className="aps-import-steps" aria-label="Import progress">{["Upload","Header row","Item names","Column types","Review"].map((label,i)=><span key={label} className={step===i+1?"active":step>i+1?"done":""} aria-current={step===i+1?"step":undefined}><b>{i+1}</b>{label}</span>)}</nav>
    <button className="aps-import-close" aria-label="Close import" disabled={busy} onClick={props.onClose}><X size={22}/></button></header>
   <main className="aps-import-body">
   <p className="aps-import-source-info">Workspace: {props.workspaceLabel}{props.folderLabel?" · Folder: "+props.folderLabel:""}</p>
@@ -77,20 +99,26 @@ export function SpreadsheetBoardWizard(props:Props){
    <button className="primary" disabled={busy} onClick={()=>ref.current?.click()}>{busy?"Reading file…":"Browse"}</button>
    <h2>or drag and drop your spreadsheet</h2><p>CSV and XLSX · Up to 8 MB · Up to 8,000 data rows · 30 destination columns</p></div></div>}
   {step===2&&<section className="aps-import-config">
-   <h2>Select the header row and item names</h2>
+   <h2>Select the header row</h2><p>Choose the numbered row containing your column names.</p>
    <label>Worksheet<select value={sheetIndex} onChange={e=>selectSheet(Number(e.target.value))}>{file.sheets.map((x:any,i:number)=><option value={i} key={i}>{x.name}</option>)}</select></label>
-   <label>Header row<select value={header} disabled={!choices.length} onChange={e=>pickHeader(raw,Number(e.target.value))}>{!choices.length&&<option value={0}>No valid headers</option>}{choices.map(c=><option value={c.row} key={c.row}>Row {c.row}: {c.headers.join(" · ").slice(0,240)}</option>)}</select></label>
-   <label>Item name column<select value={item} disabled={!sheet} onChange={e=>{const i=Number(e.target.value);setItem(i);setTypes(props.suggest(sheet,i));}}>{sheet?.headers.map((h:string,i:number)=><option value={i} key={h}>{h}</option>)}</select></label>
+   <label>Jump to header row<select value={header} disabled={!choices.length} onChange={e=>{const row=Number(e.target.value);setRowPage(Math.floor(rawEntries.findIndex((entry:any)=>entry.number===row)/20));pickHeader(raw,row);}}>{!choices.length&&<option value={0}>No valid headers</option>}{choices.map(c=><option value={c.row} key={c.row}>Row {c.row}: {c.headers.join(" · ").slice(0,240)}</option>)}</select></label>
+   <div className="spreadsheet-table-wrap spreadsheet-grid" tabIndex={0} aria-label="Spreadsheet header preview"><table><thead><tr><th scope="col">Row</th>{Array.from({length:previewColumns},(_,i)=><th scope="col" key={i}>{columnLetter(i)}</th>)}</tr></thead><tbody>{visibleEntries.map((entry:any)=><tr key={entry.number} data-selected={entry.number===header}><th scope="row"><button type="button" className="spreadsheet-grid-pick" aria-label={"Select header row "+entry.number} aria-pressed={entry.number===header} disabled={!validRows.has(entry.number)} onClick={()=>pickHeader(raw,entry.number)}>{entry.number}{entry.number===header&&<Check size={14} aria-hidden="true"/>}</button></th>{Array.from({length:previewColumns},(_,i)=><td key={i}>{previewCell(entry.values[i])}</td>)}</tr>)}</tbody></table></div>
+   {rawEntries.length>20&&<div className="spreadsheet-grid-pages"><button className="secondary" disabled={!rowPage} onClick={()=>setRowPage(rowPage-1)}>Previous rows</button><span>{rowPage*20+1}–{Math.min((rowPage+1)*20,rawEntries.length)} of {rawEntries.length}</span><button className="secondary" disabled={(rowPage+1)*20>=rawEntries.length} onClick={()=>setRowPage(rowPage+1)}>Next rows</button></div>}
    {sheet&&<p>{sheet.rows.length} rows below header {sheet.headerRow}. {sheet.omittedAbove.length} populated row(s) above it will not import.</p>}
-   {sheet&&<div className="spreadsheet-table-wrap"><table><thead><tr>{sheet.headers.map((h:string,i:number)=><th key={h}>{h}{i===item?" (Item)":""}</th>)}</tr></thead><tbody>{sheet.rows.slice(0,5).map((row:any[],i:number)=><tr key={i}>{row.map((v,j)=><td key={j}>{String(v??"").slice(0,150)}</td>)}</tr>)}</tbody></table></div>}
   </section>}
-  {step===3&&<section className="aps-import-config">
+  {step===3&&sheet&&<section className="aps-import-config">
+   <h2>Select the item name column</h2><p>Choose the lettered column that will identify each Board item.</p>
+   <div className="spreadsheet-table-wrap spreadsheet-grid" tabIndex={0} aria-label="Item name column preview"><table><thead><tr><th scope="col">Row</th>{sheet.headers.map((h:string,i:number)=><th scope="col" key={i} data-selected={i===item}><button type="button" className="spreadsheet-grid-pick" aria-label={"Select item column "+columnLetter(i)+": "+h} aria-pressed={i===item} onClick={()=>pickItem(i)}>{columnLetter(i)}{i===item&&<Check size={14} aria-hidden="true"/>}</button></th>)}</tr><tr><th scope="row">{sheet.headerRow}</th>{sheet.headers.map((h:string,i:number)=><th scope="col" key={i} data-selected={i===item}>{h}</th>)}</tr></thead><tbody>{sheet.rows.slice(0,8).map((row:any[],i:number)=><tr key={i}><th scope="row">{sheet.rowNumbers[i]}</th>{row.map((v,j)=><td key={j} data-selected={j===item}>{previewCell(v)}</td>)}</tr>)}</tbody></table></div>
+   <p role="status">Item name: <strong>{sheet.headers[item]}</strong></p>
+  </section>}
+  {step===4&&<section className="aps-import-config">
    <h2>Configure the new Board</h2><label>Board name<input value={name} maxLength={120} onChange={e=>setName(e.target.value)}/></label>
    <label>Description (optional)<textarea value={description} maxLength={1200} onChange={e=>setDescription(e.target.value)}/></label>
-   {sheet.headers.map((h:string,i:number)=><div className="aps-import-map-grid aps-import-map-row" key={h}><b>{h}</b>{i===item?<span>Item name</span>:<select aria-label={"Type for "+h} value={types[i]} onChange={e=>setTypes(types.map((t,j)=>j===i?e.target.value:t))}>{options.map(([value,label])=><option value={value} key={value}>{label}</option>)}</select>}</div>)}
+   <p>Review the suggested types, change them or exclude unneeded columns.</p>
+   <div className="spreadsheet-table-wrap spreadsheet-grid" tabIndex={0} aria-label="Column type preview"><table><thead><tr><th scope="col">Row</th>{sheet.headers.map((h:string,i:number)=><th key={i} scope="col" data-selected={i===item}>{columnLetter(i)} · {h}</th>)}</tr><tr><th scope="row">Type</th>{sheet.headers.map((h:string,i:number)=><td key={i} data-selected={i===item}>{i===item?<strong>Item name</strong>:<select aria-label={"Type for "+h} value={types[i]} onChange={e=>setTypes(types.map((t,j)=>j===i?e.target.value:t))}>{options.map(([value,label])=><option value={value} key={value}>{label}</option>)}</select>}</td>)}</tr></thead><tbody>{sheet.rows.slice(0,8).map((row:any[],i:number)=><tr key={i}><th scope="row">{sheet.rowNumbers[i]}</th>{row.map((v,j)=><td key={j} data-selected={j===item} data-excluded={types[j]==="skip"}>{previewCell(v)}</td>)}</tr>)}</tbody></table></div>
    {sheet.formulaWarnings.length>0&&<label><input type="checkbox" checked={formula} onChange={e=>setFormula(e.target.checked)}/> Import {sheet.formulaWarnings.length} uncached formula cells as blank</label>}
   </section>}
-  {step===4&&review&&<section className="aps-import-config">
+  {step===5&&review&&<section className="aps-import-config">
    <h2>Review before creating the Board</h2><p>Board: <strong>{review.name}</strong></p>
    <p>{review.preview.newItems} items · {review.columns.length} columns · {review.types.filter((t:string)=>t==="skip").length} excluded columns</p>
    <p>Item names from {review.primaryLabel}. No Board is created until you confirm.</p>
@@ -102,8 +130,8 @@ export function SpreadsheetBoardWizard(props:Props){
   <footer className="aps-import-footer">
    <button type="button" className="secondary" disabled={busy} onClick={props.onClose}>{locked?"Close":"Cancel"}</button>
    {step>1&&!locked&&<button className="secondary" disabled={busy} onClick={()=>{setStep(step-1);setError("");}}><ChevronLeft size={16}/> Back</button>}
-   {step>1&&step<4&&<button className="primary" disabled={busy||(step===2&&!sheet)} onClick={next}>Next <ChevronRight size={16}/></button>}
-   {step===4&&<button className="primary" disabled={busy} onClick={()=>void commit()}>{busy?"Importing…":locked?"Resume import":"Create Board"}</button>}
+   {step>1&&step<5&&<button className="primary" disabled={busy||(step===2&&!sheet)} onClick={next}>Next <ChevronRight size={16}/></button>}
+   {step===5&&<button className="primary" disabled={busy} onClick={()=>void commit()}>{busy?"Importing…":locked?"Resume import":"Create Board"}</button>}
   </footer>
  </div>;
 }
