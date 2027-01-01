@@ -1,0 +1,94 @@
+# Diagnostic-only; never merge this workflow, SQL or fixtures to main.
+name: CP-CRM-REPO-AUDIT-01B Notifications19 supplemental signed diagnostic
+on:
+  push:
+    branches: [kelly/cp-crm-repo-audit-01b-notifications19-diagnostic-r3]
+    paths:
+      - '.github/diagnostics/cp-crm-repo-audit-01b-notifications19/**'
+      - '.github/workflows/cp-crm-repo-audit-01b-notifications19-diagnostic.yml'
+permissions:
+  contents: read
+concurrency:
+  group: cp-crm-repo-audit-01b-notifications19-diagnostic
+  cancel-in-progress: false
+jobs:
+  signed-validator:
+    if: github.repository == 'wass-psti/APSYNTRACRM' && github.event_name == 'push' && github.ref == 'refs/heads/kelly/cp-crm-repo-audit-01b-notifications19-diagnostic-r3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      BOARD_IMPORT_TEST_DEPS: /tmp/board-import-signed-deps
+      BOARD_IMPORT_DRAFT_DIR: .github/diagnostics/cp-crm-repo-audit-01b-16
+      BOARD_IMPORT_DIAGNOSTIC_BASE: 8d5ba5e7abfea8e7fb6c32e836cfb4a9d1c79ed7
+      BOARD_IMPORT_NOTIFICATION_DIR: .github/diagnostics/cp-crm-repo-audit-01b-notifications19
+      SUPABASE_TELEMETRY_DISABLED: '1'
+      TMPDIR: /tmp
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 3
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify exact diagnostic-only commit and pinned input sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "$BOARD_IMPORT_DIAGNOSTIC_BASE"
+          expected="$(printf '%s\n' .github/diagnostics/cp-crm-repo-audit-01b-notifications19/SHA256SUMS .github/diagnostics/cp-crm-repo-audit-01b-notifications19/notification-acceptance.mjs .github/diagnostics/cp-crm-repo-audit-01b-notifications19/run-supplement.mjs .github/workflows/cp-crm-repo-audit-01b-notifications19-diagnostic.yml | sort)"
+          test "$(git diff --name-only "$BOARD_IMPORT_DIAGNOSTIC_BASE" HEAD | sort)" = "$expected"
+          sha256sum -c "$BOARD_IMPORT_DRAFT_DIR/SHA256SUMS"
+          sha256sum -c "$BOARD_IMPORT_NOTIFICATION_DIR/SHA256SUMS"
+          test "$(git rev-parse HEAD^^)" = e384d66e1eaf58cbf07e6baf867ed20c0ef33ecd
+          node --check "$BOARD_IMPORT_NOTIFICATION_DIR/notification-acceptance.mjs"
+          node "$BOARD_IMPORT_NOTIFICATION_DIR/run-supplement.mjs" --check-only --verify-sources
+          node --check "$BOARD_IMPORT_DRAFT_DIR/signed-acceptance.mjs"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          const manifest=JSON.parse(readFileSync(process.env.BOARD_IMPORT_DRAFT_DIR+'/forward-replay-proposed.json','utf8'));
+          assert.equal(Object.keys(manifest).length,67);
+          for(const [path,expected] of Object.entries(manifest)){
+            assert.match(path,/^(supabase\/migrations|sql\/(status-production-07|column-production-08)\/applied)\/[A-Za-z0-9_.-]+\.sql$/);
+            assert.equal(createHash('sha256').update(readFileSync(path)).digest('hex'),expected,path);
+          }
+          console.log('EXACT_FORWARD_SOURCE_PREFLIGHT_PASS sources=67');
+          NODE
+      - name: Install isolated signed-test dependency only
+        run: npm install --prefix "$BOARD_IMPORT_TEST_DEPS" --ignore-scripts --no-audit --no-fund pg@8.16.3
+      - name: Replay existing registered historical baseline in isolated local Supabase
+        env:
+          CP_TT_OT_CUMULATIVE_REPLAY: '1'
+          CP_TT_CRM_02A8_KEEP_STACK: '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID DATABASE_URL DB_URL API_URL SERVICE_ROLE_KEY ANON_KEY PUBLISHABLE_KEY
+          shopt -s nullglob
+          stacks=("$TMPDIR"/cp-tt-crm-02a8-*)
+          test "${#stacks[@]}" = 0
+          node scripts/run-stage-g-m45-migration-replay.mjs
+      - name: Set up exact forward source and verify genuine signed validator ACL and ordinary/import writes
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID DATABASE_URL DB_URL API_URL SERVICE_ROLE_KEY ANON_KEY PUBLISHABLE_KEY
+          shopt -s nullglob
+          stacks=("$TMPDIR"/cp-tt-crm-02a8-*)
+          test "${#stacks[@]}" = 1
+          umask 077
+          npx --yes supabase@2.121.0 --workdir "${stacks[0]}" status -o json > "$RUNNER_TEMP/board-import-stack.json"
+          node "$BOARD_IMPORT_NOTIFICATION_DIR/run-supplement.mjs" "$RUNNER_TEMP/board-import-stack.json"
+      - name: Remove disposable stack and local credentials
+        if: always()
+        shell: bash
+        run: |
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID DATABASE_URL DB_URL API_URL SERVICE_ROLE_KEY ANON_KEY PUBLISHABLE_KEY
+          shopt -s nullglob
+          for stack in "$TMPDIR"/cp-tt-crm-02a8-*; do
+            npx --yes supabase@2.121.0 --workdir "$stack" stop --project-id cp-tt-crm-02a8-replay --no-backup || true
+          done
+          rm -f "$RUNNER_TEMP/board-import-stack.json"
