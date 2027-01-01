@@ -1,15 +1,15 @@
-name: CP-CRM-PERF-02D.19 Clear functional provenance only
+name: CP-CRM-PERF-02D.20 causal request equal windows
 on:
   push:
     branches: [diagnostic/cp-crm-perf-02c7-aa-20270101]
-    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02d19-functional-provenance.py', 'scripts/cp-crm-02d19-functional-summary.py']
+    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02d20-causal.py', 'scripts/cp-crm-02d20-equal-window.py', 'scripts/cp-crm-02d20-equal-summary.py']
 permissions:
   contents: read
 jobs:
   diagnostic:
     if: github.ref == 'refs/heads/diagnostic/cp-crm-perf-02c7-aa-20270101'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -29,11 +29,12 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npx --no-install playwright install --with-deps --only-shell chromium
           test "$(git rev-parse HEAD)" = 96770ac4e085be629144c8465fe48bf8b6333f8b
-          cp ../diagnostic/scripts/cp-crm-02c6-stable-baseline.mjs ../diagnostic/scripts/cp-crm-02d18-clear-qualify.py ../diagnostic/scripts/cp-crm-02d19-functional-summary.py scripts/
+          cp ../diagnostic/scripts/cp-crm-02c6-stable-baseline.mjs ../diagnostic/scripts/cp-crm-02d20-equal-summary.py scripts/
+          cp ../diagnostic/scripts/cp-crm-02d20-causal.py scripts/cp_crm_02d20_causal.py
           test "$(git hash-object scripts/cp-crm-02c6-stable-baseline.mjs)" = cb732ca3704aa5b211c86da64bf5494b9ff458d9
-          python3 ../diagnostic/scripts/cp-crm-02d18-clear-qualify.py
-          python3 ../diagnostic/scripts/cp-crm-02d19-functional-provenance.py
-          node --check scripts/cp-crm-02d19-functional-provenance.mjs
+          python3 scripts/cp_crm_02d20_causal.py
+          python3 ../diagnostic/scripts/cp-crm-02d20-equal-window.py
+          node --check scripts/cp-crm-02d20-equal-window.mjs
       - name: Build exact combined candidate in disposable fixture
         id: build
         working-directory: fixture
@@ -86,45 +87,34 @@ jobs:
             esac
           }
           EOF
-      - name: Independent actual Clear restoration and native fallback controls
-        id: functional
+      - name: Six exact forty-second equal observation windows
         working-directory: fixture
         run: |
           set -euo pipefail
           source "$RUNNER_TEMP/run-arm.sh"
-          mkdir -p artifacts/functional
+          mkdir -p artifacts/window
           export REVISION=$(git rev-parse HEAD)
           failed=0
-          record(){
-            local log="$1"; shift
-            local status=0
-            "$@" > "$log" 2>&1 || status=$?
-            printf '%s\t%s\n' "$log" "$status" >> artifacts/functional/status.tsv
-            if [ "$status" != 0 ]; then failed=1; fi
-          }
-          for pair in '138 390' '31 1440'; do
-            read -r total width <<< "$pair"
-            if [ "$width" = 1440 ]; then arms='baseline combined clear'; else arms='clear combined baseline'; fi
-            for arm in $arms; do
-              record "artifacts/functional/$total-$width-$arm.log" run_arm "$arm" AUTH_PROVENANCE=1 CLEAR_QUALIFY=1 TOTAL=$total WIDTH=$width RUN=clear-$arm node scripts/cp-crm-02d19-functional-provenance.mjs
-            done
-          done
           for width in 1440 390; do
             if [ "$width" = 1440 ]; then arms='baseline combined clear'; else arms='clear combined baseline'; fi
             for arm in $arms; do
-              record "artifacts/functional/138-$width-$arm-autosave.log" run_arm "$arm" AUTH_PROVENANCE=1 CLEAR_QUALIFY=1 CLEAR_AUTOSAVE=1 TOTAL=138 WIDTH=$width RUN=autosave-$arm node scripts/cp-crm-02d19-functional-provenance.mjs
+              log="artifacts/window/$width-$arm.log"
+              status=0
+              run_arm "$arm" AUTH_PROVENANCE=1 EQUAL_WINDOW=1 TOTAL=138 WIDTH=$width RUN=equal-$arm node scripts/cp-crm-02d20-equal-window.mjs > "$log" 2>&1 || status=$?
+              printf '%s\t%s\n' "$log" "$status" >> artifacts/window/status.tsv
+              if [ "$status" != 0 ]; then failed=1; fi
             done
           done
           test "$failed" = 0
-      - name: Exact functional and request provenance diagnostic gates
+      - name: Exact equal window and causal measurement gates
         if: always() && !cancelled() && steps.build.conclusion == 'success'
         working-directory: fixture
-        run: python3 scripts/cp-crm-02d19-functional-summary.py artifacts
+        run: python3 scripts/cp-crm-02d20-equal-summary.py artifacts/window
       - name: Preserve all evidence including failed lanes
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: cp-crm-perf-02d19-functional-provenance
+          name: cp-crm-perf-02d20-equal-windows
           path: fixture/artifacts/
           if-no-files-found: warn
           retention-days: 7
