@@ -22,7 +22,25 @@ export function closeNumberSettings() {
   active?.();
 }
 
-export function openNumberSettings(trigger, {column, canManage = false, onApply} = {}) {
+let held = null;
+
+/** For a board redraw: the open panel waits and goes back under its column in the
+ * new table. Without that column it closes, unless its own change is still being saved. */
+export function holdNumberSettings() {
+  const panel = held;
+  if (!panel) return;
+  panel.pause();
+  queueMicrotask(() => {
+    if (held === panel) panel.resume();
+  });
+}
+
+/** After a save: puts a panel that is still waiting back under its column. */
+export function resumeNumberSettings() {
+  held?.resume({last: true});
+}
+
+export function openNumberSettings(trigger, {column, findTrigger = null, canManage = false, onApply} = {}) {
   if (activeTrigger === trigger) {
     closeNumberSettings();
     return;
@@ -31,12 +49,15 @@ export function openNumberSettings(trigger, {column, canManage = false, onApply}
   const doc = trigger.ownerDocument;
   const win = doc.defaultView;
   const host = trigger.closest('.aps-board-shell');
+  let paused = false;
+  let focused = null;
   if (!host) return;
 
+  const title = (column?.data_type === 'formula' ? 'Formula' : 'Numbers') + ' column settings';
   const popup = doc.createElement('section');
   popup.className = 'mb141-number-popup';
   popup.setAttribute('role', 'dialog');
-  popup.setAttribute('aria-label', 'Numbers column settings');
+  popup.setAttribute('aria-label', title);
 
   let draft = numberSettings(column?.config);
   let saved = {...draft};
@@ -53,8 +74,18 @@ export function openNumberSettings(trigger, {column, canManage = false, onApply}
     function: source.fn
   });
 
+  /** The same column's button after the table was drawn again. */
+  const follow = () => {
+    const next = findTrigger?.();
+    if (!next?.closest('.aps-board-shell')) return false;
+    trigger = next;
+    activeTrigger = next;
+    next.setAttribute('aria-expanded', 'true');
+    return true;
+  };
   const place = () => {
-    if (!trigger.isConnected) {
+    if (paused) return;
+    if (!trigger.isConnected && !follow()) {
       close();
       return;
     }
@@ -76,10 +107,11 @@ export function openNumberSettings(trigger, {column, canManage = false, onApply}
     if (active === close) {
       active = null;
       activeTrigger = null;
+      held = null;
     }
   };
   const outside = event => {
-    if (!popup.contains(event.target) && !trigger.contains(event.target)) close();
+    if (!paused && !popup.contains(event.target) && !trigger.contains(event.target)) close();
   };
   const keys = event => {
     if (event.key === 'Escape') {
@@ -95,6 +127,25 @@ export function openNumberSettings(trigger, {column, canManage = false, onApply}
 
   active = close;
   activeTrigger = trigger;
+  held = {
+    pause() {
+      if (!paused && popup.contains(doc.activeElement)) {
+        focused = ['symbol', 'decimals', 'thousands', 'separator', 'function']
+          .map(name => '[data-' + name + ']').find(selector => doc.activeElement.matches(selector)) || null;
+      }
+      paused = true;
+    },
+    resume({last = false} = {}) {
+      if (!paused) return;
+      if (!trigger.isConnected && !follow()) {
+        if (last || !inFlight) close();
+        return;
+      }
+      paused = false;
+      trigger.closest('.aps-board-shell').append(popup);
+      place();
+    }
+  };
   host.append(popup);
   trigger.setAttribute('aria-expanded', 'true');
   doc.addEventListener('pointerdown', outside, true);
@@ -119,8 +170,18 @@ export function openNumberSettings(trigger, {column, canManage = false, onApply}
       status = '';
     } finally {
       inFlight = false;
-      if (popup.isConnected) draw();
+      if (popup.isConnected) {
+        const typing = popup.contains(doc.activeElement) && doc.activeElement.matches('[data-symbol]');
+        const caret = typing ? doc.activeElement.selectionStart : null;
+        draw();
+        const field = typing ? popup.querySelector('[data-symbol]') : focused && popup.querySelector(focused);
+        field?.focus({preventScroll: true});
+        if (typing) field?.setSelectionRange(caret, caret);
+        focused = null;
+      }
     }
+    // A choice made while the last one was being saved is saved next.
+    if (!error && !timer) void commit();
   }
   function queueSave({immediate = false} = {}) {
     status = '';
@@ -139,7 +200,7 @@ export function openNumberSettings(trigger, {column, canManage = false, onApply}
   function draw() {
     const custom = draft.symbol !== '' && !QUICK_UNITS.includes(draft.symbol);
     popup.innerHTML =
-      '<h4 class="mb141-title">Numbers column settings</h4>' +
+      '<h4 class="mb141-title">' + title + '</h4>' +
 
       '<div class="mb141-head-row">' +
         '<span class="mb141-label" id="mb141-unit-label">Unit</span>' +

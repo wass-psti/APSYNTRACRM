@@ -1,7 +1,8 @@
 import {visibleValue} from '../inline/inline-items.js';
+import {boardValues} from '../columns/derived-values.js';
 
 const scalarTypes=new Set(['text','long_text','number','date','status','dropdown',
- 'people','checkbox','timeline','phone','rating','percentage','email']);
+ 'people','checkbox','timeline','phone','rating','percentage','email','url','doc','connect','formula']);
 const choices=new Map([['record','text'],['status','status'],['owner','people'],['due','date']]);
 
 /** The view includes only visible, already-authorized fields, never file paths. */
@@ -21,7 +22,7 @@ export function createTeamBoardQuery(board,fields){
  const members=new Map((board.members||[]).map(person=>[person.user_id,person.display_name||person.email||'']));
  const selected=new Set(fields.filter(f=>f.key.startsWith('col:')).map(f=>f.key.slice(4)));
  const values=new Map();
- for(const cell of board.values||[]){
+ for(const cell of boardValues(board)){
   if(!selected.has(cell.column_id))continue;
   let row=values.get(cell.item_id);
   if(!row)values.set(cell.item_id,row=new Map());
@@ -38,7 +39,7 @@ export function createTeamBoardQuery(board,fields){
   const raw=values.get(item.id)?.get(field.key.slice(4));
   if(field.type==='people')return people(raw);
   if(raw==null||raw==='')return '';
-  if(field.type==='number'&&typeof raw==='number'&&Number.isFinite(raw))return raw;
+  if(['number','formula'].includes(field.type)&&typeof raw==='number'&&Number.isFinite(raw))return raw;
   const display=visibleValue(raw,field.type,field.config);
   return display==='—'?'':display;
  };

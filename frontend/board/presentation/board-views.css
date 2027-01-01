@@ -96,7 +96,7 @@ html[data-aps-monday-theme="dark"] #app#app .aps-board-shell .bn-cell .bn-error 
 #app#app .aps-board-shell .r135-grid span[role="cell"] > .r135-title-edit { margin: 0 6px; text-align: center; border-color: #0073ea; background: var(--mb-surface, #fff); }
 #app#app .aps-board-shell .r135-grid .r135-name-cell > .r135-title-edit { text-align: left; }
 #app#app .aps-board-shell .r135-grid .r135-text { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#app#app .aps-board-shell .r135-grid .r135-tick { color: #00a35a; }
+#app#app .aps-board-shell .r135-grid .r135-tick { color: #00c875; stroke-width: 2; }
 #app#app .aps-board-shell .r135-grid .r135-nobody { color: var(--mb-muted, #a1a3b0); opacity: .7; stroke-width: 1.2; }
 #app#app .aps-board-shell .r135-grid .r135-record.is-pending { opacity: .7; }
 #app#app .aps-board-shell .r135-grid button:disabled { opacity: 1; cursor: default; }

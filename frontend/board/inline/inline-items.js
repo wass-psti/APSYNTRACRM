@@ -1,4 +1,5 @@
 import {isItemId} from '../columns/item-id.js';
+import {boardValues,derivedValue} from '../columns/derived-values.js';
 /** CP-BOARD-ROW01: shared board footer and typed inline cell controls.
  * Manual writes are limited to ordinary signed boards; domain-owned boards
  * must be populated via their own authoritative application workflow.
@@ -17,7 +18,7 @@ import {peopleList,peopleSettings,peopleMembers,dropdownOptions,dropdownChips,
 const esc=value=>String(value??'').replace(/[&<>"']/g,
  c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TYPES=new Set(['text','long_text','number','date','status','dropdown',
- 'people','checkbox','email','url','timeline','files','phone','rating','percentage']);
+ 'people','checkbox','email','url','timeline','files','doc','connect','formula','phone','rating','percentage']);
 const builtInKeys=new Set(['status','assignee','due_date','notes']);
 export function canManuallyEditBoard(board,canEdit=false){
  return !!canEdit&&validUuid(board?.id)&&validUuid(board?.workspace_id)&&
@@ -64,7 +65,7 @@ export function cellColumn(detail,key){
  */
 export function createBoardCellValueIndex(detail){
  const lookup=new Map();
- for(const cell of detail?.values||[]){
+ for(const cell of boardValues(detail)){
   const key=cell.item_id+':'+cell.column_id;
   if(!lookup.has(key))lookup.set(key,cell.value);
  }
@@ -77,6 +78,8 @@ export function expectedCellValue(detail,item,key,renderValues=null){
  if(key==='due')return item.due_date??null;
  if(key.startsWith('col:')){
   if(renderValues)return renderValues.get(item.id+':'+key.slice(4))??null;
+  const derived=derivedValue(detail,item,key.slice(4));
+  if(derived!==undefined)return derived;
   const found=(detail?.values||[]).find(v=>v.item_id===item.id&&v.column_id===key.slice(4));
   return found?.value??null;
  }
@@ -124,6 +127,10 @@ export function visibleValue(value,type,config={},ordinal=null,members=[]){
   return chips.length?chips.map(chip=>chip.label).join(', '):'—';
  }
  if(value==null||value==='')return '—';
+ if(type==='formula')return typeof value==='number'?formatNumber(value,config):typeof value==='string'?value:'—';
+ if(type==='doc')return String(value?.title||'—');
+ if(type==='connect')return Array.isArray(value)&&value.length?value.map(row=>row.name??'No access').join(', '):'—';
+ if(type==='files'&&Array.isArray(value))return value.map(file=>file?.name).filter(Boolean).join(', ')||'—';
  if(type==='number')return formatNumber(value,config);
  if(type==='date')return formatDateCell(value,config);
  if(type==='status')return configuredStatus(value,config).label;
@@ -142,11 +149,14 @@ export function editableCellButton({key,item,detail,writable,editing=false,cellC
  // native button spanning its usable value surface. No central pencil target.
  const pickerClass={status:' board-full-status-trigger',people:' board-full-people-trigger',
   date:' board-full-date-trigger',dropdown:' board-full-dropdown-trigger',
-  timeline:' board-full-timeline-trigger',files:' board-full-files-trigger'}[col.data_type]||'';
+  checkbox:' board-full-checkbox-trigger',timeline:' board-full-timeline-trigger',files:' board-full-files-trigger',doc:' board-full-doc-trigger',
+  connect:' board-full-connect-trigger',formula:' board-full-formula-trigger'}[col.data_type]||'';
  return '<button type="button" class="board-inline-cell-trigger board-full-cell-trigger'+pickerClass+
   '" data-action="inline-cell-start" '+
   'data-item-id="'+esc(item.id)+'" data-column-key="'+esc(key)+'" '+
-  'aria-label="Edit '+esc(col.name||key)+' for '+esc(item.title)+'"'+
+  // A checkbox is one click, as in the reference: it says what it is and whether it is checked.
+  (col.data_type==='checkbox'?'role="checkbox" aria-checked="'+/is-checked/.test(cellContent)+'" aria-label="'+esc(col.name||key)+' for '+esc(item.title)+'"':
+  'aria-label="Edit '+esc(col.name||key)+' for '+esc(item.title)+'"')+
   (saveStatus?' data-inline-save="'+esc(saveStatus)+'" title="'+esc(saveMessage)+'"':'')+'>'+cellContent+
   (saveStatus?'<span class="board-inline-save-mark" role="status" aria-label="'+esc(saveMessage)+'">'+(saveStatus==='pending'?'…':'!')+'</span>':'')+
   '</button>';
@@ -170,7 +180,7 @@ function validCalendarDate(value){
  return day<=days[month-1];
 }
 export function inputForColumn(col,value,members=[]){
- if(!col||!TYPES.has(col.data_type))throw new ApiError('Unsupported inline column type.',400);
+ if(!col||!TYPES.has(col.data_type)||['files','doc','connect','formula'].includes(col.data_type))throw new ApiError('Unsupported inline column type.',400);
  const type=col.data_type,required=col.required?' required':'';
  // People and Dropdown normally use their popovers. This multi-select is the
  // keyboard-only and no-popover fallback, so it accepts the same array shape.
@@ -374,15 +384,15 @@ export function groupColumnSummaries({items=[],columns=[],detail}={}){
  cells.owner=new Set(active.map(x=>x.assignee_id).filter(Boolean)).size+' assigned';
  const dates=active.map(x=>x.due_date).filter(Boolean).sort();
  cells.due=dates.length?'Next '+dates[0]:'—';
- const lookup=new Map((detail?.values||[]).map(v=>[v.item_id+':'+v.column_id,v.value]));
+ const lookup=new Map(boardValues(detail).map(v=>[v.item_id+':'+v.column_id,v.value]));
  for(const c of columns.filter(c=>c.key?.startsWith('col:'))){
   const id=c.key.slice(4),col=(detail?.columns||[]).find(x=>x.id===id);
   if(!col)continue;
   const vals=active.map(x=>lookup.get(x.id+':'+id)).filter(v=>v!=null);
   if(isItemId(col)){cells[c.key]='';continue;}
-  if(col.data_type==='number'){
+  if(col.data_type==='number'||col.data_type==='formula'){
    // Honours the column's configured summary function and number format.
-   const rollup=summarizeNumbers(vals,col.config);
+   const rollup=summarizeNumbers(vals.filter(v=>typeof v==='number'),col.config);
    cells[c.key]=rollup?rollup.label+' '+rollup.text:'—';
   }else if(col.data_type==='checkbox')cells[c.key]=vals.filter(v=>v===true).length+' checked';
   else if(col.data_type==='people'){
@@ -418,7 +428,7 @@ export function groupColumnSummaryMarkup({items=[],columns=[],detail,statusModes
  const active=items.filter(x=>!x.archived_at);
  if(!active.length)return out;
  const total=active.length;
- const lookup=new Map((detail?.values||[]).map(v=>[v.item_id+':'+v.column_id,v.value]));
+ const lookup=new Map(boardValues(detail).map(v=>[v.item_id+':'+v.column_id,v.value]));
  for(const c of columns.filter(c=>c.key?.startsWith('col:'))){
   const id=c.key.slice(4),col=(detail?.columns||[]).find(x=>x.id===id);
   if(!col||isItemId(col))continue;
@@ -458,8 +468,8 @@ export function groupColumnSummaryMarkup({items=[],columns=[],detail,statusModes
    out[c.key]='<span class="mb147-count" aria-label="'+checked+' of '+total+' checked">'+checked+' / '+total+'</span>';
   }else if(col.data_type==='timeline'&&col.system_key==null){
    out[c.key]=timelineSummaryMarkup(active.map(x=>lookup.get(x.id+':'+id)));
-  }else if(col.data_type==='number'){
-   const vals=active.map(x=>lookup.get(x.id+':'+id)).filter(v=>v!=null);
+  }else if(col.data_type==='number'||col.data_type==='formula'){
+   const vals=active.map(x=>lookup.get(x.id+':'+id)).filter(v=>typeof v==='number');
    const rollup=summarizeNumbers(vals,col.config);
    out[c.key]=rollup?'<span class="mb144-number-summary"><strong>'+esc(rollup.text)+'</strong><small>'+
     esc(rollup.label.toLocaleLowerCase())+'</small></span>':'';

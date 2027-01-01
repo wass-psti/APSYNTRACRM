@@ -6,6 +6,7 @@ import {normalizeLayout} from './presentation.js';
 import {isItemId} from '../columns/item-id.js';
 import {summarizeNumbers,peopleList,personInitials,personColor,
  dropdownChips} from '../columns/essential-formats.js';
+import {boardValues} from '../columns/derived-values.js';
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'
 }[c]));
@@ -93,22 +94,22 @@ export function boardGroupRollupCells({detail,items,columns,layout,complete=fals
  const colLookup=new Map(columns.map(c=>[c.key,c]));
  const pref=normalizeLayout(layout||{},[],columns.map(c=>c.key));
  const keys=pref.columns.filter(k=>!pref.hidden.includes(k));
- const values=new Map((detail?.values||[]).map(v=>[v.item_id+':'+v.column_id,v.value]));
+ const values=new Map(boardValues(detail).map(v=>[v.item_id+':'+v.column_id,v.value]));
  const summary={};
  for(const key of keys){
   summary[key]='';
   if(key==='record'||key==='actions'||!complete)continue;
   const type=columnType(detail,key);
-  if(!['status','rating','timeline','number','people','dropdown'].includes(type)||isItemId((detail?.columns||[]).find(c=>'col:'+c.id===key)))continue;
+  if(!['status','rating','timeline','number','formula','people','dropdown'].includes(type)||isItemId((detail?.columns||[]).find(c=>'col:'+c.id===key)))continue;
   const definition=(detail?.columns||[]).find(c=>'col:'+c.id===key);
   const entries=items.map(i=>getValue(detail,i,key,values)).filter(v=>v!==null&&v!==undefined&&v!=='');
   if(type==='status'){summary[key]=statusBar(entries);continue;}
   if(type==='people'){summary[key]=avatarStack(entries,detail);continue;}
   if(type==='dropdown'){summary[key]=dropdownBar(entries,definition?.config);continue;}
-  if(type==='number'){
+  if(type==='number'||type==='formula'){
    // The column's own summary function and number format decide this cell;
    // "None" deliberately leaves the rollup blank.
-   const rollup=summarizeNumbers(entries,definition?.config);
+   const rollup=summarizeNumbers(entries.filter(v=>typeof v==='number'),definition?.config);
    summary[key]=rollup?'<strong class="board-rollup-number" title="'+escape(rollup.label)+'">'+
     '<span class="board-rollup-function">'+escape(rollup.label)+'</span>'+
     escape(rollup.text)+'</strong>':'';

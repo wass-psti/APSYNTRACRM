@@ -13,7 +13,7 @@ const row={column_id:id,required:false,editing_restricted:true,view_restricted:f
 const policy={board_id:board,column_id:id,mode:'edit',updated_at:rev,supported:true,restricted:false,allowed_user_ids:null};
 test('only independent supported custom types are eligible',()=>{
  for(const type of COLUMN_ACCESS_TYPES)assert.equal(isColumnAccessTarget({...raw,data_type:type}),true);
- for(const type of ['formula','item_id'])assert.equal(isColumnAccessTarget({...raw,data_type:type}),false);
+ for(const type of ['mirror','item_id'])assert.equal(isColumnAccessTarget({...raw,data_type:type}),false);
  for(const patch of [{system_key:'title'},{required:true},{column_key:'status'},{config:{item_id_v1:true}},{virtual:true}])assert.equal(isColumnAccessTarget({...raw,...patch}),false);
 });
 test('signed capabilities are scoped to visible columns and exact revision',async()=>{

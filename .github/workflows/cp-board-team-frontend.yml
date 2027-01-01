@@ -72,6 +72,10 @@ on:
       - 'scripts/cp-board-file-viewer-15-browser.mjs'
       - 'scripts/build-board-docx-host.mjs'
       - 'frontend/tests/board-file-viewer-15.test.mjs'
+      - 'frontend/board/columns/formula.js'
+      - 'frontend/board/columns/derived-values.js'
+      - 'scripts/cp-board-column-types-16-browser.mjs'
+      - 'frontend/tests/board-column-types-16.test.mjs'
       - 'scripts/cp-board-views-13-browser.mjs'
       - 'scripts/cp-perf-theme-01-browser.mjs'
       - 'scripts/cp-mobile-shell-01-browser.mjs'
@@ -183,6 +187,10 @@ on:
       - 'scripts/cp-board-file-viewer-15-browser.mjs'
       - 'scripts/build-board-docx-host.mjs'
       - 'frontend/tests/board-file-viewer-15.test.mjs'
+      - 'frontend/board/columns/formula.js'
+      - 'frontend/board/columns/derived-values.js'
+      - 'scripts/cp-board-column-types-16-browser.mjs'
+      - 'frontend/tests/board-column-types-16.test.mjs'
       - 'scripts/cp-board-views-13-browser.mjs'
       - 'scripts/cp-perf-theme-01-browser.mjs'
       - 'scripts/cp-mobile-shell-01-browser.mjs'
@@ -265,6 +273,7 @@ jobs:
           BOARD_PARITY_SCREENSHOT_DIR="$RUNNER_TEMP/board-parity" node scripts/cp-board-sharing-13-browser.mjs
           BOARD_PARITY_SCREENSHOT_DIR="$RUNNER_TEMP/board-parity" node scripts/cp-ws-teams-14-browser.mjs
           BOARD_PARITY_SCREENSHOT_DIR="$RUNNER_TEMP/board-parity" node scripts/cp-board-file-viewer-15-browser.mjs
+          BOARD_PARITY_SCREENSHOT_DIR="$RUNNER_TEMP/board-parity" node scripts/cp-board-column-types-16-browser.mjs
           BOARD_PARITY_SCREENSHOT_DIR="$RUNNER_TEMP/board-parity" node scripts/cp-board-views-13-browser.mjs
           node scripts/cp-perf-theme-01-browser.mjs
           BOARD_PARITY_SCREENSHOT_DIR="$RUNNER_TEMP/board-parity" node scripts/cp-mobile-shell-01-browser.mjs

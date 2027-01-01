@@ -4494,6 +4494,20 @@
       "file": "20261231150000_cp_board_file_viewer_15.sql",
       "bytes": 16956,
       "sha256": "09d8876abf5c0e3952a6a30639001a707ba81f17ce6f406899e203467e4603a4"
+    },
+    {
+      "version": "20270101120000",
+      "name": "cp_board_column_types_16",
+      "file": "20270101120000_cp_board_column_types_16.sql",
+      "bytes": 28806,
+      "sha256": "01ea44ce5382c4a8097536bf60ab507b26f4f422f91738018e3e4b70656c8e04"
+    },
+    {
+      "version": "20270101125315",
+      "name": "cp_frt_register_shared_02b1",
+      "file": "20270101125315_cp_frt_register_shared_02b1.sql",
+      "bytes": 22926,
+      "sha256": "452c8cce298aad21acd2878fd5deb12b404861d7e19fcc3684dbfbfb355f2b08"
     }
   ],
   "applied_only": [

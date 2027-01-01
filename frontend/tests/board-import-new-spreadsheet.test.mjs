@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {valueAsType} from '../board/import/import-core.js';
 import {parseImportFile} from '../board/import/import-parse.js';
+import {SUPPORTED_COLUMN_TYPE_IDS} from '../board/columns/column-catalog.js';
 import {spreadsheetHeaderChoices,selectSpreadsheetHeader,suggestSpreadsheetTypes,
  reviewSpreadsheetBoard,createSpreadsheetBoard,spreadsheetBoardTypes} from '../board/import/spreadsheet-board.js';
 const uid=n=>'10000000-0000-4000-8000-'+String(n).padStart(12,'0');
@@ -341,4 +342,16 @@ test('partial eleven-identity import detects changed canonical array and preserv
  f.detail.values.find(v=>v.column_id===dropdown.id).value=['import_dd_2'];
  await assert.rejects(run,/contains changed values/);
  assert.equal(f.creates,1);assert.equal(f.writes,1);assert.equal(f.memory.size,1);
+});
+
+// The native Board catalog grew independently of Spreadsheet Import 01D.2.
+test('native catalog additions are not silently imported as scalar cells',()=>{
+ assert.equal(SUPPORTED_COLUMN_TYPE_IDS.length,15);
+ assert.equal(spreadsheetBoardTypes.length,11);
+ assert.ok(spreadsheetBoardTypes.every(type=>SUPPORTED_COLUMN_TYPE_IDS.includes(type)));
+ assert.deepEqual(SUPPORTED_COLUMN_TYPE_IDS.filter(type=>!spreadsheetBoardTypes.includes(type)).sort(),['connect','doc','files','formula']);
+ for(const type of ['connect','doc','files','formula']){
+  const sheet={headers:['Name','Unsupported'],rows:[['A','Unverified value']],rowNumbers:[2],formulaWarnings:[]};
+  assert.throws(()=>reviewSpreadsheetBoard({sheet,types:['item',type],name:'QA',workspaceId:ws}),/supported column types/);
+ }
 });

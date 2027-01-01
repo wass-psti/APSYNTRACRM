@@ -162,9 +162,10 @@ export async function seed(db, api, adminKey) {
   assert.ok(facetMigration.equals(readFileSync('supabase/migration-candidates/cp-frt-register-facets-02b.sql')), 'Registered facet migration must equal accepted candidate bytes');
   assert.equal(createHash('sha256').update(facetMigration).digest('hex'),'5c43c2d7f462d15945ba6e87e792bc785f6b8f236286ec312d797b09b914f340');
   await db.query(facetMigration.toString('utf8'));
-  // CP-FRT-02B.1 qualification: exact candidate in disposable stack only.
+  // CP-FRT-02B.1: replay the registered production source once in the disposable stack.
   // Registered 02B migration remains byte-identical; no production ledger is altered.
-  const optimizedRegister=readFileSync('supabase/migration-candidates/cp-frt-register-shared-02b1.sql');
+  const optimizedRegister=readFileSync('supabase/migrations/20270101125315_cp_frt_register_shared_02b1.sql');
+  assert.ok(optimizedRegister.equals(readFileSync('supabase/migration-candidates/cp-frt-register-shared-02b1.sql')), 'Registered shared register must equal accepted candidate bytes');
   assert.equal(createHash('sha256').update(optimizedRegister).digest('hex'),'452c8cce298aad21acd2878fd5deb12b404861d7e19fcc3684dbfbfb355f2b08');
   await db.query(optimizedRegister.toString('utf8'));
   const optimizedGuard=(await db.query(`SELECT

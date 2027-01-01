@@ -5,7 +5,7 @@ import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Ban, Bold, Check, Code2, Heading1, Heading2, Heading3, ImagePlus, Italic, Link, List, ListOrdered, Minus, MinusCircle, PilcrowLeft, PilcrowRight, Pilcrow, ArrowRightLeft, Plus, Quote, Strikethrough, Trash2, Underline, type LucideIcon } from "lucide-react";
-import { BOARD_UPDATE_COLORS, BOARD_UPDATE_HIGHLIGHTS, BOARD_UPDATE_FONT_SIZES, BOARD_UPDATE_TABLE_LIMIT, normalizeBoardUpdateDocument, inlineImageKeys, type BoardUpdateDocument } from "./board-update-document";
+import { BOARD_UPDATE_COLORS, BOARD_UPDATE_HIGHLIGHTS, BOARD_UPDATE_FONT_SIZES, BOARD_UPDATE_TABLE_LIMIT, normalizeBoardDoc, normalizeBoardUpdateDocument, inlineImageKeys, type BoardUpdateDocument } from "./board-update-document";
 
 import {BoardUpdateEmojiPicker} from "./BoardUpdateEmojiPicker";
 import {boardUpdateTableExtensions,editUpdateTable,insertUpdateTable,selectedTableSize} from "./BoardUpdateTable";
@@ -69,6 +69,8 @@ export type BoardUpdateRichEditorProps = {
   autoFocus?: boolean;
   replyMode?: boolean;
   textLimit?: number;
+  /** A document of a Doc column: long text, and every change is reported, empty included. */
+  doc?: boolean;
   /** The surrounding composer shows its own @, attach and emoji buttons. */
   externalTools?: boolean;
   onReady?: (handle: BoardUpdateEditorHandle) => void;
@@ -121,7 +123,7 @@ function ToolMenu({ name, label, icon, open, setOpen, disabled, pressed, wide, c
 }
 
 /** Mount only when the signed Updates drawer asks for its composer. */
-export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, replyMode, textLimit, externalTools, onReady, loadMentions, onMentionTrigger, onChange, onInsertImages, resolveInlineImage }: BoardUpdateRichEditorProps) {
+export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, replyMode, textLimit, doc, externalTools, onReady, loadMentions, onMentionTrigger, onChange, onInsertImages, resolveInlineImage }: BoardUpdateRichEditorProps) {
   const [menu,setMenu]=useState("");
   const [colorTab,setColorTab]=useState<"text"|"highlight">("text");
   const [link,setLink]=useState(""),[linkError,setLinkError]=useState("");
@@ -172,7 +174,7 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
     editable: !disabled,
     autofocus: autoFocus ? "end" : false,
     editorProps: {
-      attributes: { role: "textbox", "aria-label": externalTools ? replyMode ? "Write a reply" : "Write an update" : replyMode ? "Write a formatted reply" : "Write a formatted update", "aria-multiline": "true" },
+      attributes: { role: "textbox", "aria-label": doc ? "Document text" : externalTools ? replyMode ? "Write a reply" : "Write an update" : replyMode ? "Write a formatted reply" : "Write a formatted update", "aria-multiline": "true" },
       handlePaste(view,event){
         const files=Array.from(event.clipboardData?.files??[]);
         if(insert(files,{from:view.state.selection.from,to:view.state.selection.to})){event.preventDefault();return true;}return false;
@@ -193,6 +195,10 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
     },
     onUpdate({ editor: current }) {
       trackMention(current);
+      if (doc) {
+        try { onChange(normalizeBoardDoc(current.getJSON()), ""); } catch (error) { onChange(null, error instanceof Error ? error.message : "This text cannot be saved."); }
+        return;
+      }
       if (!current.getText().trim()&&!inlineImageKeys(current.getJSON()).length) { onChange(null, ""); return; }
       try { onChange(normalizeBoardUpdateDocument(current.getJSON(), textLimit), ""); }
       catch (error) { onChange(null, error instanceof Error ? error.message : "Invalid formatted update."); }
@@ -322,8 +328,9 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
       {tool("Checklist", ChecklistGlyph, () => chain().toggleTaskList().run(), active?.taskList)}
       {onInsertImages&&<input ref={imageInput} type="file" accept={INLINE_IMAGE_TYPES.join(",")} multiple aria-label="Choose inline images" className="bu-sr" tabIndex={-1} disabled={disabled} onChange={e=>{insert(Array.from(e.target.files??[]),imagePosition.current??undefined);imagePosition.current=null;e.target.value="";}}/>}
       {onInsertImages&&!externalTools&&tool("Insert inline image",ImagePlus,()=>{imagePosition.current={from:editor.state.selection.from,to:editor.state.selection.to};imageInput.current?.click();})}
+      {doc&&<BoardUpdateEmojiPicker disabled={disabled} label="Emojis" choose={emoji=>chain().insertContent(emoji).run()}/>}
     </div>
-    {!externalTools&&<BoardUpdateEmojiPicker disabled={disabled} label={replyMode?"Reply emojis":"Update emojis"} choose={emoji=>chain().insertContent(emoji).run()}/>}
+    {!externalTools&&!doc&&<BoardUpdateEmojiPicker disabled={disabled} label={replyMode?"Reply emojis":"Update emojis"} choose={emoji=>chain().insertContent(emoji).run()}/>}
     {/* The dark theme adapter must not add classes here: the editor would undo them, endlessly. */}
     <EditorContent editor={editor} className="bu-rich-surface" data-aps-dark-skip=""/>
     {match&&!disabled&&<BoardMentionList editor={editor} match={match} source={people} handler={mentionHandler} close={()=>{dismissed.current=match.from;setMatch(null);}}/>}

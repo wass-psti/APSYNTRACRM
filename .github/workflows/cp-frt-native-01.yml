@@ -61,6 +61,7 @@ on:
       - "supabase/migrations/20261231045912_cp_frt_register_facets_02b.sql"
       - "sql/tests/cp-frt-register-facets-02b-*.sql"
       - "supabase/migration-candidates/cp-frt-register-shared-02b1.sql"
+      - "supabase/migrations/20270101125315_cp_frt_register_shared_02b1.sql"
       - "sql/candidates/cp-frt-register-shared-02b1-rollback.sql"
       - "sql/tests/cp-frt-register-shared-02b1-*.sql"
       - "frontend/tests/frt-register-source-map.test.mjs"

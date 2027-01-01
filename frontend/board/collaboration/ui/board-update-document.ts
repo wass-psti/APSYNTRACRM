@@ -148,8 +148,8 @@ function normalizeAttributes(type: string, raw: unknown): RecordValue | undefine
   return undefined;
 }
 
-function decode(raw: unknown, type: string, depth: number, budget: { nodes: number }): BoardUpdateNode {
-  if (++budget.nodes > 1500 || depth > 12 || !object(raw) || raw.type !== type)
+function decode(raw: unknown, type: string, depth: number, budget: { nodes: number; most?: number }): BoardUpdateNode {
+  if (++budget.nodes > (budget.most ?? 1500) || depth > 12 || !object(raw) || raw.type !== type)
     throw new Error("Invalid or oversized rich document.");
   only(raw, ["type", "attrs", "text", "marks", "content"]);
   const attrs = normalizeAttributes(type, raw.attrs);
@@ -214,6 +214,16 @@ export function normalizeBoardUpdateDocument(raw: unknown, textLimit = BOARD_UPD
   if ((textLimit!==5000 && new TextEncoder().encode(JSON.stringify({version:1,document})).length>BOARD_UPDATE_RICH_BYTES) || new TextEncoder().encode(JSON.stringify(result)).length > (textLimit===5000?65536:BOARD_UPDATE_DOCUMENT_BYTES))
     throw new Error("Formatted update is too large.");
   return result;
+}
+
+/** CP-BOARD-COLUMN-TYPES-16: a document of a Doc column. The same blocks as an update, with room for
+ * long text, and it may be empty. The server keeps its own size limit. */
+export const BOARD_DOC_BYTES = 1000000;
+export function normalizeBoardDoc(raw: unknown): BoardUpdateDocument {
+  const document = decode(raw, "doc", 0, { nodes: 0, most: 20000 }), images = inlineImageKeys(document);
+  if (images.length > 60 || new Set(images).size !== images.length) throw new Error("Use each image once, up to 60.");
+  if (new TextEncoder().encode(JSON.stringify(document)).length > BOARD_DOC_BYTES) throw new Error("This document is too long to save.");
+  return { version: 1, document, plainText: boardUpdatePlainText(document).trim() };
 }
 
 /** Stable attachment identity, not an external URL or a persisted blob. */
