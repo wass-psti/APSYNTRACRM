@@ -1,0 +1,261 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {randomUUID,createHash} from 'node:crypto';
+
+const sources=[
+ ['supabase/migrations/20261230060916_cp_crm_profile_settings_01b.sql','e83fc29a4867e1d1f2f0899b4105840584b60ed92362dbcfc748ccd74eaf2591'],
+ ['supabase/migrations/20261230092231_cp_crm_profile_settings_01d.sql','a0e30b77bf42688632c5062f9f7acaf8d3674acb1ba7f0be67bfe05ab98dae9d'],
+ ['sql/cp-board-profile-notifications-18/apply.sql','73c51f4052140f46e18b211c263c60fd96a88fbb0aa633ad0a3e256fb69d241e'],
+ ['sql/cp-board-profile-notifications-19/apply.sql','c3a043851c0e7126c69ce4b6d3f61f4e86e922dadcdf95df367741ff8623195b']
+];
+const prerequisites={
+ 'private.wm_board_update_social_scope_v1(uuid,uuid,bigint,text)':'62a16b1981f4e7c2bd87b68bed699fa2',
+ 'private.wm_board_feed_badge_v1(uuid)':'acd30e2d82ec336f4fe4fe03d41dfe81',
+ 'public.wm_board_update_reminders_inbox_v1(uuid)':'278f1e2914364bd0e8ffd402f7781b66',
+ 'public.wm_set_board_cell(uuid,uuid,jsonb)':'3e5de0f2f70ed485269574b059ef3470',
+ 'public.wm_set_board_cell_if_current(uuid,uuid,jsonb,jsonb)':'86e57756ee28e512f6405b07182f5eda',
+ 'public.wm_update_board_item(uuid,text,text,uuid,date,text)':'a0529385cbbe3f098a07c75efa8a39a3',
+ 'public.wm_add_board_item(uuid,uuid,text)':'a508a3f9cf6ca125ea4a6dc1ff17864f',
+ 'public.wm_create_board_configured(text,text,jsonb)':'c48d2103879276db477c1fa0265e8097',
+ 'public.work_board_seed_default_columns(uuid,uuid)':'5f96adaca454efccbae77f89a40c5976',
+ 'public.wm_board_update_post_mentions_v1(uuid,uuid,uuid,text,jsonb,jsonb,uuid[])':'50bf4443ce0bf8b4020335278d718e34',
+ 'public.wm_board_item_feed_subscription_v1(uuid,uuid,uuid,boolean)':'e1590139d9fb41acf3073a629f4358be',
+ 'public.wm_board_subitems_mutate_v2(uuid,uuid,text,uuid,timestamptz,jsonb)':'a6bba31ec72bfa1c385f96656427f927',
+ 'public.wm_board_subitem_update_mutate_v1(uuid,uuid,uuid,text,uuid,text)':'e1053f531a75a359219a61b9e002f269'
+};
+const notifications={
+ 'private.apsyntra_own_profile_details_actor_v1(uuid)':'27eb6406d1afe3e2a506418e92be0189',
+ 'public.apsyntra_own_board_mention_preferences_set_v1(uuid,bigint,boolean,uuid)':'dde79a16337587eb3cbe47789a78924b',
+ 'private.apsyntra_board_activity_enabled_v1(uuid,uuid,uuid,text)':'1ad5674f94060cc1fdf5299178e6bd38',
+ 'private.apsyntra_board_activity_inbox_v2(uuid,uuid)':'173b5a421126e5ed2e7bf93613ecd287',
+ 'public.apsyntra_own_board_activity_preferences_set_v2(uuid,bigint,boolean,boolean,boolean,boolean,boolean,boolean)':'4beecd9b447beeff2d6242016a1b3fbd',
+ 'public.wm_board_update_inbox_v4(uuid)':'6c39ff73c632a650fc7a84f61b09e5cb',
+ 'public.wm_board_update_inbox_v3(uuid)':'3f3283774174785f83fad838e68b436d',
+ 'public.wm_board_activity_notification_read_v1(uuid,uuid)':'305bdb8e62f597f5e79ca65f16daa8d9',
+ 'private.apsyntra_board_activity_on_assignment_v2()':'6e5a78b0a0b3c7323e8232014f5dfd06',
+ 'private.apsyntra_board_activity_on_update_v2()':'e5c57231d58870e9f4b73eb3d07e6a39'
+};
+// Only these three exact registered source bodies use LF where the installed
+// routine stores CRLF. Require the independently matched normalized LF digest;
+// all other signatures continue to require exact raw body MD5.
+const lfOnly={
+ 'private.wm_board_feed_badge_v1(uuid)':'84cf7dcd683c8f6b7649894284c2a86d',
+ 'public.wm_board_subitems_mutate_v2(uuid,uuid,text,uuid,timestamptz,jsonb)':'bea00ab7ecd1f47c20be9919c64c8f16',
+ 'public.wm_board_subitem_update_mutate_v1(uuid,uuid,uuid,text,uuid,text)':'e7d2c37cf7e05eef233c44964cc5eb7f'
+};
+// Exact current live catalog: public signed RPCs have direct authenticated
+// EXECUTE; private helpers and historical seeder remain owner-only.
+const publicPath=new Set([
+ 'public.wm_set_board_cell(uuid,uuid,jsonb)',
+ 'public.wm_set_board_cell_if_current(uuid,uuid,jsonb,jsonb)',
+ 'public.wm_update_board_item(uuid,text,text,uuid,date,text)',
+ 'public.wm_add_board_item(uuid,uuid,text)',
+ 'public.wm_create_board_configured(text,text,jsonb)',
+ 'public.work_board_seed_default_columns(uuid,uuid)'
+]);
+const invoker=new Set([
+ 'private.apsyntra_own_profile_details_actor_v1(uuid)',
+ 'private.apsyntra_board_activity_enabled_v1(uuid,uuid,uuid,text)',
+ 'private.apsyntra_board_activity_inbox_v2(uuid,uuid)'
+]);
+async function verifyBodies(first, expected){
+ for(const [identity,body] of Object.entries(expected)){
+  const r=await first(`select md5(prosrc) body,md5(replace(prosrc,E'\\r\\n',E'\\n')) lf,
+   proowner::regrole::text owner,proacl::text acl,prosecdef secdef,proconfig config from pg_proc where oid=to_regprocedure($1)`,[identity]);
+  assert.ok(r,'Missing exact installed prerequisite: '+identity);
+  if(Object.hasOwn(lfOnly,identity))assert.equal(r.lf,lfOnly[identity],'Exact registered LF body: '+identity);
+  else assert.equal(r.body,body,'Exact installed raw body: '+identity);
+  const signed=identity.startsWith('public.')&&!identity.startsWith('public.work_board_seed_default_columns(');
+  assert.equal(r.owner,'postgres',identity);
+  assert.equal(r.acl,signed?'{postgres=X/postgres,authenticated=X/postgres}':'{postgres=X/postgres}',identity);
+  assert.equal(r.secdef,!invoker.has(identity),identity);
+  assert.deepEqual(r.config,publicPath.has(identity)?['search_path=public']:['search_path=""'],identity);
+ }
+}
+export async function verifyNotificationCatalog({first,sql}){
+ await verifyBodies(first,notifications);
+ for(const [table,name,action,body,def] of [
+  ['public.work_board_items','apsyntra_board_activity_on_assignment_v2','AFTER INSERT OR UPDATE OF assignee_id','6e5a78b0a0b3c7323e8232014f5dfd06','6368f1890757f24ba59bbf8bcbfb4d41'],
+  ['public.work_board_item_updates','apsyntra_board_activity_on_update_v2','AFTER INSERT','e5c57231d58870e9f4b73eb3d07e6a39','5b852509773c7aef84e1ccf4b2c54c46']
+ ]){
+  const r=await first(`select pg_get_triggerdef(t.oid) trigger, t.tgenabled enabled,md5(p.prosrc) body,
+  md5(pg_get_functiondef(p.oid)) def,p.proowner::regrole::text owner,p.proacl::text acl,p.prosecdef secdef,p.proconfig config
+  from pg_trigger t join pg_proc p on p.oid=t.tgfoid where t.tgrelid=$1::regclass and t.tgname=$2 and not t.tgisinternal`,[table,name]);
+  assert.deepEqual(r,{trigger:`CREATE TRIGGER ${name} ${action} ON ${table} FOR EACH ROW EXECUTE FUNCTION private.${name}()`,enabled:'O',body,def,owner:'postgres',acl:'{postgres=X/postgres}',secdef:true,config:['search_path=""']});
+ }
+ const privateTables=(await sql(`select relname,relrowsecurity rls,has_table_privilege('authenticated',c.oid,'SELECT') auth_read,
+  has_table_privilege('anon',c.oid,'SELECT') anon_read from pg_class c join pg_namespace n on n.oid=c.relnamespace
+  where n.nspname='private' and relname in ('apsyntra_board_activity_notifications_v1','apsyntra_board_desktop_preferences_v1','apsyntra_board_mention_mutes','apsyntra_board_mention_preferences') order by relname`)).rows;
+ assert.equal(privateTables.length,4);assert.ok(privateTables.every(r=>r.rls&&!r.auth_read&&!r.anon_read));
+}
+export async function verifySourceFiles(){
+ for(const [path,hash] of sources){
+  const bytes=await readFile(path);assert.equal(createHash('sha256').update(bytes).digest('hex'),hash,path);
+ }
+}
+export async function installNotificationSources(ctx){
+ const {first,sql}=ctx;
+ await verifyBodies(first,prerequisites);
+ for(const relation of ['public.profiles','public.workspace_members','public.work_boards','public.work_board_items','public.work_board_item_updates','private.wm_board_update_replies_v1','private.wm_board_update_reactions_v1','private.wm_board_update_mentions_v1','private.wm_board_discussion_mentions_v1','private.wm_board_discussion_posts_v1','private.wm_board_discussion_replies_v1','private.wm_board_item_feed_preferences_v1','private.wm_board_feed_preferences_v1','private.wm_board_main_grants','private.wm_board_subitems_v1','private.wm_board_subitem_updates_v1','private.apsyntra_employee_job_titles','private.tt_employee_departments','private.apsyntra_org_team_members','private.apsyntra_org_teams']){
+  assert.equal((await first('select to_regclass($1) is not null present',[relation])).present,true,'Missing real prerequisite '+relation);
+ }
+ for(const [path,hash] of sources){
+  const bytes=await readFile(path);assert.equal(createHash('sha256').update(bytes).digest('hex'),hash,path);
+  await sql(bytes.toString('utf8'));
+ }
+ await sql("notify pgrst,'reload schema'");
+ await verifyNotificationCatalog(ctx);
+ console.log('NOTIFICATIONS19_EXACT_REGISTERED_SOURCE_PASS sources=4 native_prerequisites='+Object.keys(prerequisites).length);
+}
+export async function notificationSnapshot({first}){
+ return first(`select
+ (select md5(coalesce(jsonb_agg(to_jsonb(x) order by id)::text,'[]')) from private.apsyntra_board_activity_notifications_v1 x) notifications,
+ (select md5(coalesce(jsonb_agg(to_jsonb(x) order by workspace_id,user_id)::text,'[]')) from private.apsyntra_board_desktop_preferences_v1 x) activity_preferences,
+ (select md5(coalesce(jsonb_agg(to_jsonb(x) order by workspace_id,user_id)::text,'[]')) from private.apsyntra_board_mention_preferences x) mention_preferences,
+ (select md5(coalesce(jsonb_agg(to_jsonb(x) order by workspace_id,user_id,board_id)::text,'[]')) from private.apsyntra_board_mention_mutes x) mutes,
+ (select md5(coalesce(jsonb_agg(to_jsonb(x) order by actor_id,item_id)::text,'[]')) from private.wm_board_item_feed_preferences_v1 x) subscriptions,
+ (select md5(coalesce(jsonb_agg(to_jsonb(x) order by id)::text,'[]')) from public.work_board_item_updates x) updates,
+ (select md5(coalesce(jsonb_agg(to_jsonb(x) order by id)::text,'[]')) from private.wm_board_subitems_v1 x) subitems,
+ (select md5(coalesce(jsonb_agg(to_jsonb(x) order by id)::text,'[]')) from private.wm_board_subitem_updates_v1 x) subitem_updates`);
+}
+export async function checkNotificationArm(ctx,arm){
+ const {first,sql,actor,rpc,expect,request,ws}=ctx;
+ await verifyNotificationCatalog(ctx);
+ const owner=await actor('notification-owner-'+arm,{role:'admin'});
+ const editor=await actor('notification-editor-'+arm,{role:'employee'});
+ const follower=await actor('notification-follower-'+arm,{role:'employee'});
+ const viewer=await actor('notification-viewer-'+arm,{role:'viewer'});
+ const foreign=await actor('notification-foreign-'+arm,{member:false});
+ const revoked=await actor('notification-revoked-'+arm,{role:'employee'});
+ const board=expect(await rpc(owner,'wm_create_board_configured',{p_name:'Notification '+arm+' '+randomUUID(),p_description:'Disposable real signed test',p_columns:[{name:'Custom People fixture',data_type:'people',config:{}}]}));
+ const group=(await first('select id from public.work_board_groups where board_id=$1 order by position limit 1',[board])).id;
+ // Same private disposable membership fixture pattern as certified primary test.
+ // Every exercised write/read uses the signed actor; no modified Auth/RLS function.
+ for(const [person,role] of [[editor,'editor'],[follower,'viewer'],[viewer,'viewer'],[revoked,'editor']])await sql('insert into public.work_board_members(board_id,user_id,role,added_by) values($1,$2,$3,$4)',[board,person.id,role,owner.id]);
+ const item=expect(await rpc(owner,'wm_add_board_item',{p_board_id:board,p_group_id:group,p_title:'Owned notification item'}));
+ const custom=(await first("select id from public.work_board_columns where board_id=$1 and name='Custom People fixture' and system_key is null",[board])).id;
+ const getPref=async person=>expect(await rpc(person,'apsyntra_own_board_desktop_preferences_v1',{p_workspace_id:ws}));
+ const setPref=async(person,changes)=>{
+  const prev=await getPref(person),next={...prev.activity,...changes};
+  const out=expect(await rpc(person,'apsyntra_own_board_activity_preferences_set_v2',{p_workspace_id:ws,p_expected_revision:prev.revision,p_own_reply:next.own_reply,p_thread_reply:next.thread_reply,p_reactions:next.reactions,p_owned:next.owned,p_subscribed:next.subscribed,p_assigned:next.assigned}));
+  assert.deepEqual(out.activity,next);assert.equal(Number(out.revision),Number(prev.revision)+1);assert.deepEqual(await getPref(person),out);
+ };
+ for(const p of [owner,editor,follower]){const r=await getPref(p);assert.equal(r.activity.owned,false);assert.equal(r.activity.subscribed,false);assert.equal(r.activity.assigned,false);}
+ const eventRows=async()=> (await sql('select id,recipient_id,actor_id,item_id,kind,update_id::text,reply_id,read_at::text,event_key from private.apsyntra_board_activity_notifications_v1 where board_id=$1 order by created_at,id',[board])).rows;
+ const assertEvents=async n=>assert.equal((await eventRows()).length,n);
+ const itemSnapshot=()=>first('select id,title,status,assignee_id,due_date::text,notes from public.work_board_items where id=$1',[item]);
+ // Canonical native item assignment API takes UUID directly (distinct from legacy cell setter).
+ const assign=async value=>{
+  const prev=await itemSnapshot();
+  const args={p_item_id:item,p_title:prev.title,p_status:prev.status,p_assignee_id:value,p_due_date:prev.due_date,p_notes:prev.notes};
+  assert.equal(expect(await rpc(editor,'wm_update_board_item',args),204),null);
+  assert.deepEqual(await itemSnapshot(),{...prev,assignee_id:value});
+ };
+ await assign(owner.id);await assertEvents(0);await assign(null);
+ await setPref(owner,{owned:true,assigned:true});
+ await setPref(editor,{assigned:true});
+ await setPref(follower,{subscribed:true});
+ await assign(owner.id);await assertEvents(1);
+ const assigned=(await eventRows())[0];
+ assert.equal(assigned.recipient_id,owner.id);assert.equal(assigned.actor_id,editor.id);assert.equal(assigned.item_id,item);
+ assert.equal(assigned.kind,'assigned');assert.equal(assigned.update_id,null);assert.equal(assigned.reply_id,null);
+ await assign(owner.id);await assertEvents(1);await assign(null);await assign(editor.id);await assign(null);await assertEvents(1);
+ // Modern People cells remain independent of the canonical parent assignment.
+ const writeCell=async(useCAS,value,expected=null)=>expect(await rpc(editor,useCAS?'wm_set_board_cell_if_current':'wm_set_board_cell',{p_item_id:item,p_column_id:custom,p_value:value,...(useCAS?{p_expected_value:expected}:{})}),204);
+ await writeCell(false,[owner.id]);await writeCell(true,[follower.id],[owner.id]);
+ assert.deepEqual((await first('select value from public.work_board_item_values where item_id=$1 and column_id=$2',[item,custom])).value,[follower.id]);
+ const beforeStale=await notificationSnapshot(ctx);
+ const beforeStaleItem=await itemSnapshot();
+ const beforeStaleCell=await first('select to_jsonb(v) value from public.work_board_item_values v where item_id=$1 and column_id=$2',[item,custom]);
+ const beforeStaleEvents=await first('select count(*)::text n from public.work_board_events where board_id=$1',[board]);
+ const stale=await rpc(editor,'wm_set_board_cell_if_current',{p_item_id:item,p_column_id:custom,p_value:[owner.id],p_expected_value:[owner.id]});
+ assert.equal(stale.status,409);assert.equal(stale.body?.code,'PT409');assert.deepEqual(await notificationSnapshot(ctx),beforeStale);
+ assert.deepEqual(await itemSnapshot(),beforeStaleItem);
+ assert.deepEqual(await first('select to_jsonb(v) value from public.work_board_item_values v where item_id=$1 and column_id=$2',[item,custom]),beforeStaleCell);
+ assert.deepEqual(await first('select count(*)::text n from public.work_board_events where board_id=$1',[board]),beforeStaleEvents);
+ await assertEvents(1);
+ const mention=async (person)=>expect(await rpc(person,'apsyntra_own_board_mention_preferences_v1',{p_workspace_id:ws,p_board_id:board,p_after_board_id:null}));
+ const mute=async enabled=>{
+  const before=await mention(owner);
+  const out=expect(await rpc(owner,'apsyntra_own_board_mention_preferences_set_v1',{p_workspace_id:ws,p_expected_revision:before.revision,p_enabled:enabled,p_board_id:board}));
+  assert.equal(Number(out.revision),Number(before.revision)+1);assert.equal(out.boardMuted,!enabled);
+ };
+ const inbox=async (p,version='v4')=>expect(await rpc(p,'wm_board_update_inbox_'+version,{p_workspace_id:ws}));
+ const visible=async (p,version='v4')=>(await inbox(p,version)).activities.items.filter(e=>e.boardId===board);
+ await mute(false);assert.equal((await visible(owner)).length,0);
+ await assign(owner.id);await assign(null);await assertEvents(1);
+ await mute(true);assert.equal((await visible(owner)).length,1);
+ await setPref(owner,{assigned:false});await assign(owner.id);await assign(null);await assertEvents(1);
+ await setPref(owner,{assigned:true});
+ // Subitems are deliberately separate native storage and must not generate parent notification rows.
+ const subArgs={p_board_id:board,p_parent_id:item,p_action:'create',p_id:null,p_expected_updated_at:null,p_patch:{title:'Native subitem fixture',owner_id:owner.id}};
+ expect(await rpc(editor,'wm_board_subitems_mutate_v2',subArgs));
+ const sub=await first("select id,updated_at::text rev from private.wm_board_subitems_v1 where parent_id=$1 and title='Native subitem fixture'",[item]);
+ assert.ok(sub?.id);
+ expect(await rpc(editor,'wm_board_subitems_mutate_v2',{...subArgs,p_action:'update',p_id:sub.id,p_expected_updated_at:sub.rev,p_patch:{title:'Updated subitem fixture',owner_id:follower.id}}));
+ expect(await rpc(editor,'wm_board_subitem_update_mutate_v1',{p_board_id:board,p_parent_id:item,p_subitem_id:sub.id,p_action:'post',p_update_id:null,p_body:'Subitem update fixture'}));
+ assert.equal((await first('select owner_id from private.wm_board_subitems_v1 where id=$1',[sub.id])).owner_id,follower.id);
+ assert.equal(Number((await first('select count(*) n from private.wm_board_subitem_updates_v1 where subitem_id=$1',[sub.id])).n),1);
+ await assertEvents(1);
+ const subscribe=async flag=>{
+  const r=expect(await rpc(follower,'wm_board_item_feed_subscription_v1',{p_workspace_id:ws,p_board_id:board,p_item_id:item,p_subscribed:flag}));
+  assert.equal(r.subscribed,flag);
+ };
+ const postArgs=()=>({p_board_id:board,p_item_id:item,p_request_id:randomUUID(),p_body:'Signed update '+randomUUID(),p_rich_content:null,p_files:[],p_recipients:[]});
+ await subscribe(true);
+ const a=postArgs(),posted=expect(await rpc(editor,'wm_board_update_post_mentions_v1',a)),again=expect(await rpc(editor,'wm_board_update_post_mentions_v1',a));
+ assert.equal(posted.id,again.id);assert.equal(Number((await first('select count(*) n from public.work_board_item_updates where board_id=$1 and client_request_id=$2',[board,a.p_request_id])).n),1);
+ await assertEvents(3);
+ const actual=(await eventRows()).filter(e=>e.update_id===posted.id).map(e=>[e.kind,e.recipient_id,e.actor_id]).sort();
+ assert.deepEqual(actual,[['owned',owner.id,editor.id],['subscribed',follower.id,editor.id]]);
+ await subscribe(false);
+ const next=expect(await rpc(editor,'wm_board_update_post_mentions_v1',postArgs()));
+ await assertEvents(4);
+ assert.deepEqual((await eventRows()).filter(e=>e.update_id===next.id).map(e=>[e.kind,e.recipient_id]),[['owned',owner.id]]);
+ const own=await visible(owner),subscribed=await visible(follower);
+ assert.deepEqual(own.map(e=>e.id).sort(),(await eventRows()).filter(e=>e.recipient_id===owner.id).map(e=>e.id).sort());
+ assert.equal(subscribed.length,1);assert.equal(subscribed[0].kind,'subscribed');assert.equal(subscribed[0].updateId,posted.id);
+ assert.equal(own.find(e=>e.id===assigned.id).updateId,null);
+ assert.deepEqual(await visible(owner,'v3'),[]);assert.deepEqual(await visible(follower,'v3'),[]);
+ const {desktopObservedAt:_a,activities:_b,...v3}=await inbox(owner,'v3');
+ const {desktopObservedAt:_c,activities:_d,...v4}=await inbox(owner);
+ assert.deepEqual(v4,v3,'v4 changed preexisting non-activity projections');
+ assert.deepEqual(await visible(viewer),[]);assert.deepEqual(await visible(editor),[]);
+ const beforeDenied=await notificationSnapshot(ctx);
+ expect(await request('/auth/v1/logout?scope=global',{token:revoked.token,method:'POST'}),[200,204]);
+ for(const p of [null,foreign,revoked]){
+  const denied=await rpc(p,'wm_board_update_inbox_v4',{p_workspace_id:ws});
+  assert.ok([401,403,404].includes(denied.status),JSON.stringify({status:denied.status,code:denied.body?.code}));
+ }
+ for(const p of [null,foreign,viewer,revoked]){
+  const denied=await rpc(p,'wm_board_activity_notification_read_v1',{p_workspace_id:ws,p_id:assigned.id});
+  assert.ok([401,403,404].includes(denied.status));
+ }
+ for(const p of [null,foreign,viewer,revoked]){
+  const deniedPost=await rpc(p,'wm_board_update_post_mentions_v1',postArgs());assert.ok([401,403,404].includes(deniedPost.status));
+  const deniedSub=await rpc(p,'wm_board_subitem_update_mutate_v1',{p_board_id:board,p_parent_id:item,p_subitem_id:sub.id,p_action:'post',p_update_id:null,p_body:'Unauthorized subitem update'});assert.ok([401,403,404].includes(deniedSub.status));
+ }
+ assert.deepEqual(await notificationSnapshot(ctx),beforeDenied);
+ const read=expect(await rpc(owner,'wm_board_activity_notification_read_v1',{p_workspace_id:ws,p_id:assigned.id}));assert.equal(read,assigned.id);
+ assert.ok((await visible(owner)).find(e=>e.id===assigned.id).readAt);
+ // Expose the existing legacy system Assignee mismatch, separate from actual supported canonical item-assignment.
+ // Existing owner-only historical seeding helper runs ONLY against this separate disposable signed-created Board.
+ const legacyBoard=expect(await rpc(owner,'wm_create_board_configured',{p_name:'Legacy assignment '+arm+' '+randomUUID(),p_description:'Disposable legacy fixture',p_columns:[]}));
+ const legacyGroup=(await first('select id from public.work_board_groups where board_id=$1 order by position limit 1',[legacyBoard])).id;
+ await sql("insert into public.work_board_members(board_id,user_id,role,added_by) values($1,$2,'editor',$3)",[legacyBoard,editor.id,owner.id]);
+ const legacyItem=expect(await rpc(owner,'wm_add_board_item',{p_board_id:legacyBoard,p_group_id:legacyGroup,p_title:'Legacy system Assignee fixture'}));
+ await sql('select public.work_board_seed_default_columns($1,$2)',[legacyBoard,owner.id]);
+ const legacyColumn=await first("select id,data_type,system_key from public.work_board_columns where board_id=$1 and system_key='assignee'",[legacyBoard]);
+ assert.equal(legacyColumn.data_type,'people');
+ const legacyState=async()=>first("select md5(to_jsonb(i)::text) item,(select count(*)::text from public.work_board_events where board_id=$2) events,(select count(*)::text from private.apsyntra_board_activity_notifications_v1 where board_id=$2) notifications from public.work_board_items i where i.id=$1",[legacyItem,legacyBoard]);
+ const initialLegacy=await legacyState();
+ for(const cas of [false,true]){
+  const r=await rpc(editor,cas?'wm_set_board_cell_if_current':'wm_set_board_cell',{p_item_id:legacyItem,p_column_id:legacyColumn.id,p_value:owner.id,...(cas?{p_expected_value:null}:{})});
+  assert.equal(r.status,400,'Legacy system assignment expected existing baseline cast failure, investigate any difference');
+  assert.equal(r.body?.code,'22P02','Legacy system assignment exact existing SQLSTATE, not access-policy denial');
+  assert.match(r.body?.message||'',/invalid input syntax for type uuid/);
+  assert.deepEqual(await legacyState(),initialLegacy);
+ }
+ console.log('NOTIFICATIONS19_ARM_PASS',arm,JSON.stringify({canonicalAssignment:1,ownerUpdates:2,subscriberUpdates:1,duplicateEvents:0,customPeopleNativeAndCAS:true,staleCAS:'PT409',legacySystemAssignmentBaselineFailure:'22P02',subitemScopeIsolated:true,readAndDenied:true}));
+ return {canonicalAssignment:1,ownerUpdates:2,subscriberUpdates:1,customPeopleNativeAndCAS:true,legacySystemAssignmentBaselineFailure:'22P02'};
+}
