@@ -7,6 +7,7 @@ on:
       - 'scripts/fixtures/board-import-row-core/prepare-script.mjs'
       - 'scripts/fixtures/board-import-row-core/row-receipt-core.sql'
       - 'scripts/fixtures/board-import-row-core/verify-core.mjs'
+      - 'scripts/fixtures/board-import-row-core/verify-advanced.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,6 +37,7 @@ jobs:
           node --check scripts/board-match-position-01-signed.mjs
           node --check scripts/fixtures/board-match-position-01/verify-match-modes.mjs
           node --check scripts/fixtures/board-import-row-core/verify-core.mjs
+          node --check scripts/fixtures/board-import-row-core/verify-advanced.mjs
           node scripts/fixtures/board-import-row-core/prepare-script.mjs
           node --check scripts/.board-import-row-core-generated.mjs
           node --input-type=module <<'NODE'

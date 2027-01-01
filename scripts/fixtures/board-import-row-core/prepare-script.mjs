@@ -10,5 +10,5 @@ const marker='}finally{await db.end();}';
 const text=source.toString('utf8');
 assert.equal(text.split(marker).length,2);
 const append=` const {verifyCore}=await import('./fixtures/board-import-row-core/verify-core.mjs');
- await verifyCore({ctx,ws,request,sha,readFile,verifyMatchModes,fixed,pair,rows,aclSnapshot,indexes,dbDeadlocks,verifyBoardStorageDependencyCatalog,unchangedBodies});\n`;
+ await verifyCore({ctx,ws,request,sha,readFile,verifyMatchModes,fixed,pair,rows,aclSnapshot,indexes,dbDeadlocks,verifyBoardStorageDependencyCatalog,unchangedBodies});\n const {verifyAdvanced}=await import('./fixtures/board-import-row-core/verify-advanced.mjs');\n await verifyAdvanced({ctx,ws,api,anon,dbUrl,Client,sha,aclSnapshot,dbDeadlocks});\n`;
 await writeFile('scripts/.board-import-row-core-generated.mjs',text.replace(marker,append+marker),{flag:'wx'});
