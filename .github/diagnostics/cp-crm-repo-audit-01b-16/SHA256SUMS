@@ -1,0 +1,5 @@
+b48b394de846f2c62e9ada6a724457a7d71ef43f999b01577dfb1100816ede65  .github/diagnostics/cp-crm-repo-audit-01b-16/board-type-validator-acl.sql
+4c1bd024493a126ff85abecf8d9e2e0a4b50927be8f2d63e9eb6ead570539a94  .github/diagnostics/cp-crm-repo-audit-01b-16/board-type-validator-rollback.sql
+ea114a79e403fcf78bfeb7d2b2298fba289bad61339e902332893a447f391ff8  .github/diagnostics/cp-crm-repo-audit-01b-16/forward-replay-proposed.json
+23a1b429e9d57874008e179592c767db690c9d0576ab1faa9e05ed0f0cf2392c  .github/diagnostics/cp-crm-repo-audit-01b-16/signed-acceptance.mjs
+38220cd07e6e9a2b757bfe7e69ccdb7ae923b8af39cab92aea7029404bfb19d7  .github/diagnostics/cp-crm-repo-audit-01b-16/team-typed-catalog-expected.json
