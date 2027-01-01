@@ -1,0 +1,70 @@
+name: CP-FRT-02B.1 selective plan history attribution (diagnostic only)
+on:
+  push:
+    branches:
+      - diagnostics/frt02b1-selective-plan-20270101
+    paths:
+      - '.github/workflows/cp-frt-02b1-selective-plan-diagnostic.yml'
+      - 'diagnostics/frt02b1-selective-plan/**'
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    if: github.repository == 'wass-psti/APSYNTRACRM' && github.ref == 'refs/heads/diagnostics/frt02b1-selective-plan-20270101'
+    name: Disposable PostgreSQL 17 selective default/custom/generic attribution
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify approved base, nine paths and exact source fingerprints
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 28abeb023027bd789df421173a4e1a09ec7b6fa0
+          candidate='diagnostics/frt02b1-selective-plan'
+          expected="$(printf '%s\n' '.github/workflows/cp-frt-02b1-selective-plan-diagnostic.yml' "$candidate/01-disposable-baseline.sql" "$candidate/04-disposable-rollback-check.sql" "$candidate/DIAGNOSTIC.sha256" "$candidate/DEPENDENCIES.sha256" "$candidate/cp-frt-register-shared-02b1-CANDIDATE.sql" "$candidate/cp-frt-register-shared-02b1-ROLLBACK.sql" "$candidate/selective-plan-attribution.sql" "$candidate/run-selective-plan-attribution.sh" | sort)"
+          test "$(git diff-tree --no-commit-id --name-only -r HEAD | sort)" = "$expected"
+          sha256sum --check "$candidate/DEPENDENCIES.sha256"
+          (cd "$candidate" && sha256sum --check DIAGNOSTIC.sha256)
+          bash -n "$candidate/run-selective-plan-attribution.sh"
+      - name: Prepare same pinned PostgreSQL 17 image as original diagnostic
+        shell: bash
+        run: |
+          set -euo pipefail
+          image='postgres@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57'
+          docker pull "$image"
+          docker tag "$image" postgres:17
+          docker image inspect postgres:17 --format '{{.Id}} {{.RepoDigests}}'
+      - name: Run counterbalanced fresh/warmed/asymmetric and nested plan attribution
+        shell: bash
+        run: |
+          set -euo pipefail
+          candidate="$PWD/diagnostics/frt02b1-selective-plan"
+          mkdir -p "$RUNNER_TEMP/frt02b1-selective-plan"
+          {
+            echo 'FRT_02B1_CANDIDATE_HOST_BEFORE'
+            date -u
+            nproc
+            lscpu | grep -E '^(CPU\(s\)|Model name|Virtualization|Hypervisor vendor|Thread\(s\) per core):' || true
+            cat /sys/fs/cgroup/cpu.stat /proc/loadavg 2>/dev/null || true
+            status=0
+            bash "$candidate/run-selective-plan-attribution.sh" "$candidate" || status=$?
+            echo 'FRT_02B1_CANDIDATE_HOST_AFTER'
+            date -u
+            cat /sys/fs/cgroup/cpu.stat /proc/loadavg 2>/dev/null || true
+            exit "$status"
+          } 2>&1 | tee "$RUNNER_TEMP/frt02b1-selective-plan/attribution.log"
+      - name: Preserve every diagnostic log including failures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: frt02b1-selective-plan-attribution
+          path: ${{ runner.temp }}/frt02b1-selective-plan/attribution.log
+          if-no-files-found: warn
+          retention-days: 7
