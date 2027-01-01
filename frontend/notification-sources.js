@@ -423,7 +423,7 @@ export function createNotificationSources({
     });
   }
   async function loadBoardMentions(){
-    current();let inbox,reminders=null,feedBadge=null,combined,desktopMeta={};
+    current();let inbox,reminders=null,feedBadge=null,combined,desktopMeta={},activities=null;
     try{
       combined=await api.rpc('wm_board_update_inbox_v3',{p_workspace_id:workspaceId});
     }catch(v3Error){
@@ -437,7 +437,7 @@ export function createNotificationSources({
         catch(fallback){if(fallback?.code==='PGRST202'||fallback?.status===404)return null;throw fallback;}
       }
     }
-    if(combined){inbox=combined.mentions;reminders=combined.reminders;feedBadge=normalizeFeedBadge(combined.feedBadge,workspaceId,userId);
+    if(combined){inbox=combined.mentions;reminders=combined.reminders;activities=combined.activities??null;feedBadge=normalizeFeedBadge(combined.feedBadge,workspaceId,userId);
       if(typeof combined.desktopEnabled==='boolean'&&validDate(combined.desktopObservedAt))desktopMeta={desktopEnabled:combined.desktopEnabled,desktopObservedAt:combined.desktopObservedAt};
     }
     current();
@@ -464,8 +464,20 @@ export function createNotificationSources({
       return notification('boards',row.id,{kind:'reminder',title:'Board update reminder',message:row.boardName+' · '+row.itemTitle,createdAt:row.createdAt,isUnread:row.readAt===null,
        href:'#/boards/'+row.boardId+'/items?updateItem='+row.itemId+'&update='+row.updateId,metadata:{boardId:row.boardId,itemId:row.itemId,updateId:row.updateId,boardName:row.boardName,itemTitle:row.itemTitle}});
     });
-    return {items:[...items,...reminderItems].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)).slice(0,50),
-      unreadCount:unread+requireCount(reminders.unread,'Board reminders unread count'),pendingCount:0,...(feedBadge?{feedBadge}:{}),...desktopMeta};
+    let activityItems=[],activityUnread=0;
+    if(activities!==null){
+      if(activities.workspaceId!==workspaceId||activities.userId!==userId||!Array.isArray(activities.items)||activities.items.length>50)throw Error('Board activity inbox scope is invalid.');
+      const titles={own_reply:'Replied to your update',thread_reply:'Replied in a followed thread',reactions:'Reacted to your update'};
+      activityItems=activities.items.map(row=>{
+        if(!Object.hasOwn(titles,row?.kind)||!isWorkspaceId(row.id)||ids.has(row.id)||remindersSeen.has(row.id)||!isWorkspaceId(row.boardId)||!isWorkspaceId(row.itemId)||!(/^[1-9][0-9]{0,18}$/.test(row.updateId||''))||!(row.replyId===null||isWorkspaceId(row.replyId))||!validDate(row.createdAt)||!(row.readAt===null||validDate(row.readAt))||typeof row.boardName!=='string'||typeof row.itemTitle!=='string')throw Error('Invalid Board activity notification.');
+        ids.add(row.id);
+        return notification('boards',row.id,{kind:row.kind,title:titles[row.kind],message:row.boardName+' · '+row.itemTitle,createdAt:row.createdAt,isUnread:row.readAt===null,
+         href:'#/boards/'+row.boardId+'/items?updateItem='+row.itemId+'&update='+row.updateId,metadata:{boardId:row.boardId,itemId:row.itemId,updateId:row.updateId,replyId:row.replyId,boardName:row.boardName,itemTitle:row.itemTitle}});
+      });
+      activityUnread=requireCount(activities.unread,'Board activity unread count');
+    }
+    return {items:[...items,...reminderItems,...activityItems].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)).slice(0,50),
+      unreadCount:unread+requireCount(reminders.unread,'Board reminders unread count')+activityUnread,pendingCount:0,...(feedBadge?{feedBadge}:{}),...desktopMeta};
   }
 
   async function loadTradeLink(){
@@ -582,7 +594,7 @@ export function createNotificationSources({
       if (receipt !== item.sourceId) throw new Error("FuelTrans receipt mismatch.");
     } else if (item.source === 'boards') {
       if(!isWorkspaceId(item.sourceId))throw Error('Invalid mention receipt reference.');
-      receipt=await api.rpc(item.kind==='reminder'?'wm_board_update_reminder_read_v1':'wm_board_update_mention_read_v1',{p_workspace_id:workspaceId,p_id:item.sourceId},{retryUnauthorized:false});
+      receipt=await api.rpc(item.kind==='reminder'?'wm_board_update_reminder_read_v1':['own_reply','thread_reply','reactions'].includes(item.kind)?'wm_board_activity_notification_read_v1':'wm_board_update_mention_read_v1',{p_workspace_id:workspaceId,p_id:item.sourceId},{retryUnauthorized:false});
       if(receipt!==item.sourceId)throw Error('Board mention receipt mismatch.');
     } else if (item.source === 'tradelink') {
       throw new Error('TradeLink approvals are action-required items and do not have an unread state.');

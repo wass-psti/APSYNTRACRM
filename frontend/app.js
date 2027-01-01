@@ -4892,9 +4892,9 @@ function openTimeTrackerView(view){
  location.hash='#/time-tracker/'+view;
 }
 function openUnifiedNotification(item){
- if(item?.source==='boards'&&item.kind==='reminder'&&validUuid(item.metadata?.boardId)&&validUuid(item.metadata?.itemId)&&validUuid(item.sourceId)&&/^[1-9][0-9]{0,18}$/.test(item.metadata?.updateId||'')){
+ if(item?.source==='boards'&&['reminder','own_reply','thread_reply','reactions'].includes(item.kind)&&validUuid(item.metadata?.boardId)&&validUuid(item.metadata?.itemId)&&validUuid(item.sourceId)&&/^[1-9][0-9]{0,18}$/.test(item.metadata?.updateId||'')){
   const workspaceId=state.context?.workspace_id,actor=auth.userId;
-  if(workspaceId&&actor&&item.isUnread)void db.rpc('wm_board_update_reminder_read_v1',{p_workspace_id:workspaceId,p_id:item.sourceId},{retryUnauthorized:false}).then(()=>{if(auth.userId===actor&&state.context?.workspace_id===workspaceId)void notificationHost.refresh();}).catch(()=>{});
+  if(workspaceId&&actor&&item.isUnread)void db.rpc(item.kind==='reminder'?'wm_board_update_reminder_read_v1':'wm_board_activity_notification_read_v1',{p_workspace_id:workspaceId,p_id:item.sourceId},{retryUnauthorized:false}).then(()=>{if(auth.userId===actor&&state.context?.workspace_id===workspaceId)void notificationHost.refresh();}).catch(()=>{});
   const target=boardUpdateLinkHash(item.metadata.boardId,item.metadata.itemId,item.metadata.updateId);
   if(location.hash===target)void onRoute().catch(error=>notice(error));else location.hash=target;
   return;
@@ -19079,6 +19079,8 @@ async function action(name,button){
       read:()=>call('apsyntra_own_board_desktop_preferences_v1',{p_workspace_id:workspaceId},true),
       save:(revision,enabled)=>call('apsyntra_own_board_desktop_preferences_set_v1',{p_workspace_id:workspaceId,p_expected_revision:revision,p_enabled:enabled})
      },
+     activity:{save:(revision,values)=>call('apsyntra_own_board_activity_preferences_set_v1',{p_workspace_id:workspaceId,p_expected_revision:revision,p_own_reply:values.own_reply,p_thread_reply:values.thread_reply,p_reactions:values.reactions})},
+     bulk:(mentionRevision,activityRevision,enabled)=>call('apsyntra_own_board_notification_bulk_v1',{p_workspace_id:workspaceId,p_mention_revision:mentionRevision,p_activity_revision:activityRevision,p_enabled:enabled}),
      afterSave:()=>{if(authorized())void notificationHost.refresh({queueCurrent:true});}
     },
     region:{
