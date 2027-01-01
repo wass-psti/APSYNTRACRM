@@ -79,14 +79,16 @@ async function check(page){
     async function attempt(fn){try{return await fn()}catch(e){return {error:e.message}}}
     const baseline=await attempt(async()=>shape(await window.reference.parseImportFile(window.workbook,{rawRows:true})));
     const wasm=await attempt(async()=>shape(JSON.parse(window.extract(window.pilot,new Uint8Array(await window.workbook.arrayBuffer())))));
+    let edgeMemory=0;
     const edge=await attempt(async()=>{
       const r=await fetch(window.edgeUrl,{method:'POST',body:await window.workbook.arrayBuffer()});
       if(r.status!==200&&r.status!==413)throw Error('Edge HTTP '+r.status);
+      edgeMemory=Number(r.headers.get('x-wasm-memory'));
       return shape(await r.json());
     });
     // Verify the actual existing non-raw parser too.
     const existingSections=await attempt(async()=>({sheets:(await window.reference.parseImportFile(window.workbook,{rawRows:false})).sheets}));
-    return {baseline,wasm,edge,existingSections};
+    return {baseline,wasm,edge,existingSections,browserMemory:window.pilot.exports.memory.buffer.byteLength,edgeMemory};
   });
 }
 let parityFailures=0,resourcePass=true,latencyPass=true,stabilityPass=true;
@@ -104,7 +106,9 @@ try{
         const wasm=same(x.baseline,x.wasm),worker=same(x.baseline,x.edge),sectionParity=same(sections,x.existingSections);
         const passed=wasm&&worker&&baselineExpected&&sectionParity;
         if(!passed)parityFailures++;
-        report('CERT CASE',{file,passed,baselineExpected,wasm,worker,sectionParity,baselineError:x.baseline.error,wasmError:x.wasm.error,edgeError:x.edge.error});
+        const memoryPass=x.browserMemory<=128*mib&&x.edgeMemory<=128*mib;
+        resourcePass&&=memoryPass;
+        report('CERT CASE',{file,passed,baselineExpected,wasm,worker,sectionParity,memoryPass,browserMemory:x.browserMemory,edgeMemory:x.edgeMemory,baselineError:x.baseline.error,wasmError:x.wasm.error,edgeError:x.edge.error});
       }catch(e){parityFailures++;report('CERT CASE',{file,passed:false,harnessError:String(e).slice(0,400)})}
     }
   }finally{await browser.close()}

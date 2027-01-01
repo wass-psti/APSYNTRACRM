@@ -68,3 +68,27 @@ bad=bytearray(stored);bad[offset+14]^=1
 bad=bytearray(stored);bad[offset+30]^=1
 (f.ROOT/"reject-local-name.xlsx").write_bytes(bad)
 print("CERT FIXTURES",len(list(f.ROOT.glob("*.xlsx"))))
+# Exact accepted archive budgets, using unreferenced padding to isolate limits.
+with ZipFile(f.ROOT/"stored-reference.xlsx") as base:
+    entries=[(info.filename,base.read(info)) for info in base.infolist()]
+    total=sum(len(data) for _,data in entries)
+    count=len(entries)
+rewrite("capacity-24mib-expanded",extra=[("padding.xml",b"x"*(24*1024*1024-total))])
+rewrite("capacity-300-zip-entries",extra=[(f"padding{i}.xml",b"") for i in range(300-count)])
+def stored_budget(path,pad):
+    with ZipFile(path,"w",ZIP_STORED) as out:
+        for name,data in entries:out.writestr(name,data)
+        out.writestr("padding.xml",b"x"*pad)
+exact=f.ROOT/"capacity-8mib-file.xlsx"
+stored_budget(exact,0)
+padding=8*1024*1024-exact.stat().st_size
+stored_budget(exact,padding)
+assert exact.stat().st_size==8*1024*1024
+print("TOTAL CERT FIXTURES",len(list(f.ROOT.glob("*.xlsx"))))
+# Almost the entire expanded XML budget is actual referenced worksheet data.
+# This is intentionally larger than the 240,000-cell benchmark.
+one("capacity-dense-14000x30",f.dense(14000,30))
+with ZipFile(f.ROOT/"capacity-dense-14000x30.xlsx") as z:
+    expanded=sum(info.file_size for info in z.infolist())
+    assert 23*1024*1024 < expanded <= 24*1024*1024,expanded
+    print("DENSE NEAR CAPACITY EXPANDED BYTES",expanded)

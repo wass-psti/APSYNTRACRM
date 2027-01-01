@@ -2,12 +2,13 @@
 use chrono::{Datelike, Days, NaiveDate};
 use regex::Regex;
 use roxmltree::{Document, Node};
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
+mod zip_validation;
+use zip_validation::Directory;
 use std::{collections::{HashMap, HashSet}, io::{Cursor, Read}, sync::LazyLock};
-use zip::{CompressionMethod, ZipArchive};
+use zip::ZipArchive;
 
 type Result<T> = std::result::Result<T, String>;
-const MAX_FILE: u64 = 8 * 1024 * 1024;
 const MAX_XML: u64 = 24 * 1024 * 1024;
 const MAX_CELL: usize = 131_072;
 const REL_NS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -48,14 +49,18 @@ fn doc(s:&str)->Result<Document<'_>> {
     if DTD.is_match(s){return Err("Workbook XML entity and document declarations are not supported.".into())}
     Document::parse(s).map_err(|_|"Workbook contains invalid XML.".into())
 }
-fn read_xml<R:Read+std::io::Seek>(zip:&mut ZipArchive<R>,name:&str)->Result<String>{
+fn read_xml<R:Read+std::io::Seek>(zip:&mut ZipArchive<R>,directory:&Directory<'_>,name:&str)->Result<String>{
+    directory.validate_local(name)?;
     let entry=zip.by_name(name).map_err(|_|format!("Workbook entry is missing: {name}"))?;
     let size=entry.size();
     if size>MAX_XML{return Err("Workbook ZIP entry exceeds the 24 MB uncompressed limit.".into())}
     let mut data=Vec::with_capacity(size as usize);
-    entry.take(size+1).read_to_end(&mut data).map_err(|_|"XLSX checksum or compression error.".to_string())?;
+    entry.take(size+1).read_to_end(&mut data).map_err(|error|{
+        let message=error.to_string().to_ascii_lowercase();
+        if message.contains("checksum")||message.contains("crc"){String::from("XLSX checksum mismatch.")}else{String::from("XLSX checksum or compression error.")}
+    })?;
     if data.len() as u64!=size{return Err("XLSX entry length does not match.".into())}
-    String::from_utf8(data).map(|s|s.strip_prefix('\u{feff}').unwrap_or(&s).to_string()).map_err(|_|"Workbook contains invalid UTF-8.".into())
+    String::from_utf8(data).map(|mut s|{if s.starts_with('\u{feff}'){s.drain(..3);}s}).map_err(|_|"Workbook contains invalid UTF-8.".into())
 }
 fn date_format(id:u32,custom:&HashMap<u32,String>)->Option<Format>{
     if (14..=17).contains(&id)||(27..=36).contains(&id)||(50..=58).contains(&id){return Some(Format{date:true,time:false})}
@@ -186,28 +191,24 @@ fn sheet(d:&Document<'_>,shared:&[String],dates:&[Option<Format>],mode:bool,name
         }
         if rows.len()>20_070{return Err(format!("Worksheet \"{name}\" exceeds the 20,000-row source limit."))}
     }
-    Ok((!rows.is_empty()).then(||json!({"name":name,"worksheet":name,"entries":rows,"formulaWarnings":warnings})))
+    if rows.is_empty(){return Ok(None)}
+    // Move the row and warning buffers into the result instead of rebuilding
+    // the complete JSON tree at each layer.
+    let mut result=Map::new();
+    result.insert("name".into(),Value::String(name.to_owned()));
+    result.insert("worksheet".into(),Value::String(name.to_owned()));
+    result.insert("entries".into(),Value::Array(rows));
+    result.insert("formulaWarnings".into(),Value::Array(warnings));
+    Ok(Some(Value::Object(result)))
 }
 pub fn extract(bytes:&[u8])->Result<Value>{
-    if bytes.is_empty()||bytes.len() as u64>MAX_FILE{return Err("Choose a nonempty file no larger than 8 MB.".into())}
+    let directory=Directory::parse(bytes)?;
+    if !directory.contains("xl/workbook.xml"){return Err("Not an XLSX workbook.".into())}
     let mut zip=ZipArchive::new(Cursor::new(bytes)).map_err(|_|"Not a supported XLSX ZIP workbook.".to_string())?;
-    if zip.len()>300{return Err("XLSX ZIP directory exceeds the supported workbook limits.".into())}
-    let mut names=HashSet::new();let mut total=0u64;
-    for i in 0..zip.len(){
-        let f=zip.by_index(i).map_err(|_|"Damaged XLSX directory.".to_string())?;
-        let name=f.name().map_err(|_|"Unsafe or duplicate XLSX path.".to_string())?;
-        if name.is_empty()||name.contains("..")||name.starts_with('/')||name.contains('\\')||!names.insert(name.to_string()){return Err("Unsafe or duplicate XLSX path.".into())}
-        if !matches!(f.compression(),CompressionMethod::Stored|CompressionMethod::Deflated){return Err("Unsupported XLSX compression method.".into())}
-        if f.compressed_size()>MAX_FILE{return Err("XLSX compressed entry exceeds the 8 MB input limit.".into())}
-        if f.size()>MAX_XML{return Err("Workbook ZIP entry exceeds the 24 MB uncompressed limit.".into())}
-        total=total.checked_add(f.size()).ok_or("Workbook expands beyond the 24 MB uncompressed XML limit.")?;
-        if total>MAX_XML{return Err("Workbook expands beyond the 24 MB uncompressed XML limit.".into())}
-    }
-    if !names.contains("xl/workbook.xml"){return Err("Not an XLSX workbook.".into())}
-    let wb=read_xml(&mut zip,"xl/workbook.xml")?;let wb=doc(&wb)?;
-    let rel=read_xml(&mut zip,"xl/_rels/workbook.xml.rels")?;let rel=doc(&rel)?;
-    let dates=if names.contains("xl/styles.xml"){let s=read_xml(&mut zip,"xl/styles.xml")?;styles(&doc(&s)?)}else{vec![]};
-    let shared=if names.contains("xl/sharedStrings.xml"){let s=read_xml(&mut zip,"xl/sharedStrings.xml")?;doc(&s)?.descendants().filter(|n|is_tag(*n,"si")).map(|n|rich(Some(n))).collect::<Vec<_>>()}else{vec![]};
+    let wb=read_xml(&mut zip,&directory,"xl/workbook.xml")?;let wb=doc(&wb)?;
+    let rel=read_xml(&mut zip,&directory,"xl/_rels/workbook.xml.rels")?;let rel=doc(&rel)?;
+    let dates=if directory.contains("xl/styles.xml"){let s=read_xml(&mut zip,&directory,"xl/styles.xml")?;styles(&doc(&s)?)}else{vec![]};
+    let shared=if directory.contains("xl/sharedStrings.xml"){let s=read_xml(&mut zip,&directory,"xl/sharedStrings.xml")?;doc(&s)?.descendants().filter(|n|is_tag(*n,"si")).map(|n|rich(Some(n))).collect::<Vec<_>>()}else{vec![]};
     if shared.len()>100_000{return Err("Workbook shared strings exceed limits.".into())}
     let rels:HashMap<_,_>=rel.descendants().filter(|n|is_tag(*n,"Relationship")).map(|n|(n.attribute("Id"),n)).collect();
     let worksheets:Vec<_>=wb.descendants().filter(|n|is_tag(*n,"sheet")).collect();
@@ -224,11 +225,11 @@ pub fn extract(bytes:&[u8])->Result<Value>{
         let lower=path.to_ascii_lowercase();
         if !lower.strip_prefix("xl/worksheets/").is_some_and(|x|x.ends_with(".xml")&&!x.contains('/')&&x.len()>4){return Err("Workbook contains an unexpected worksheet path.".into())}
         let name=ws.attribute("name").filter(|x|!x.is_empty()).map(str::to_string).unwrap_or_else(||format!("Sheet {}",out.len()+1));
-        let xml=read_xml(&mut zip,&path)?;
+        let xml=read_xml(&mut zip,&directory,&path)?;
         if let Some(parsed)=sheet(&doc(&xml)?,&shared,&dates,mode,&name)?{out.push(parsed)}
     }
     if out.is_empty(){return Err("Workbook contains no populated worksheets to import.".into())}
-    Ok(json!(out))
+    Ok(Value::Array(out))
 }
 // Minimal owned-buffer ABI. Used only by the isolated hosted benchmark.
 // Caller owns input and output and frees each exactly once.
@@ -242,7 +243,8 @@ pub unsafe extern "C" fn release(ptr:u32,len:u32){drop(Box::from_raw(std::ptr::s
 #[no_mangle]
 pub unsafe extern "C" fn extract_json(ptr:u32,len:u32)->u64{
     let bytes=std::slice::from_raw_parts(ptr as *const u8,len as usize);
-    let result=match extract(bytes){Ok(sheets)=>json!({"sheets":sheets}),Err(error)=>json!({"error":error})};
+    let mut result=Map::new();
+    match extract(bytes){Ok(sheets)=>{result.insert("sheets".into(),sheets);},Err(error)=>{result.insert("error".into(),Value::String(error));}}
     let output=serde_json::to_vec(&result).unwrap().into_boxed_slice();
     let len=output.len() as u64;let ptr=Box::into_raw(output) as *mut u8 as u64;
     (len<<32)|ptr
