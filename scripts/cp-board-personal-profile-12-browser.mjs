@@ -28,6 +28,11 @@ const sessionSnapshot=()=>({contract:'apsyntra-own-profile-sessions-v1',actorId:
 api.region={read:async()=>structuredClone(region),save:async(revision,next)=>{if(revision!==region.revision)throw Error('Stale preference');if(window.failRegion){window.failRegion=false;throw Error('Test region failure');}window.calls.push('region');region={...next,revision:revision+1};return structuredClone(region);}};
 api.password={change:async(old,next)=>{if(old!=='FixturePassword12'||next!=='FixtureNewPassword34')throw Error('Current password could not be verified.');window.calls.push('password');},recover:async()=>{window.calls.push('recover');return 'Recovery instructions requested.';}};
 api.sessions={read:async()=>sessionSnapshot(),revoke:async(id)=>{if(id!==otherSessionId)throw Error('Forbidden');window.calls.push('revoke-other');sessions=sessions.filter(s=>s.id!==id);return sessionSnapshot();},logoutCurrent:async()=>{window.calls.push('logout-current');}};
+const mutedId='00000000-0000-4000-8000-000000000031';
+let mention={contract:'apsyntra-own-board-mention-preferences-v1',actorId:actor,workspaceId:workspace,boardId:null,mentionsEnabled:true,revision:0,boardMuted:null,mutedBoards:[{id:mutedId,name:'Fixture muted board'}],hasMore:false};
+let desktop={contract:'apsyntra-own-board-desktop-preferences-v1',actorId:actor,workspaceId:workspace,enabled:false,revision:0};
+window.Notification=class {static permission='default';static async requestPermission(){this.permission='granted';return 'granted';}};
+api.notifications={mentions:{read:async()=>structuredClone(mention),save:async(revision,enabled,id)=>{if(revision!==mention.revision)throw Error('Stale');if(window.failNotification){window.failNotification=false;throw Error('Notification save rejected');}window.calls.push('mention');if(id){mention={...mention,revision:revision+1,mutedBoards:[]};return {...mention,boardId:id,boardMuted:false};}mention={...mention,mentionsEnabled:enabled,revision:revision+1};return structuredClone(mention);}},desktop:{read:async()=>structuredClone(desktop),save:async(revision,enabled)=>{if(revision!==desktop.revision)throw Error('Stale');window.calls.push('desktop');desktop={...desktop,enabled,revision:revision+1};return structuredClone(desktop);}},afterSave:()=>window.calls.push('refresh-notifications')};
 let dispose;
 window.openProfile=(own=true)=>{subject=own?actor:'other';const host=document.createElement('div');host.className='aps-board-profile-overlay';document.body.append(host);dispose=mountBoardPersonalProfile(host,{profile:{self:own,id:own?actor:'other',name:own?displayName:'Other Member',role:'owner',crmRole:own?'employee':null,department:'Engineering',email:'sample@example.invalid',avatarPath:photo},actor,workspace,authorized:()=>host.isConnected,api,avatarClient:{signedUrl:async()=>image,save:async()=>({path:photo='new-photo'}),remove:async()=>({path:photo=null})},avatarSaved:()=>{},exploreTeams:()=>window.calls.push('teams'),accountSettings:x=>window.calls.push(x),close:()=>{dispose();host.remove();}})};
 window.openProfile();
@@ -200,6 +205,26 @@ try{
  // Account tabs: signed persistence, search, keyboard, fail-closed and current-password UX.
  const tab=value=>page.locator('[data-bp-action=tab][data-value='+value+']');
  assert.deepEqual((await page.locator('.bp-tabs button').allTextContents()).map(t=>t.trim()),['Personal info','Schedule','Working status','Notifications','Language & region','Password','Session history']);
+ await tab('notifications').click();await visible(page.locator('[data-bp-notification]'));
+ assert.equal(await page.locator('.bp-notifications h3').innerText(),'Notifications');
+ assert.equal(await page.evaluate(()=>window.calls.includes('notifications')),false);
+ const mentionToggle=page.locator('[data-bp-notification]');
+ assert.equal(await mentionToggle.isChecked(),true);
+ await screenshot('notifications');
+ await action('notification-menu').click();await action('notification-bulk').filter({hasText:'Select none'}).click();
+ await page.waitForFunction(()=>!document.querySelector('[data-bp-notification]').checked&&!document.querySelector('[data-bp-notification]').disabled);
+ assert.equal(await page.locator('input[aria-label="Scheduled update reminders — inapp"]').isChecked(),true);
+ assert.equal(await page.locator('input[aria-label="Scheduled update reminders — inapp"]').isDisabled(),true);
+ await action('notification-menu').click();await action('notification-bulk').filter({hasText:'Select all'}).click();
+ await page.waitForFunction(()=>document.querySelector('[data-bp-notification]').checked&&!document.querySelector('[data-bp-notification]').disabled);
+ await page.evaluate(()=>window.failNotification=true);await mentionToggle.click();await page.getByText('Notification save rejected').waitFor();assert.equal(await mentionToggle.isChecked(),true);
+ await action('notification-muted').click();await page.getByText('Fixture muted board',{exact:true}).waitFor();
+ await action('notification-unmute').click();await page.getByText('No personally muted boards.').waitFor();
+ await action('notification-desktop').first().click();await page.getByText('Enabled on this browser',{exact:false}).waitFor();
+ await action('close').click();await page.evaluate(()=>window.openProfile());await tab('notifications').click();await visible(mentionToggle);
+ assert.equal(await mentionToggle.isChecked(),true);await page.getByText('Enabled on this browser',{exact:false}).waitFor();await action('notification-muted').click();await page.getByText('No personally muted boards.').waitFor();
+ await page.setViewportSize({width:390,height:844});await screenshot('notifications-mobile');assert.equal(await page.locator('.bp-body').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);await page.setViewportSize({width:1440,height:900});
+ await action('notification-desktop').filter({hasText:'Disable'}).click();await page.getByText('Off for your account',{exact:false}).waitFor();
  await tab('region').click();await visible(page.getByRole('combobox',{name:'Language'}));
  await screenshot('region');
  const language=page.getByRole('combobox',{name:'Language'});await language.click();await language.fill('Not a language');await page.getByText('No results',{exact:true}).waitFor();await language.fill('Spanish');await page.getByRole('option',{name:'Español'}).waitFor();await language.press('ArrowDown');await language.press('Enter');await page.waitForFunction(()=>document.querySelector('#bp-region-language').value==='Español');
@@ -244,5 +269,5 @@ try{
  assert.equal(await recovery.locator('head link[data-bp-styles]').count(),1);
  assert.deepEqual(recoveryErrors,[]);
  await recovery.close();
- console.log('BOARD_PROFILE_17_BROWSER_PASS');
+ console.log('BOARD_PROFILE_18_BROWSER_PASS');
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}

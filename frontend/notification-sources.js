@@ -423,7 +423,7 @@ export function createNotificationSources({
     });
   }
   async function loadBoardMentions(){
-    current();let inbox,reminders=null,feedBadge=null,combined;
+    current();let inbox,reminders=null,feedBadge=null,combined,desktopMeta={};
     try{
       combined=await api.rpc('wm_board_update_inbox_v3',{p_workspace_id:workspaceId});
     }catch(v3Error){
@@ -437,7 +437,9 @@ export function createNotificationSources({
         catch(fallback){if(fallback?.code==='PGRST202'||fallback?.status===404)return null;throw fallback;}
       }
     }
-    if(combined){inbox=combined.mentions;reminders=combined.reminders;feedBadge=normalizeFeedBadge(combined.feedBadge,workspaceId,userId);}
+    if(combined){inbox=combined.mentions;reminders=combined.reminders;feedBadge=normalizeFeedBadge(combined.feedBadge,workspaceId,userId);
+      if(typeof combined.desktopEnabled==='boolean'&&validDate(combined.desktopObservedAt))desktopMeta={desktopEnabled:combined.desktopEnabled,desktopObservedAt:combined.desktopObservedAt};
+    }
     current();
     if(inbox?.workspaceId!==workspaceId||inbox.userId!==userId||!Array.isArray(inbox.items)||inbox.items.length>50)throw Error('Board mention inbox scope is invalid.');
     const ids=new Set(),items=inbox.items.map(row=>{
@@ -463,7 +465,7 @@ export function createNotificationSources({
        href:'#/boards/'+row.boardId+'/items?updateItem='+row.itemId+'&update='+row.updateId,metadata:{boardId:row.boardId,itemId:row.itemId,updateId:row.updateId,boardName:row.boardName,itemTitle:row.itemTitle}});
     });
     return {items:[...items,...reminderItems].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)).slice(0,50),
-      unreadCount:unread+requireCount(reminders.unread,'Board reminders unread count'),pendingCount:0,...(feedBadge?{feedBadge}:{})};
+      unreadCount:unread+requireCount(reminders.unread,'Board reminders unread count'),pendingCount:0,...(feedBadge?{feedBadge}:{}),...desktopMeta};
   }
 
   async function loadTradeLink(){
@@ -501,6 +503,7 @@ export function createNotificationSources({
           pendingCount: status === "success" ? value.pendingCount : 0,
           countsPartial: status === "success" && value.countsPartial === true,
           ...(source==='boards'&&status==='success'&&value.feedBadge?{feedBadge:value.feedBadge}:{}),
+          ...(source==='boards'&&status==='success'&&typeof value.desktopEnabled==='boolean'?{desktopEnabled:value.desktopEnabled,desktopObservedAt:value.desktopObservedAt}:{}),
           ...(source==='chatroom'&&status==='success'&&Number.isFinite(value.nextMuteExpiryAt)?{nextMuteExpiryAt:value.nextMuteExpiryAt}:{}),
           reason: status === "skipped" ? String(value.reason || "Not available in this workspace.") : "",
         };

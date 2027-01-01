@@ -377,7 +377,7 @@ import {TT_BOARD_GPS_PROJECTION_ENABLED,loadTimeTrackerBoardGps,renderTimeTracke
 import {renderTimeTrackerMainGroup} from './time-tracker-main-group.js';
 import {findTimeTrackerAttendanceBoard,TIMETRACKER_APPLICATION_ROUTE} from './time-tracker-application.js';
 import {projectTimeTrackerNotifications} from './time-tracker-notifications.js?v=cp-crm-notifications-01a6-20261211';
-import {startNotificationHost} from './notification-host.js?v=cp-db-cpu-22-20261226-chatroom-preferences-cp-crm-profile-settings-01d';
+import {startNotificationHost} from './notification-host.js?v=cp-board-profile-notifications-18';
 import {canViewTimeTrackerEmployees} from './time-tracker-application.js';
 import {FUELTRANS_APPLICATION_ROUTE,FUELTRANS_BOARD_ID,fuelTransApplicationHref,parseFuelTransApplicationRoute} from './fueltrans-application-route.js';
 import {openTimeTrackerAddDepartmentModal} from './apps/TimeTracker/time-tracker-add-department-modal.js?v=cp-form-dismissal-01a';
@@ -19040,7 +19040,7 @@ async function action(name,button){
    state.board.board.created_by===creatorId;
   if(!current()||await db.allowed(boardId,'view')!==true||!current())break;
   const {creatorProfileModel}=await import('./board/presentation/creator-profile.js');
-  const {mountBoardPersonalProfile}=await import('./board/presentation/board-personal-profile.js?v=17');
+  const {mountBoardPersonalProfile}=await import('./board/presentation/board-personal-profile.js?v=18');
   if(!current())break;
   const people=normalizeBoardPeople(state.board,{boardId,workspaceId,context:state.context,actorId:userId});
   const profile=creatorProfileModel(state.board,people,state.context);if(!profile)break;
@@ -19073,6 +19073,14 @@ async function action(name,button){
    },
    api:{
     details:profileDetailsApi(userId,workspaceId,authorized),
+    notifications:{
+     mentions:profileMentionPreferencesApi(userId,workspaceId,authorized),
+     desktop:{
+      read:()=>call('apsyntra_own_board_desktop_preferences_v1',{p_workspace_id:workspaceId},true),
+      save:(revision,enabled)=>call('apsyntra_own_board_desktop_preferences_set_v1',{p_workspace_id:workspaceId,p_expected_revision:revision,p_enabled:enabled})
+     },
+     afterSave:()=>{if(authorized())void notificationHost.refresh({queueCurrent:true});}
+    },
     region:{
      read:()=>call('apsyntra_own_profile_region_v1',{p_workspace_id:workspaceId},true),
      save:(revision,values)=>call('apsyntra_own_profile_region_set_v1',{p_workspace_id:workspaceId,p_expected_revision:revision,p_language:values.language,p_timezone:values.timezone,p_hour_cycle:values.hourCycle,p_date_order:values.dateOrder,p_first_day:values.firstDay})
@@ -19119,7 +19127,6 @@ async function action(name,button){
     if(!authorized())return;
     hideModal();openTeams();
    },
-   accountSettings:initialSection=>{if(!authorized())return;hideModal();void openProfileSettings(null,{initialSection});},
    close:()=>{if(modal===view){hideModal();root.querySelector('.mb-title-trigger')?.focus();}}
   });
   const routeChanged=()=>{if(modal===view&&!authorized())hideModal();};
