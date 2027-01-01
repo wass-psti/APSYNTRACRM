@@ -1,15 +1,15 @@
-name: CP-CRM-PERF-02D.26 exact-source paired-only qualification
+name: CP-CRM-PERF-02D.27 bounded causal trace
 on:
   push:
     branches: [diagnostic/cp-crm-perf-02c7-aa-20270101]
-    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml','scripts/cp-crm-02d26-revision-transform.py','scripts/cp-crm-02d26-qualification-attestation.json']
+    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml','scripts/cp-crm-02d27-trace.py','scripts/cp-crm-02d27-summary.py']
 permissions:
   contents: read
 jobs:
   diagnostic:
     if: github.ref == 'refs/heads/diagnostic/cp-crm-perf-02c7-aa-20270101'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -51,6 +51,9 @@ jobs:
           python3 scripts/cp-crm-02d23-scroll-transform.py
           node --check scripts/cp-crm-02d23-timing.mjs
           python3 scripts/cp-crm-02d23-scroll-proof.py
+          cp ../diagnostic/scripts/{cp-crm-02d27-trace.py,cp-crm-02d27-summary.py} scripts/
+          python3 scripts/cp-crm-02d27-trace.py
+          node --check scripts/cp-crm-02d27-trace.mjs
       - name: Build exact combined candidate in disposable fixture
         id: build
         working-directory: fixture
@@ -103,70 +106,49 @@ jobs:
             esac
           }
           EOF
-      - name: Preserve independently reviewed offline prerequisite identity
-        id: historical
-        working-directory: fixture
-        run: |
-          set -euo pipefail
-          cp scripts/cp-crm-02d22-prerequisite-attestation.json artifacts/
-          test "$(sha256sum artifacts/cp-crm-02d22-prerequisite-attestation.json | cut -d' ' -f1)" = 84ecebfcceae0b754b06ddc91dfbfbb859c92dc3c3c020111bda0b3d4e05e9cc
-          cp ../diagnostic/scripts/cp-crm-02d25-recovery-attestation.json artifacts/
-          test "$(sha256sum artifacts/cp-crm-02d25-recovery-attestation.json | cut -d' ' -f1)" = 83635a8c3588ef3799c685807f8bbfb2204f790dc4370ffeb9490cdeb21144b0
-          cp scripts/cp-crm-02d26-qualification-attestation.json artifacts/
-          test "$(sha256sum artifacts/cp-crm-02d26-qualification-attestation.json | cut -d' ' -f1)" = b3645d8394a5452fb188104d2578e985000bc9a5ce288b2406009ad37b6fdcd0
-          echo "Actual previous functional12 and A/A24 exact source completed; revision-only offline reprocess 52/52 and raw96/96 proof. Original workflow failed stale revision assertion. Fresh same-job pairs only."
-      - name: Native scroll measurement positive and negative contracts
-        working-directory: fixture
-        run: |
-          set -euo pipefail
-          node scripts/cp-crm-02d23-scroll-contract.mjs | tee artifacts/visible-scroll-contract.log
-          grep -q '^VISIBLE_SCROLL_BROWSER_CONTRACTS_PASS 8' artifacts/visible-scroll-contract.log
-      - name: Forty-eight serial fresh-context paired timing trials
-        id: timing
-        if: success() && steps.historical.conclusion == 'success'
+      - name: Twelve bounded causal diagnostic contexts
+        id: causal
         working-directory: fixture
         run: |
           set -euo pipefail
           source "$RUNNER_TEMP/run-arm.sh"
-          mkdir -p artifacts/timing
+          mkdir -p artifacts/search artifacts/clear
           export REVISION=$(git rev-parse HEAD)
           failed=0
-          host(){ date -u +%FT%TZ; for f in /proc/loadavg /proc/stat /proc/schedstat /proc/vmstat /proc/pressure/cpu /sys/fs/cgroup/cpu.max /sys/fs/cgroup/cpu.stat; do echo "$f"; if test -r "$f"; then cat "$f"; else echo unavailable; fi; done; }
-          { node --version; npm --version; npx --no-install playwright --version; uname -r; nproc; taskset -cp $$; sha256sum frontend/app.js scripts/cp-crm-02c6-stable-baseline.mjs; host; } > artifacts/timing/environment.txt
-          for total in 138 31; do
+          for kind in search clear; do
+            if [ "$kind" = search ]; then total=138; pairs='1'; else total=31; pairs='1 2'; fi
             for width in 1440 390; do
-              for pair in 1 2 3 4 5 6; do
-                if (( pair % 2 == 0 )); then arms='clear baseline'; else arms='baseline clear'; fi
+              for pair in $pairs; do
+                if (( (pair + (width == 390)) % 2 == 0 )); then arms='clear baseline'; else arms='baseline clear'; fi
                 for arm in $arms; do
-                  log="artifacts/timing/$total-$width-$pair-$arm.log"
-                  host > "$log.host-before"
+                  log="artifacts/$kind/$total-$width-$pair-$arm.log"
+                  trace="${log%.log}.trace.json"
                   status=0
-                  # Same untraced measurement clock and pacing as passed A/A;
-                  # no additional trace-only instrumentation in timed lanes.
-                  run_arm "$arm" CAUSAL_TIMING=1 TOTAL=$total WIDTH=$width RUN=$pair-$arm node scripts/cp-crm-02d23-timing.mjs > "$log" 2>&1 || status=$?
-                  host > "$log.host-after"
-                  printf '%s\t%s\n' "$log" "$status" >> artifacts/timing/status.tsv
+                  if [ "$kind" = search ]; then
+                    if [ "$arm" = clear ]; then
+                      run_arm "$arm" CAUSAL_TIMING=1 INTERMEDIATE_TRACE="$trace" STYLE_INVALIDATION_TRACE=1 TOTAL=$total WIDTH=$width RUN=$pair-$arm node scripts/cp-crm-02d27-trace.mjs > "$log" 2>&1 || status=$?
+                    else
+                      run_arm "$arm" CAUSAL_TIMING=1 INTERMEDIATE_TRACE="$trace" TOTAL=$total WIDTH=$width RUN=$pair-$arm node scripts/cp-crm-02d27-trace.mjs > "$log" 2>&1 || status=$?
+                    fi
+                  else
+                    run_arm "$arm" CAUSAL_TIMING=1 CLEAR_NATIVE_TRACE="$trace" TOTAL=$total WIDTH=$width RUN=$pair-$arm node scripts/cp-crm-02d27-trace.mjs > "$log" 2>&1 || status=$?
+                  fi
+                  printf '%s\t%s\n' "$log" "$status" >> artifacts/status.tsv
                   if [ "$status" != 0 ]; then failed=1; fi
-                  sleep 2
                 done
               done
             done
           done
           test "$failed" = 0
-      - name: All functional and paired strict performance gates
-        if: always() && !cancelled() && (steps.timing.conclusion == 'success' || steps.timing.conclusion == 'failure')
+      - name: Validate complete trace, exact identities and causal phases
+        if: always() && !cancelled() && (steps.causal.conclusion == 'success' || steps.causal.conclusion == 'failure')
         working-directory: fixture
-        run: |
-          set -euo pipefail
-          failed=0
-          python3 scripts/cp-crm-02d23-scroll-proof.py artifacts/timing timing || failed=1
-          python3 scripts/cp-crm-02d26-timing-generated.py artifacts || failed=1
-          test "$failed" = 0
+        run: python3 scripts/cp-crm-02d27-summary.py artifacts
       - name: Preserve all evidence including failed lanes
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: cp-crm-perf-02d26-exact-source-paired-qualification
+          name: cp-crm-perf-02d27-bounded-causal-trace
           path: fixture/artifacts/
           if-no-files-found: warn
           retention-days: 7
