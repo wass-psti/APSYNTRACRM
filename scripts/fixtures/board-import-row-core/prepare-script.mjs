@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFile, writeFile } from 'node:fs/promises';
+const sha=b=>createHash('sha256').update(b).digest('hex');
+const p='scripts/board-match-position-01-signed.mjs';
+const source=await readFile(p);
+assert.equal(sha(source),'39f3dd98746e23575341a6b6c5e46333b4bb439de90c2bef738e75445d8e9dca');
+assert.equal(sha(await readFile('scripts/fixtures/board-match-position-01/verify-match-modes.mjs')),'08927e4dea2aba7683d2da67eaa5f76dee009238f0743b854fe1d5396a6b66cd');
+const marker='}finally{await db.end();}';
+const text=source.toString('utf8');
+assert.equal(text.split(marker).length,2);
+const append=` const {verifyCore}=await import('./fixtures/board-import-row-core/verify-core.mjs');
+ await verifyCore({ctx,ws,request,sha,readFile,verifyMatchModes,fixed,pair,rows,aclSnapshot,indexes,dbDeadlocks,verifyBoardStorageDependencyCatalog,unchangedBodies});\n`;
+await writeFile('scripts/.board-import-row-core-generated.mjs',text.replace(marker,append+marker),{flag:'wx'});
