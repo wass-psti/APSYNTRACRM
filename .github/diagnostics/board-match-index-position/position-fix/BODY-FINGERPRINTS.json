@@ -1,0 +1,42 @@
+{
+  "baseline_original": {
+    "before": [
+      "bf41271e7874c5e0e4b4e3d5366c45ee",
+      "4257a3738814ea5dd824dde13765224d"
+    ],
+    "after": [
+      "bf41271e7874c5e0e4b4e3d5366c45ee",
+      "f9341dac934b53d09b45576ac3bee54a"
+    ]
+  },
+  "baseline_digest": {
+    "before": [
+      "ef1ad2ff47b9fd7ec115825188942630",
+      "74504262bb1f76e70a285730e27895ce"
+    ],
+    "after": [
+      "ef1ad2ff47b9fd7ec115825188942630",
+      "0070bbb243cf5ea9a4cdeaac098bd544"
+    ]
+  },
+  "attachment_original": {
+    "before": [
+      "a329831abda92f8ac1974ea433f25088",
+      "026470df0d505369b5075210c5d28ac1"
+    ],
+    "after": [
+      "a329831abda92f8ac1974ea433f25088",
+      "ea03c64737bf6f3d57c6d9513c724e3b"
+    ]
+  },
+  "attachment_digest": {
+    "before": [
+      "1b2b0598847fe518cdd284ed892bdc41",
+      "a9b588308537d0974d04291c9b203268"
+    ],
+    "after": [
+      "1b2b0598847fe518cdd284ed892bdc41",
+      "0820a9b59cd8437ac2329ddf2edc11e0"
+    ]
+  }
+}
