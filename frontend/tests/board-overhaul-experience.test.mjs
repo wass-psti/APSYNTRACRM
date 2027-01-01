@@ -68,7 +68,7 @@ test("catalog actions, search, status filters and lifecycle hooks are unchanged"
 });
 
 test("typed table renderer preserves existing row, column, selection and footer contracts", () => {
-  assert.match(table, /class="board-table board-table-custom"/);
+  assert.match(table, /class="board-table board-table-custom['"]/);
   assert.match(table, /data-group-id=/);
   assert.match(table, /class="board-frozen-column"/);
   assert.match(table, /data-board-select-item=/);

@@ -29,7 +29,7 @@ function boardColumnParityFixture(){
   '<link rel="stylesheet" href="/frontend/board/presentation/monday-board.css">'+
   '<link rel="stylesheet" href="/frontend/board/presentation/essential-columns.css">'+
   '<link rel="stylesheet" href="/frontend/board/presentation/essential-monday.css"></head>'+
-  '<body><div id="app"><main class="aps-board-shell"><div class="main-content">'+
+  '<body><div id="app"><main class="aps-board-shell mb-board-live"><div class="main-content">'+
   '<div class="tabs board-draggable-tabs"><a class="tab active">Board items</a></div>'+
   '<div class="group-heading"><h3>Geometry fixture</h3></div>'+
   boardTable({columns,rows:[{cells:{record:'Synthetic item'}}],teamDesign:true,virtualize:false,headerSort})+
@@ -42,7 +42,7 @@ function boardDesignFixture(){
  return '<!doctype html><html lang="en"><head><meta charset="utf-8">'+
   '<meta name="viewport" content="width=device-width,initial-scale=1">'+
   '<link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head>'+
-  '<body><div id="app"><main class="aps-board-shell aps-board-reference-design">'+
+  '<body><div id="app"><main class="aps-board-shell aps-board-reference-design mb-board-live">'+
   '<div class="main-content"><div class="page-head"><h1>Board design test fixture</h1></div>'+
   '<div class="tabs board-draggable-tabs"><a class="tab active">Board items</a></div>'+
   '<div class="toolbar board-customize-toolbar"><button type="button" class="primary" data-action="new-item">New item</button>'+
@@ -66,9 +66,9 @@ function boardDesignFixture(){
   'menu.innerHTML=\'<button type="button" data-action="board-column-set-width">Set width…</button>'+
   '<button type="button" data-action="board-column-reset-width">Reset width</button>'+
   '<button type="button" data-action="board-column-delete-custom">Delete column here…</button>\';'+
-  'root.append(menu);trigger.classList.add("board-column-anchor-open");'+
+  'root.append(menu);trigger.classList.add("board-column-anchor-open");root.classList.add("column-menu-open");'+
   'const stop=enhanceActionContextMenu(trigger,menu,{close:()=>{stop();menu.remove();'+
-  'trigger.classList.remove("board-column-anchor-open");trigger.setAttribute("aria-expanded","false");}});});'+
+  'trigger.classList.remove("board-column-anchor-open");root.classList.remove("column-menu-open");trigger.setAttribute("aria-expanded","false");}});});'+
   '</script></body></html>';
 }
 function groupSummaryFixture(){
@@ -429,7 +429,7 @@ async function run(){
      const targets=items.every(item=>item.getBoundingClientRect().height>=(innerWidth<=600?44:38));
      const actions=items.map(item=>item.dataset.action);
      const styled=reference(context);
-     main.classList.remove('aps-board-reference-design');
+     main.classList.remove('aps-board-reference-design');app.classList.remove('column-menu-open');
      const scoped=!reference(context);
      main.classList.add('aps-board-reference-design');
      items[1].dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));

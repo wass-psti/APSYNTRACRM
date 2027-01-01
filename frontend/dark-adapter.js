@@ -9,8 +9,9 @@
 const PREFIX='aps-dk-';
 const SKIP_TAGS=new Set(['IMG','VIDEO','CANVAS','IFRAME','PICTURE','SOURCE','SCRIPT','STYLE','LINK','META','BR','HR','TEMPLATE','NOSCRIPT','OBJECT','EMBED','AUDIO','TRACK','DEFS','CLIPPATH','MASK','PATTERN','LINEARGRADIENT','RADIALGRADIENT','STOP','FILTER','SYMBOL','USE']);
 // Content that must keep its own colours: maps, documents shown as paper, signatures.
+// Board tables carry their own complete dark styles; walking their thousands of cells only cost time.
 // Dashboard actions have their own high-contrast foreground and fill in both themes.
-const SKIP_SELECTOR='[data-aps-dark-skip],.leaflet-container,.maplibregl-map,.mapboxgl-map,.gm-style,.aps-print-preview,.pdf-page,.signature-pad,.dash-hero .head-actions,.boards-dash-hero .boards-hero-actions,.board-updates-drawer svg.lucide,.ws-m-layer svg';
+const SKIP_SELECTOR='[data-aps-dark-skip],.leaflet-container,.maplibregl-map,.mapboxgl-map,.gm-style,.aps-print-preview,.pdf-page,.signature-pad,.dash-hero .head-actions,.boards-dash-hero .boards-hero-actions,.board-updates-drawer svg.lucide,.ws-m-layer svg,.mb-board-live .board-table-custom';
 const SVG_SHAPES=new Set(['rect','path','line','polyline','polygon','circle','ellipse']);
 const SVG_TEXT=new Set(['text','tspan','textPath']);
 const INTERACTIVE='a[href],button,summary,[role="button"],[role="tab"],[role="menuitem"],[role="option"],[role="row"],[tabindex]:not([tabindex="-1"]),tr,label';
@@ -26,9 +27,16 @@ function oklabToRgb(L,a,b,alpha){
 }
 const num=(v,scale=1)=>String(v).trim().endsWith('%')?parseFloat(v)/100*scale:parseFloat(v);
 /** Parses a computed CSS colour (rgb/rgba, color(srgb), oklch, oklab). */
+const parsed=new Map();
 export function parseColor(value){
  const text=String(value||'').trim().toLowerCase();
  if(!text||text==='transparent'||text==='none')return null;
+ // A page uses a few dozen colours thousands of times.
+ let color=parsed.get(text);
+ if(color===undefined){if(parsed.size>2000)parsed.clear();color=parseColorText(text);parsed.set(text,color);}
+ return color;
+}
+function parseColorText(text){
  let m=text.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/);
  if(m)return {r:+m[1],g:+m[2],b:+m[3],a:m[4]===undefined?1:num(m[4])};
  m=text.match(/^color\(srgb\s+([-\d.e]+)\s+([-\d.e]+)\s+([-\d.e]+)(?:\s*\/\s*([\d.]+%?))?\s*\)$/);
@@ -167,7 +175,8 @@ export function startDarkAdapter(doc=document,{cssHref=new URL('./dark-adapter.c
    const tag=el.tagName;
    if(SVG_TEXT.has(tag)){const f=parseColor(style.fill);if(f&&isNeutral(f)&&hsl(f).l<0.35)out.push(PREFIX+'fi');}
    else if(SVG_SHAPES.has(tag)){
-    const st=parseColor(style.stroke);if(st&&isNeutral(st)&&hsl(st).l>=0.8&&parseFloat(style.strokeWidth)>0)out.push(PREFIX+'st');
+    // Gridlines have a colour of their own; a stroke in the text colour is an icon and stays legible.
+    const st=style.stroke===style.color?null:parseColor(style.stroke);if(st&&isNeutral(st)&&hsl(st).l>=0.8&&parseFloat(style.strokeWidth)>0)out.push(PREFIX+'st');
     const f=parseColor(style.fill);if(tag==='rect'&&f&&f.a>=0.5&&isNeutral(f)&&hsl(f).l>=0.94)out.push(PREFIX+'fs');
    }
    return out;
@@ -209,22 +218,24 @@ export function startDarkAdapter(doc=document,{cssHref=new URL('./dark-adapter.c
  function run(limitMs){
   scheduled=false;
   if(!active){queue.clear();shallow.clear();pending=[];return;}
-  const start=performance.now();
+  const start=performance.now(),plan=[];
   effective=new WeakMap();
+  // Read first, write last: every write before a read makes the browser recompute styles,
+  // which on a large screen cost seconds. New content has no tags yet, so it needs one pass.
   while(pending.length||queue.size||shallow.size){
    if(!pending.length){
     const [node]=queue.size?queue:shallow;
     const deep=queue.delete(node);if(!deep)shallow.delete(node);
-    if(node.isConnected)collect(node,pending,deep?Infinity:400);
+    // Content inside another queued node is covered by that node's own walk.
+    if(node.isConnected&&!(deep&&queue.has(node.parentNode)))collect(node,pending,deep?Infinity:400);
     continue;
    }
-   // Strip, read and write in small chunks so nothing waits untagged between frames.
    const chunk=pending.splice(0,250).filter(el=>el.isConnected);
    for(const el of chunk)stripTags(el);
-   const plan=chunk.map(el=>[el,classify(el)]);
-   for(const [el,names] of plan)if(names.length)el.classList.add(...names);
+   for(const el of chunk){const names=classify(el);if(names.length)plan.push([el,names]);}
    if(performance.now()-start>limitMs)break;
   }
+  for(const [el,names] of plan)el.classList.add(...names);
   if(pending.length||queue.size||shallow.size)schedule();
  }
  function schedule(){

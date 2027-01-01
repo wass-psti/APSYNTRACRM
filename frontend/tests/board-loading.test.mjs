@@ -75,7 +75,7 @@ test('TimeTracker entry replaces the previous signed dashboard while refresh ret
  assert.match(app,/if\(tab==='attendance'&&!state\.board\)state\.nativeInitialRead=null;/);
  assert.ok(app.includes(".aps-time-tracker-shell .main-content > .apx-loader'))return;"));
  assert.match(css,/\.aps-time-tracker-shell \.apx-loader__inner\{animation:none;\}/);
- assert.match(readFileSync('frontend/mobile-home.css','utf8'),/\.aps-time-tracker-shell > \.main-content:has\(> \.apx-loader\)/);
+ assert.match(readFileSync('frontend/mobile-home.css','utf8'),/\.aps-time-tracker-shell > \.main-content\.is-app-loading/);
 });
 
 test('a redrawn splash continues the loop instead of restarting it',()=>{

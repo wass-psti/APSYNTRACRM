@@ -46,8 +46,8 @@ html[data-aps-monday-theme="dark"] .ee-app .ee-department-chip,[data-theme="dark
 
 /* CP-EE-UI-01A: let the CRM topbar fit the mounted evaluation route.
    The existing mobile shell still hides its desktop topbar. */
-.main:has(#employee-evaluation-native-host .ee-app) .topbar{height:auto;flex-wrap:wrap}
-.main:has(#employee-evaluation-native-host .ee-app) .topbar .top-actions{flex-wrap:wrap;flex:1 1 auto}
+.main.hosts-evaluation:is(.main, #_ ._) .topbar{height:auto;flex-wrap:wrap}
+.main.hosts-evaluation:is(.main, #_ ._) .topbar .top-actions{flex-wrap:wrap;flex:1 1 auto}
 
 /* CP-EE-UI-01A.1 — reference toolbar and current-period filter states. */
 .ee-app .ee-reference-toolbar,.ee-app .ee-filters{display:flex;flex-wrap:wrap;align-items:end;gap:10px;padding:12px;background:var(--ee-surface);border:1px solid var(--ee-line);border-radius:12px;margin:12px 0}

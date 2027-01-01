@@ -728,7 +728,7 @@
 }
 
 /* Account reference 2026-11-29: scoped, responsive and theme-aware. */
-#app .shell:has(>.aps-settings-shell){
+#app .shell.has-settings{
  --ar-bg:#f4f5f9;--ar-card:#fff;--ar-ink:#191e3b;--ar-muted:#606a7e;
  --ar-border:#e1e4ed;--ar-control:#cbd2df;--ar-accent:#4c34d9;--ar-selected:#ede9fb;
  --ar-file:#f4f5f9;--ar-success-bg:#d9f2e8;--ar-success:#08674d;
@@ -736,7 +736,7 @@
  --ar-danger:#c82020;--ar-save:#5845d8;--ar-save-disabled:#c1b5ef;
  background:var(--ar-bg);
 }
-html[data-aps-monday-theme="dark"] #app .shell:has(>.aps-settings-shell){
+html[data-aps-monday-theme="dark"] #app .shell.has-settings{
  --ar-bg:#101223;--ar-card:#171a31;--ar-ink:#eeeefc;--ar-muted:#a8afcd;
  --ar-border:#2d3154;--ar-control:#3b4272;--ar-accent:#b8aaff;--ar-selected:#2a2748;
  --ar-file:#1e2140;--ar-success-bg:#1a3741;--ar-success:#65e2b4;
@@ -895,10 +895,10 @@ html[data-aps-monday-theme="dark"] #app .shell:has(>.aps-settings-shell){
 }
 #app .main.aps-settings-shell .aps-settings .account-mobile-header{display:none}
 @media(min-width:811px){
- #app .shell:has(>.aps-settings-shell)>.aps-sidebar{background:var(--ar-card)!important;color:var(--ar-ink)!important;border-color:var(--ar-border)!important}
+ #app .shell.has-settings>.aps-sidebar{background:var(--ar-card)!important;color:var(--ar-ink)!important;border-color:var(--ar-border)!important}
 }
 @media(max-width:810px){
- #app .shell.apsm-shell:has(>.aps-settings-shell)>.apsm-app-header{display:none!important}
+ #app .shell.apsm-shell.has-settings>.apsm-app-header{display:none!important}
  #app .shell>.main.aps-settings-shell>.main-content{padding:0 16px 32px!important}
  #app .main.aps-settings-shell .aps-settings .account-mobile-header{
   display:grid;grid-template-columns:36px 1fr 36px;align-items:center;gap:10px;height:58px;
@@ -979,25 +979,25 @@ html[data-aps-monday-theme="dark"] #app .shell:has(>.aps-settings-shell){
 @media(min-width:811px){
  /* One geometry source for the sidebar box and its reserved track. The
     later shared TimeTracker shell otherwise sets an explicit 280px width. */
- #app#app .shell:not(.sidebar-user-collapsed):has(>.aps-settings-shell){
+ #app#app .shell:not(.sidebar-user-collapsed).has-settings{
   --ar-sidebar-width:228px;grid-template-columns:var(--ar-sidebar-width) minmax(0,1fr);
  }
- #app#app .shell.sidebar-user-collapsed:has(>.aps-settings-shell){
+ #app#app .shell.sidebar-user-collapsed.has-settings{
   --ar-sidebar-width:69px;grid-template-columns:var(--ar-sidebar-width) minmax(0,1fr);
  }
- #app#app .shell:has(>.aps-settings-shell)>.aps-monday-rail{display:none}
- #app#app .shell:not(.sidebar-user-collapsed):has(>.aps-settings-shell)>.aps-sidebar,
- #app#app .shell.sidebar-user-collapsed:has(>.aps-settings-shell)>.aps-sidebar{
+ #app#app .shell.has-settings>.aps-monday-rail{display:none}
+ #app#app .shell:not(.sidebar-user-collapsed).has-settings>.aps-sidebar,
+ #app#app .shell.sidebar-user-collapsed.has-settings>.aps-sidebar{
   grid-column:1;grid-row:1;position:sticky;top:0;left:auto;
   box-sizing:border-box;width:var(--ar-sidebar-width);max-width:100%;min-width:0;
   justify-self:stretch;overflow:hidden;
  }
- #app#app .shell:has(>.aps-settings-shell)>.main{
+ #app#app .shell.has-settings>.main{
   grid-column:2;grid-row:1;min-width:0;max-width:100%;margin-inline:0;
  }
- #app#app .shell:has(>.aps-settings-shell)>.aps-sidebar :is(.brand-text,.nav-link,.workspace-name){color:var(--ar-ink)}
- #app#app .shell:has(>.aps-settings-shell)>.aps-sidebar :is(.side-section,.workspace-sub){color:var(--ar-muted)}
- #app#app .shell:has(>.aps-settings-shell)>.aps-sidebar .nav-link.active{background:var(--ar-selected);color:var(--ar-accent)}
+ #app#app .shell.has-settings>.aps-sidebar :is(.brand-text,.nav-link,.workspace-name){color:var(--ar-ink)}
+ #app#app .shell.has-settings>.aps-sidebar :is(.side-section,.workspace-sub){color:var(--ar-muted)}
+ #app#app .shell.has-settings>.aps-sidebar .nav-link.active{background:var(--ar-selected);color:var(--ar-accent)}
 }
 @media(max-width:810px){
  #app .main.aps-settings-shell .aps-settings .account-photo .account-file-picker{

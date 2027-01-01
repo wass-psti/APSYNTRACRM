@@ -787,6 +787,8 @@ try {
       while (current && transparent(getComputedStyle(current).backgroundColor)) current = current.parentElement;
       return current ? getComputedStyle(current).backgroundColor : "rgb(255, 255, 255)";
     };
+    // Colours fade between themes; measure where they end, not halfway.
+    for (const animation of document.getAnimations()) if (Number.isFinite(animation.effect?.getComputedTiming().endTime)) animation.finish();
     const panel = required(".tl-reference-topbar");
     const totals = required("#tl-section-totals");
     const activityTitle = required(".tl-activity-heading h2");

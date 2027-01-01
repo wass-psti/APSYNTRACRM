@@ -8,7 +8,7 @@ const browser=await chromium.launch({headless:true,...(process.env.CHROME_BIN?{e
 try{
  for(const width of [1440,834,390,320]) for(const anchor of ['right','left']) for(const top of [12,450]) for(const theme of ['light','dark']){
   const page=await browser.newPage({viewport:{width,height:780}});
-  const markup='<div id="app"><main class="main aps-board-shell aps-board-reference-design"><div class="main-content"><div class="page-head"><div><h1>Disposable Board</h1></div><div class="head-actions" data-anchor="'+anchor+'">'+renderBoardOptions({catalog:true,items:true,canTrash:true})+'</div></div><div class="board-draggable-tabs">Board items</div></div></main></div>';
+  const markup='<div id="app"><main class="main aps-board-shell aps-board-reference-design mb-board-live"><div class="main-content"><div class="page-head"><div><h1>Disposable Board</h1></div><div class="head-actions" data-anchor="'+anchor+'">'+renderBoardOptions({catalog:true,items:true,canTrash:true})+'</div></div><div class="board-draggable-tabs">Board items</div></div></main></div>';
   await page.route('**/*',async route=>{
    const url=route.request().url();
    if(!url.startsWith(base))return route.abort();

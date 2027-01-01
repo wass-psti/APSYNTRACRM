@@ -2,13 +2,13 @@
  * Boards and the workspace chrome only. No domain, auth, or RPC overrides.
  * Loaded after the generated stylesheet to preserve the current build pipeline.
  */
-#app .shell:has(> .aps-monday-rail) {
+#app .shell.has-rail {
   grid-template-columns: 60px 255px minmax(0, 1fr);
   min-width: 0;
 }
 #app .shell > .aps-monday-rail { grid-column: 1; }
-#app .shell:has(> .aps-monday-rail) > .aps-sidebar { grid-column: 2; }
-#app .shell:has(> .aps-monday-rail) > .main { grid-column: 3; }
+#app .shell.has-rail > .aps-sidebar { grid-column: 2; }
+#app .shell.has-rail > .main { grid-column: 3; }
 #app .aps-monday-rail {
   position: sticky;
   top: 0;
@@ -361,7 +361,7 @@ html[data-aps-monday-theme="dark"] .aps-monday-notification-empty > span { backg
 html[data-aps-monday-theme="dark"] .aps-monday-notification-empty p { color: #b6bbc6; }
 
 @media (max-width: 1000px) {
-  #app .shell:has(> .aps-monday-rail) { grid-template-columns: 255px minmax(0, 1fr); }
+  #app .shell.has-rail { grid-template-columns: 255px minmax(0, 1fr); }
   #app .aps-monday-rail { display: none; }
   #app .shell > .aps-sidebar { grid-column: 1; }
   #app .shell > .main { grid-column: 2; }
@@ -369,7 +369,7 @@ html[data-aps-monday-theme="dark"] .aps-monday-notification-empty p { color: #b6
   #app .aps-board-shell > .main-content { padding: 18px 16px 40px; }
 }
 @media (max-width: 810px) {
-  #app .shell:has(> .aps-monday-rail) { grid-template-columns: 69px minmax(0, 1fr); }
+  #app .shell.has-rail { grid-template-columns: 69px minmax(0, 1fr); }
   #app .topbar { padding-inline: 9px; }
   #app .aps-board-shell .page-head { flex-wrap: wrap; }
 }

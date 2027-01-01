@@ -141,7 +141,7 @@ test('ticket view keeps the selectors used by the signed two-session browser acc
 
 test('portal fills the CRM main area and role tabs collapse into the topbar on desktop',()=>{
  const host=readFileSync('frontend/fueltrans-native.css','utf8');
- assert.match(host,/\.main:has\(> \.main-content > #fueltrans-native-host\) > \.main-content\{/);
+ assert.match(host,/\.main\.hosts-fueltrans:is\(\.main, #_ \._\) > \.main-content\{/);
  assert.match(host,/max-width:none!important/);
  assert.match(host,/padding:0!important/);
  const shadow=readFileSync('frontend/fueltrans/queue-reference26.css','utf8');

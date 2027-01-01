@@ -16,7 +16,7 @@ test('viewport rail appears only for true horizontal overflow and uses widest gr
 
 test('board viewport rail is mounted in both full and incremental render paths',()=>{
  const app=readFileSync('frontend/app.js','utf8');
- assert.match(app,/import \{mountBoardHorizontalRail\} from '\.\/board\/presentation\/horizontal-rail\.js'/);
+ assert.match(app,/import \{mountBoardHorizontalRail\} from '\.\/board\/presentation\/horizontal-rail\.js\?v=[\w-]+'/);
  assert.match(app,/data-board-horizontal-rail-slot/);
  assert.match(app,/data-board-horizontal-rail-spacer/);
  assert.match(app,/mountBoardPaginationUi\(\);\s*mountBoardHorizontalRail\(root\);/);

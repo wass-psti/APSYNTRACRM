@@ -220,18 +220,10 @@
  font-weight: 600;
 }
 @media (min-width: 981px) {
- .shell:not(.sidebar-user-collapsed):has(
-  .aps-sidebar:not(.aps-sidebar-searching):not([data-apps-folded])
-   [data-sidebar-app-group="project-leads"].is-current-app
-   [data-sidebar-app-toggle][aria-expanded="true"]
- ) #project-leads-native-host .pl-original-shell {
+ .shell:not(.sidebar-user-collapsed)[data-open-app-listed="project-leads"]:is(.shell, ._._._._._._) #project-leads-native-host .pl-original-shell {
   grid-template-columns: minmax(0,1fr);
  }
- .shell:not(.sidebar-user-collapsed):has(
-  .aps-sidebar:not(.aps-sidebar-searching):not([data-apps-folded])
-   [data-sidebar-app-group="project-leads"].is-current-app
-   [data-sidebar-app-toggle][aria-expanded="true"]
- ) #project-leads-native-host .pl-original-sidebar {
+ .shell:not(.sidebar-user-collapsed)[data-open-app-listed="project-leads"]:is(.shell, ._._._._._._) #project-leads-native-host .pl-original-sidebar {
   display: none;
  }
 }

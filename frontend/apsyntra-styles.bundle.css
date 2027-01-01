@@ -2773,7 +2773,7 @@ html[data-aps-monday-theme="dark"] .tt-log-map-unavailable{background:repeating-
   }
 
   /* Use the desktop splash without the usual mobile content gutters. */
-  #app .shell.apsm-shell > .aps-time-tracker-shell > .main-content:has(> .apx-loader) {
+  #app .shell.apsm-shell > .aps-time-tracker-shell > .main-content.is-app-loading {
     padding: 0 !important;
   }
   #app .shell.apsm-shell .aps-time-tracker-shell .apx-loader {
@@ -4484,51 +4484,15 @@ html[data-aps-monday-theme="dark"] #app .aps-sidebar .aps-sidebar-app-group {
 
 /* The content navigation remains a fallback whenever the desktop group is not visible. */
 @media (min-width: 811px) {
-  #app .shell:not(.sidebar-user-collapsed):has(
-      .aps-sidebar:not(.aps-sidebar-searching)
-        [data-sidebar-app-group="order-intake"].is-current-app
-        [aria-expanded="true"]
-    ) .main-content .oi-tabs,
-  #app .shell:not(.sidebar-user-collapsed):has(
-      .aps-sidebar:not(.aps-sidebar-searching)
-        [data-sidebar-app-group="time-tracker"].is-current-app
-        [aria-expanded="true"]
-    ) .main-content .tt-navigation,
-  #app .shell:not(.sidebar-user-collapsed):has(
-      .aps-sidebar:not(.aps-sidebar-searching)
-        [data-sidebar-app-group="fund-tracker"].is-current-app
-        [aria-expanded="true"]
-    ) .main-content .frt-ref-nav,
-  #app .shell:not(.sidebar-user-collapsed):has(
-      .aps-sidebar:not(.aps-sidebar-searching)
-        [data-sidebar-app-group="fueltrack"].is-current-app
-        [aria-expanded="true"]
-    ) .main-content .ft3-app-tabs,
-  #app .shell:not(.sidebar-user-collapsed):has(
-      .aps-sidebar:not(.aps-sidebar-searching)
-        [data-sidebar-app-group="tradelink"].is-current-app
-        [aria-expanded="true"]
-    ) .main-content .tl-reference-portal-links,
-  #app .shell:not(.sidebar-user-collapsed):has(
-      .aps-sidebar:not(.aps-sidebar-searching)
-        [data-sidebar-app-group="employee-evaluation"].is-current-app
-        [aria-expanded="true"]
-    ) .main-content .ee-app [data-ee-tabs],
-  #app .shell:not(.sidebar-user-collapsed):has(
-      .aps-sidebar:not(.aps-sidebar-searching):not([data-apps-folded])
-        [data-sidebar-app-group="daily-department-activity"].is-current-app
-        [aria-expanded="true"]
-    ) #dda-native-host .dda-view-nav,
-  #app .shell:not(.sidebar-user-collapsed):has(
-      .aps-sidebar:not(.aps-sidebar-searching)
-        [data-sidebar-app-group="material-sourcing"].is-current-app
-        [aria-expanded="true"]
-    ) .main-content .mrh-tracker-viewtabs :is(.mrh-active-view,[data-action="mrh-add-view"],[data-action="mrh-show-items"]),
-  #app .shell:not(.sidebar-user-collapsed):has(
-      .aps-sidebar:not(.aps-sidebar-searching)
-        [data-sidebar-app-group="material-sourcing"].is-current-app
-        [aria-expanded="true"]
-    ) .main-content .mrh-tracker-viewtabs:not(:has(button:not([data-action="mrh-add-view"],[data-action="mrh-show-items"]))) {
+  #app .shell:not(.sidebar-user-collapsed)[data-open-app="order-intake"]:is(.shell, ._._._._) .main-content .oi-tabs,
+  #app .shell:not(.sidebar-user-collapsed)[data-open-app="time-tracker"]:is(.shell, ._._._._) .main-content .tt-navigation,
+  #app .shell:not(.sidebar-user-collapsed)[data-open-app="fund-tracker"]:is(.shell, ._._._._) .main-content .frt-ref-nav,
+  #app .shell:not(.sidebar-user-collapsed)[data-open-app="fueltrack"]:is(.shell, ._._._._) .main-content .ft3-app-tabs,
+  #app .shell:not(.sidebar-user-collapsed)[data-open-app="tradelink"]:is(.shell, ._._._._) .main-content .tl-reference-portal-links,
+  #app .shell:not(.sidebar-user-collapsed)[data-open-app="employee-evaluation"]:is(.shell, ._._._._) .main-content .ee-app [data-ee-tabs],
+  #app .shell:not(.sidebar-user-collapsed)[data-open-app-listed="daily-department-activity"]:is(.shell, ._._._._._) #dda-native-host .dda-view-nav,
+  #app .shell:not(.sidebar-user-collapsed)[data-open-app="material-sourcing"]:is(.shell, ._._._._) .main-content .mrh-tracker-viewtabs :is(.mrh-active-view,[data-action="mrh-add-view"],[data-action="mrh-show-items"]),
+  #app .shell:not(.sidebar-user-collapsed)[data-open-app="material-sourcing"]:is(.shell, ._._._._) .main-content .mrh-tracker-viewtabs:not(:has(button:not([data-action="mrh-add-view"],[data-action="mrh-show-items"]))) {
     display: none !important;
   }
 }
@@ -4941,11 +4905,7 @@ html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-link::before { c
 }
 /* The shadow-root menu remains available when the CRM submenu is not visible. */
 @media (min-width: 981px) {
-  .shell:not(.sidebar-user-collapsed):has(
-    .aps-sidebar:not(.aps-sidebar-searching):not([data-apps-folded])
-      [data-sidebar-app-group="inventory"].is-current-app
-      [data-sidebar-app-toggle][aria-expanded="true"]
-  ) #inventory-native-host {
+  .shell:not(.sidebar-user-collapsed)[data-open-app-listed="inventory"]:is(.shell, ._._._._._._) #inventory-native-host {
     --inventory-local-nav-display: none;
   }
 }
@@ -4971,10 +4931,10 @@ html body #app#app .shell > .sidebar.aps-sidebar .aps-sidebar-app-toggle {
  }
  /* The sticky grip overlays the sidebar's cell. Pin both real panes so
     CSS Grid cannot auto-place them around the grip at the default width. */
- html body #app#app > .shell:not(.sidebar-user-collapsed):has(> .aps-sidebar-resize:not([hidden])) > .aps-sidebar {
+ html body #app#app > .shell:not(.sidebar-user-collapsed).has-sidebar-resize.has-sidebar-resize > .aps-sidebar {
   grid-area:1 / 1;
  }
- html body #app#app > .shell:not(.sidebar-user-collapsed):has(> .aps-sidebar-resize:not([hidden])) > .main {
+ html body #app#app > .shell:not(.sidebar-user-collapsed).has-sidebar-resize.has-sidebar-resize > .main {
   grid-area:1 / 2;
   min-width:0;
  }
@@ -11643,7 +11603,7 @@ html[data-aps-monday-theme="dark"] #app .rc-inline-center .rc-page-refresh {
 }
 
 /* Account reference 2026-11-29: scoped, responsive and theme-aware. */
-#app .shell:has(>.aps-settings-shell){
+#app .shell.has-settings{
  --ar-bg:#f4f5f9;--ar-card:#fff;--ar-ink:#191e3b;--ar-muted:#606a7e;
  --ar-border:#e1e4ed;--ar-control:#cbd2df;--ar-accent:#4c34d9;--ar-selected:#ede9fb;
  --ar-file:#f4f5f9;--ar-success-bg:#d9f2e8;--ar-success:#08674d;
@@ -11651,7 +11611,7 @@ html[data-aps-monday-theme="dark"] #app .rc-inline-center .rc-page-refresh {
  --ar-danger:#c82020;--ar-save:#5845d8;--ar-save-disabled:#c1b5ef;
  background:var(--ar-bg);
 }
-html[data-aps-monday-theme="dark"] #app .shell:has(>.aps-settings-shell){
+html[data-aps-monday-theme="dark"] #app .shell.has-settings{
  --ar-bg:#101223;--ar-card:#171a31;--ar-ink:#eeeefc;--ar-muted:#a8afcd;
  --ar-border:#2d3154;--ar-control:#3b4272;--ar-accent:#b8aaff;--ar-selected:#2a2748;
  --ar-file:#1e2140;--ar-success-bg:#1a3741;--ar-success:#65e2b4;
@@ -11810,10 +11770,10 @@ html[data-aps-monday-theme="dark"] #app .shell:has(>.aps-settings-shell){
 }
 #app .main.aps-settings-shell .aps-settings .account-mobile-header{display:none}
 @media(min-width:811px){
- #app .shell:has(>.aps-settings-shell)>.aps-sidebar{background:var(--ar-card)!important;color:var(--ar-ink)!important;border-color:var(--ar-border)!important}
+ #app .shell.has-settings>.aps-sidebar{background:var(--ar-card)!important;color:var(--ar-ink)!important;border-color:var(--ar-border)!important}
 }
 @media(max-width:810px){
- #app .shell.apsm-shell:has(>.aps-settings-shell)>.apsm-app-header{display:none!important}
+ #app .shell.apsm-shell.has-settings>.apsm-app-header{display:none!important}
  #app .shell>.main.aps-settings-shell>.main-content{padding:0 16px 32px!important}
  #app .main.aps-settings-shell .aps-settings .account-mobile-header{
   display:grid;grid-template-columns:36px 1fr 36px;align-items:center;gap:10px;height:58px;
@@ -11894,25 +11854,25 @@ html[data-aps-monday-theme="dark"] #app .shell:has(>.aps-settings-shell){
 @media(min-width:811px){
  /* One geometry source for the sidebar box and its reserved track. The
     later shared TimeTracker shell otherwise sets an explicit 280px width. */
- #app#app .shell:not(.sidebar-user-collapsed):has(>.aps-settings-shell){
+ #app#app .shell:not(.sidebar-user-collapsed).has-settings{
   --ar-sidebar-width:228px;grid-template-columns:var(--ar-sidebar-width) minmax(0,1fr);
  }
- #app#app .shell.sidebar-user-collapsed:has(>.aps-settings-shell){
+ #app#app .shell.sidebar-user-collapsed.has-settings{
   --ar-sidebar-width:69px;grid-template-columns:var(--ar-sidebar-width) minmax(0,1fr);
  }
- #app#app .shell:has(>.aps-settings-shell)>.aps-monday-rail{display:none}
- #app#app .shell:not(.sidebar-user-collapsed):has(>.aps-settings-shell)>.aps-sidebar,
- #app#app .shell.sidebar-user-collapsed:has(>.aps-settings-shell)>.aps-sidebar{
+ #app#app .shell.has-settings>.aps-monday-rail{display:none}
+ #app#app .shell:not(.sidebar-user-collapsed).has-settings>.aps-sidebar,
+ #app#app .shell.sidebar-user-collapsed.has-settings>.aps-sidebar{
   grid-column:1;grid-row:1;position:sticky;top:0;left:auto;
   box-sizing:border-box;width:var(--ar-sidebar-width);max-width:100%;min-width:0;
   justify-self:stretch;overflow:hidden;
  }
- #app#app .shell:has(>.aps-settings-shell)>.main{
+ #app#app .shell.has-settings>.main{
   grid-column:2;grid-row:1;min-width:0;max-width:100%;margin-inline:0;
  }
- #app#app .shell:has(>.aps-settings-shell)>.aps-sidebar :is(.brand-text,.nav-link,.workspace-name){color:var(--ar-ink)}
- #app#app .shell:has(>.aps-settings-shell)>.aps-sidebar :is(.side-section,.workspace-sub){color:var(--ar-muted)}
- #app#app .shell:has(>.aps-settings-shell)>.aps-sidebar .nav-link.active{background:var(--ar-selected);color:var(--ar-accent)}
+ #app#app .shell.has-settings>.aps-sidebar :is(.brand-text,.nav-link,.workspace-name){color:var(--ar-ink)}
+ #app#app .shell.has-settings>.aps-sidebar :is(.side-section,.workspace-sub){color:var(--ar-muted)}
+ #app#app .shell.has-settings>.aps-sidebar .nav-link.active{background:var(--ar-selected);color:var(--ar-accent)}
 }
 @media(max-width:810px){
  #app .main.aps-settings-shell .aps-settings .account-photo .account-file-picker{
@@ -13447,7 +13407,7 @@ html[data-aps-monday-theme="dark"] .aps-init{
  flex:1;width:100%;min-height:calc(100dvh - 64px);
  background:var(--apx-bg);color:var(--apx-muted);font-family:var(--aps-font-body);
 }
-#app .shell .main-content:has(.apx-loader){padding:0;}
+#app .shell .main-content.is-app-loading{padding:0;}
 .apx-loader__inner{position:relative;display:grid;justify-items:center;text-align:center;
  animation:apx-in .3s ease-out .15s both;
 }
@@ -36026,14 +35986,14 @@ body{background:var(--sm-bg);color:var(--sm-ink)}
 /* CP-FT-UI-26: the portal "hugs" all space left by the CRM sidebar (expanded or
    compact). The CRM grid already resizes .main; remove the page gutters and
    width cap so the FuelTrans application fills it edge to edge. */
-#app#app .main:has(> .main-content > #fueltrans-native-host){
+#app#app .main.hosts-fueltrans:is(.main, #_ ._){
  display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;min-width:0;
 }
-#app#app .main:has(> .main-content > #fueltrans-native-host) > .main-content{
+#app#app .main.hosts-fueltrans:is(.main, #_ ._) > .main-content{
  flex:1 1 auto;display:flex;flex-direction:column;
  width:100%;max-width:none!important;min-width:0;margin:0!important;padding:0!important;
 }
-#app#app .main:has(> .main-content > #fueltrans-native-host) > .application-role-configuration-panel:not([hidden]){
+#app#app .main.hosts-fueltrans:is(.main, #_ ._) > .application-role-configuration-panel:not([hidden]){
  margin:20px clamp(16px,2.4vw,36px);
 }
 #app #fueltrans-native-host{flex:1 1 auto;display:flex;flex-direction:column;min-width:0}
@@ -39102,7 +39062,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell 
 
 
 /* Employees fills the signed TimeTracker content area without changing other views. */
-#app#app .shell .aps-time-tracker-shell .tt-native:has(.tt-application[data-tt-view="employees"]),
+#app#app .shell .aps-time-tracker-shell .tt-native.tt-employees-open.tt-employees-open,
 #app#app .shell .aps-time-tracker-shell .tt-native .tt-application[data-tt-view="employees"] {
   box-sizing:border-box;width:100%;max-width:none;min-width:0;margin-inline:0;
 }
@@ -39470,8 +39430,8 @@ html[data-aps-monday-theme="dark"] #app#app .shell .main.aps-time-tracker-shell 
 #app#app .tt-log-reference-header .tt-log-filter-footer {display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 #app#app .tt-log-reference-header .tt-log-filter-footer button {height:32px;min-height:32px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:inherit;font-size:13px;font-weight:600}
 #app#app .tt-log-reference-header [data-action="tt-log-filter-apply"] {background:#4f3fb8;color:#fff}
-#app#app .shell.tt-sidebar-mounted > .main.aps-time-tracker-shell:has(.tt-log[data-tt-log-reference]) > .main-content {padding:0}
-#app#app .tt-native .tt-application[data-tt-view="log"]:has([data-tt-log-reference]) {gap:0}
+#app#app .shell.tt-sidebar-mounted > .main.aps-time-tracker-shell.tt-log-reference-open.tt-log-reference-open > .main-content {padding:0}
+#app#app .tt-native .tt-application[data-tt-view="log"].has-log-reference {gap:0}
 #app#app .tt-native .tt-log[data-tt-log-reference] {--tt-log-bg:var(--tt-shell-surface,#fff);--tt-log-ink:var(--tt-shell-ink,#14123a);--tt-log-muted:var(--tt-shell-muted,#4a4860);--tt-log-line:var(--tt-shell-line,#e7e4ef);--tt-log-accent:var(--tt-shell-accent,#3b2fa0);--tt-log-hover:var(--tt-shell-hover,#f6f4fd);--tt-log-selected:var(--tt-shell-selected,#dfd9f9);padding:0;gap:0;min-width:0;min-height:calc(100dvh - 56px);align-content:start;grid-auto-rows:max-content;background:var(--tt-log-bg);color:var(--tt-log-ink)}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-flat-stats {display:flex;flex-wrap:nowrap;gap:0;padding:0 8px;overflow-x:auto;border-bottom:1px solid var(--tt-log-line)}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-view-tab {display:flex;align-items:center;gap:8px;height:46px;flex:none;padding:0 18px;border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;color:var(--tt-log-muted);box-shadow:none;font:600 13.5px Inter,system-ui,sans-serif}
@@ -39530,7 +39490,7 @@ html[data-aps-monday-theme="dark"] #app#app .shell .main.aps-time-tracker-shell 
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-results-count {padding:8px 16px}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-secondary-analytics:not([open]) {display:none}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-secondary-analytics[open] {padding:16px}
-#app#app .tt-application[data-tt-view="log"]:has([data-tt-log-reference]) .tt-application-footer {display:none}
+#app#app .tt-application[data-tt-view="log"].has-log-reference .tt-application-footer {display:none}
 #app#app :is(.tt-log-reference-header,.tt-log[data-tt-log-reference]) :is(button,input,select,summary):focus-visible {outline:2px solid var(--tt-shell-accent,#4f3fb8);outline-offset:2px}
 @media(max-width:900px) {
  #app#app .tt-log-reference-header {flex-wrap:wrap;gap:8px}
@@ -41204,13 +41164,13 @@ html[data-aps-monday-theme="dark"] {
  * Boards and the workspace chrome only. No domain, auth, or RPC overrides.
  * Loaded after the generated stylesheet to preserve the current build pipeline.
  */
-#app .shell:has(> .aps-monday-rail) {
+#app .shell.has-rail {
   grid-template-columns: 60px 255px minmax(0, 1fr);
   min-width: 0;
 }
 #app .shell > .aps-monday-rail { grid-column: 1; }
-#app .shell:has(> .aps-monday-rail) > .aps-sidebar { grid-column: 2; }
-#app .shell:has(> .aps-monday-rail) > .main { grid-column: 3; }
+#app .shell.has-rail > .aps-sidebar { grid-column: 2; }
+#app .shell.has-rail > .main { grid-column: 3; }
 #app .aps-monday-rail {
   position: sticky;
   top: 0;
@@ -41563,7 +41523,7 @@ html[data-aps-monday-theme="dark"] .aps-monday-notification-empty > span { backg
 html[data-aps-monday-theme="dark"] .aps-monday-notification-empty p { color: #b6bbc6; }
 
 @media (max-width: 1000px) {
-  #app .shell:has(> .aps-monday-rail) { grid-template-columns: 255px minmax(0, 1fr); }
+  #app .shell.has-rail { grid-template-columns: 255px minmax(0, 1fr); }
   #app .aps-monday-rail { display: none; }
   #app .shell > .aps-sidebar { grid-column: 1; }
   #app .shell > .main { grid-column: 2; }
@@ -41571,7 +41531,7 @@ html[data-aps-monday-theme="dark"] .aps-monday-notification-empty p { color: #b6
   #app .aps-board-shell > .main-content { padding: 18px 16px 40px; }
 }
 @media (max-width: 810px) {
-  #app .shell:has(> .aps-monday-rail) { grid-template-columns: 69px minmax(0, 1fr); }
+  #app .shell.has-rail { grid-template-columns: 69px minmax(0, 1fr); }
   #app .topbar { padding-inline: 9px; }
   #app .aps-board-shell .page-head { flex-wrap: wrap; }
 }
@@ -51846,22 +51806,10 @@ html[data-aps-monday-theme="dark"]
 }
 
 /* Board dialogs opened by the existing board route use the same quiet surface. */
-#app:has(
-    .aps-board-shell:not(.aps-time-tracker-shell):not(
-        .aps-fund-tracker-shell
-      ):not(.aps-tradelink-shell):not(.aps-fueltrack-shell),
-    .aps-boards-shell
-  )
-  .modal-backdrop {
+#app.on-boards.on-boards.on-boards.on-boards.on-boards .modal-backdrop {
   background: #11182799;
 }
-#app:has(
-    .aps-board-shell:not(.aps-time-tracker-shell):not(
-        .aps-fund-tracker-shell
-      ):not(.aps-tradelink-shell):not(.aps-fueltrack-shell),
-    .aps-boards-shell
-  )
-  .modal {
+#app.on-boards.on-boards.on-boards.on-boards.on-boards .modal {
   max-width: min(560px, 100%);
   border: 1px solid var(--bo-line);
   border-radius: 13px;
@@ -51869,32 +51817,17 @@ html[data-aps-monday-theme="dark"]
   color: var(--bo-ink);
   box-shadow: 0 18px 52px #10182835;
 }
-#app:has(
-    .aps-board-shell:not(.aps-time-tracker-shell):not(
-        .aps-fund-tracker-shell
-      ):not(.aps-tradelink-shell):not(.aps-fueltrack-shell),
-    .aps-boards-shell
-  )
+#app.on-boards.on-boards.on-boards.on-boards.on-boards
   .modal
   :is(h2, h3, label, strong) {
   color: var(--bo-ink);
 }
-#app:has(
-    .aps-board-shell:not(.aps-time-tracker-shell):not(
-        .aps-fund-tracker-shell
-      ):not(.aps-tradelink-shell):not(.aps-fueltrack-shell),
-    .aps-boards-shell
-  )
+#app.on-boards.on-boards.on-boards.on-boards.on-boards
   .modal
   :is(p, small, .muted) {
   color: var(--bo-muted);
 }
-#app:has(
-    .aps-board-shell:not(.aps-time-tracker-shell):not(
-        .aps-fund-tracker-shell
-      ):not(.aps-tradelink-shell):not(.aps-fueltrack-shell),
-    .aps-boards-shell
-  )
+#app.on-boards.on-boards.on-boards.on-boards.on-boards
   .modal
   :is(input, select, textarea) {
   min-height: 38px;
@@ -52689,12 +52622,7 @@ html[data-aps-monday-theme="dark"]
 }
 
 /* The board dialog portal is mounted directly under #app, outside the board shell. */
-#app:has(
-  .aps-board-shell:not(.aps-time-tracker-shell):not(
-      .aps-fund-tracker-shell
-    ):not(.aps-tradelink-shell):not(.aps-fueltrack-shell),
-  .aps-boards-shell
-) {
+#app.on-boards.on-boards.on-boards.on-boards.on-boards {
   --bo-surface: #ffffff;
   --bo-surface-soft: #f8f9fc;
   --bo-ink: #202938;
@@ -52706,12 +52634,7 @@ html[data-aps-monday-theme="dark"]
   --bo-focus: #5264d5;
 }
 html[data-aps-monday-theme="dark"]
-  #app:has(
-    .aps-board-shell:not(.aps-time-tracker-shell):not(
-        .aps-fund-tracker-shell
-      ):not(.aps-tradelink-shell):not(.aps-fueltrack-shell),
-    .aps-boards-shell
-  ) {
+  #app.on-boards.on-boards.on-boards.on-boards.on-boards {
   --bo-surface: #252932;
   --bo-surface-soft: #20242c;
   --bo-ink: #edf0f6;
@@ -53960,8 +53883,7 @@ html[data-aps-monday-theme="dark"]
 /* Existing board actions use the same quiet surfaces as the reference grid.
    The column popover is appended to #app; scope it through its active trigger. */
 #app .aps-board-shell.aps-board-reference-design,
-#app:has(.aps-board-reference-design .board-column-anchor-open)
-  > .board-header-context-menu {
+#app.column-menu-open.column-menu-open > .board-header-context-menu {
   --board-menu-surface: #fff;
   --board-menu-ink: #25324a;
   --board-menu-line: #cfd6e2;
@@ -53975,7 +53897,7 @@ html[data-aps-monday-theme="dark"]
   #app
   .aps-board-shell.aps-board-reference-design,
 html[data-aps-monday-theme="dark"]
-  #app:has(.aps-board-reference-design .board-column-anchor-open)
+  #app.column-menu-open.column-menu-open
   > .board-header-context-menu {
   --board-menu-surface: #1d2431;
   --board-menu-ink: #e7ecf7;
@@ -53989,8 +53911,7 @@ html[data-aps-monday-theme="dark"]
 #app
   .aps-board-shell.aps-board-reference-design
   :is(.board-group-actions-list, .board-actions-popover),
-#app:has(.aps-board-reference-design .board-column-anchor-open)
-  > .board-header-context-menu {
+#app.column-menu-open.column-menu-open > .board-header-context-menu {
   box-sizing: border-box;
   border: 1px solid var(--board-menu-line);
   border-radius: 6px;
@@ -54004,9 +53925,7 @@ html[data-aps-monday-theme="dark"]
   .aps-board-shell.aps-board-reference-design
   :is(.board-group-actions-list, .board-actions-popover)
   > button,
-#app:has(.aps-board-reference-design .board-column-anchor-open)
-  > .board-header-context-menu
-  > button {
+#app.column-menu-open.column-menu-open > .board-header-context-menu > button {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -54027,7 +53946,7 @@ html[data-aps-monday-theme="dark"]
   .aps-board-shell.aps-board-reference-design
   :is(.board-group-actions-list, .board-actions-popover)
   > button:not(:disabled):is(:hover, :focus-visible),
-#app:has(.aps-board-reference-design .board-column-anchor-open)
+#app.column-menu-open.column-menu-open
   > .board-header-context-menu
   > button:not(:disabled):is(:hover, :focus-visible) {
   background: var(--board-menu-hover);
@@ -54038,7 +53957,7 @@ html[data-aps-monday-theme="dark"]
   .aps-board-shell.aps-board-reference-design
   :is(.board-group-actions-list, .board-actions-popover)
   > button:focus-visible,
-#app:has(.aps-board-reference-design .board-column-anchor-open)
+#app.column-menu-open.column-menu-open
   > .board-header-context-menu
   > button:focus-visible {
   outline: 2px solid var(--board-menu-focus);
@@ -54049,7 +53968,7 @@ html[data-aps-monday-theme="dark"]
   .aps-board-shell.aps-board-reference-design
   .board-group-actions-list
   > button[data-action="group-delete-empty"],
-#app:has(.aps-board-reference-design .board-column-anchor-open)
+#app.column-menu-open.column-menu-open
   > .board-header-context-menu
   > button[data-action="board-column-delete-custom"] {
   border-top: 1px solid var(--board-menu-line);
@@ -54063,7 +53982,7 @@ html[data-aps-monday-theme="dark"]
     :hover,
     :focus-visible
   ),
-#app:has(.aps-board-reference-design .board-column-anchor-open)
+#app.column-menu-open.column-menu-open
   > .board-header-context-menu
   > button[data-action="board-column-delete-custom"]:not(:disabled):is(
     :hover,
@@ -54094,8 +54013,7 @@ html[data-aps-monday-theme="dark"]
 
 @media (max-width: 600px) {
   #app .aps-board-shell.aps-board-reference-design,
-  #app:has(.aps-board-reference-design .board-column-anchor-open)
-    > .board-header-context-menu {
+  #app.column-menu-open.column-menu-open > .board-header-context-menu {
     --board-menu-target: 44px;
   }
 }

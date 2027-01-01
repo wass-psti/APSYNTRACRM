@@ -23,10 +23,10 @@ test('Add new group creates "New Group" at once, without a name prompt', () => {
 
 test('the group footer leaves the item column blank and the coloured edge stops above it', () => {
   assert.match(css, /Revision 150/);
-  assert.match(css, /:has\(\.board-column-summaries\)::before \{[\s\S]*?bottom: var\(--mb150-footer-h, 37px\);[\s\S]*?background: var\(--mb-group-current\);/);
+  assert.match(css, /\.mb-board-grid\.mb-summaries::before \{[\s\S]*?bottom: var\(--mb150-footer-h, 37px\);[\s\S]*?background: var\(--mb-group-current\);/);
   assert.match(css, /td\.board-summary-lead::before,[\s\S]*?content: none !important;/);
-  assert.match(css, /\.board-group-scroll:has\(> \.board-table \.board-column-summaries\) \{ border-bottom-color: transparent !important; \}/);
-  assert.match(readFileSync('frontend/board/presentation/team-board-theme.js', 'utf8'), /essential-monday\.css\?v=154/);
+  assert.match(css, /\.board-group-scroll\.mb-summaries\.mb-summaries \{ border-bottom-color: transparent !important; \}/);
+  assert.match(readFileSync('frontend/board/presentation/team-board-theme.js', 'utf8'), /essential-monday\.css\?v=155/);
 });
 
 test('people subtitles read "Department - Team" without repeating the same name', () => {

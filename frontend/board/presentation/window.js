@@ -2,10 +2,12 @@
  * Only full, already-authorized board groups are eligible. No persistence.
  */
 import {scheduleBoardGeometry} from './layout-frame.js';
-export const BOARD_WINDOW_THRESHOLD=120;
+export const BOARD_WINDOW_THRESHOLD=60;
 export const BOARD_WINDOW_ROW_HEIGHT=36;
 export const BOARD_WINDOW_SIZE=48;
 const OVERSCAN=12;
+// Rows kept ready beyond the screen before the window moves (CP-PERF-THEME-01).
+const MARGIN=4;
 let models=new Map();
 let mounted=[];
 let dispose=null;
@@ -65,17 +67,42 @@ function replaceWindow(model,tbody,top,viewport){
   next?.querySelectorAll(FOCUSABLE)[focusedIndex]?.focus({preventScroll:true});
  }
 }
+/** Moves the window by its edges: rows still inside it stay in the page, with their
+ * focus and open editors. Rebuilding all of them on each scrolled row made scrolling stutter. */
+function slideWindow(model,tbody,view){
+ const {start,end}=view,rows=[...tbody.children].filter(row=>row.hasAttribute('aria-rowindex'));
+ if(start>=model.end||end<=model.start||rows.length!==model.end-model.start)return false;
+ const render=(from,to)=>model.renderRows(model.filtered.slice(from,to),from);
+ rows.forEach((row,i)=>{const at=model.start+i;if(at<start||at>=end)row.remove();});
+ const kept=rows.filter(row=>row.isConnected);
+ if(start<model.start)kept[0].insertAdjacentHTML('beforebegin',render(start,model.start));
+ if(end>model.end)kept.at(-1).insertAdjacentHTML('afterend',render(model.end,end));
+ const edge=(first,height)=>{
+  const node=first?tbody.firstElementChild:tbody.lastElementChild,present=node?.classList.contains('board-virtual-spacer');
+  if(!height){if(present)node.remove();}
+  else if(present)node.setAttribute('height',String(height));
+  else tbody.insertAdjacentHTML(first?'afterbegin':'beforeend',spacer(height,model.colspan));
+ };
+ edge(true,view.above);edge(false,view.below);
+ model.start=start;model.end=end;
+ return true;
+}
+/** The rows on screen, and a few more either way, are already in the page. */
+function covered(model,top,viewport){
+ const first=Math.floor(Math.max(0,top)/model.rowHeight),last=Math.ceil((Math.max(0,top)+Math.max(0,viewport))/model.rowHeight);
+ return model.start<=Math.max(0,Math.min(first,model.filtered.length)-MARGIN)&&model.end>=Math.min(model.filtered.length,last+MARGIN);
+}
 function measureTable(model,table,{force=false,resetView=false}={}){
  const tbody=table.tBodies[0];if(!tbody)return null;
  const top=resetView?0:-tbody.getBoundingClientRect().top;
  const viewport=window.innerHeight||900;
  const view=boardWindowSlice(model.filtered.length,top,viewport,model.rowHeight);
- if(!force&&view.start===model.start&&view.end===model.end)return null;
+ if(!force&&(covered(model,top,viewport)||view.start===model.start&&view.end===model.end))return null;
  const focus=document.activeElement;
  if(focus&&tbody.contains(focus)&&focus.matches('input:not([type="checkbox"]),textarea,select,[contenteditable="true"]'))return null;
  return ()=>{
   if(!table.isConnected||table.tBodies[0]!==tbody)return false;
-  replaceWindow(model,tbody,top,viewport);
+  if(force||!slideWindow(model,tbody,view))replaceWindow(model,tbody,top,viewport);
   return true;
  };
 }

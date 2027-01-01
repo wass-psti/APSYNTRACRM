@@ -192,7 +192,7 @@
 #app .teams-dialog-buttons button:hover{background:var(--tc-hover)}
 #app .teams-dialog-buttons button[type="submit"]{background:var(--tc-accent);border-color:var(--tc-accent);color:#fff}
 #app .teams-dialog-buttons button.danger{background:var(--tc-danger);border-color:var(--tc-danger);color:#fff}
-#app:has(.teams-subdialog-backdrop) .teams-body{pointer-events:none}
+#app.teams-subdialog-open .teams-body{pointer-events:none}
 #app .teams-subdialog-backdrop{pointer-events:auto}
 
 #app .teams-cover-image{overflow:hidden}

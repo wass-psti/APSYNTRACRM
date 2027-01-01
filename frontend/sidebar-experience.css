@@ -595,51 +595,15 @@ html[data-aps-monday-theme="dark"] #app .aps-sidebar .aps-sidebar-app-group {
 
 /* The content navigation remains a fallback whenever the desktop group is not visible. */
 @media (min-width: 811px) {
-  #app .shell:not(.sidebar-user-collapsed):has(
-      .aps-sidebar:not(.aps-sidebar-searching)
-        [data-sidebar-app-group="order-intake"].is-current-app
-        [aria-expanded="true"]
-    ) .main-content .oi-tabs,
-  #app .shell:not(.sidebar-user-collapsed):has(
-      .aps-sidebar:not(.aps-sidebar-searching)
-        [data-sidebar-app-group="time-tracker"].is-current-app
-        [aria-expanded="true"]
-    ) .main-content .tt-navigation,
-  #app .shell:not(.sidebar-user-collapsed):has(
-      .aps-sidebar:not(.aps-sidebar-searching)
-        [data-sidebar-app-group="fund-tracker"].is-current-app
-        [aria-expanded="true"]
-    ) .main-content .frt-ref-nav,
-  #app .shell:not(.sidebar-user-collapsed):has(
-      .aps-sidebar:not(.aps-sidebar-searching)
-        [data-sidebar-app-group="fueltrack"].is-current-app
-        [aria-expanded="true"]
-    ) .main-content .ft3-app-tabs,
-  #app .shell:not(.sidebar-user-collapsed):has(
-      .aps-sidebar:not(.aps-sidebar-searching)
-        [data-sidebar-app-group="tradelink"].is-current-app
-        [aria-expanded="true"]
-    ) .main-content .tl-reference-portal-links,
-  #app .shell:not(.sidebar-user-collapsed):has(
-      .aps-sidebar:not(.aps-sidebar-searching)
-        [data-sidebar-app-group="employee-evaluation"].is-current-app
-        [aria-expanded="true"]
-    ) .main-content .ee-app [data-ee-tabs],
-  #app .shell:not(.sidebar-user-collapsed):has(
-      .aps-sidebar:not(.aps-sidebar-searching):not([data-apps-folded])
-        [data-sidebar-app-group="daily-department-activity"].is-current-app
-        [aria-expanded="true"]
-    ) #dda-native-host .dda-view-nav,
-  #app .shell:not(.sidebar-user-collapsed):has(
-      .aps-sidebar:not(.aps-sidebar-searching)
-        [data-sidebar-app-group="material-sourcing"].is-current-app
-        [aria-expanded="true"]
-    ) .main-content .mrh-tracker-viewtabs :is(.mrh-active-view,[data-action="mrh-add-view"],[data-action="mrh-show-items"]),
-  #app .shell:not(.sidebar-user-collapsed):has(
-      .aps-sidebar:not(.aps-sidebar-searching)
-        [data-sidebar-app-group="material-sourcing"].is-current-app
-        [aria-expanded="true"]
-    ) .main-content .mrh-tracker-viewtabs:not(:has(button:not([data-action="mrh-add-view"],[data-action="mrh-show-items"]))) {
+  #app .shell:not(.sidebar-user-collapsed)[data-open-app="order-intake"]:is(.shell, ._._._._) .main-content .oi-tabs,
+  #app .shell:not(.sidebar-user-collapsed)[data-open-app="time-tracker"]:is(.shell, ._._._._) .main-content .tt-navigation,
+  #app .shell:not(.sidebar-user-collapsed)[data-open-app="fund-tracker"]:is(.shell, ._._._._) .main-content .frt-ref-nav,
+  #app .shell:not(.sidebar-user-collapsed)[data-open-app="fueltrack"]:is(.shell, ._._._._) .main-content .ft3-app-tabs,
+  #app .shell:not(.sidebar-user-collapsed)[data-open-app="tradelink"]:is(.shell, ._._._._) .main-content .tl-reference-portal-links,
+  #app .shell:not(.sidebar-user-collapsed)[data-open-app="employee-evaluation"]:is(.shell, ._._._._) .main-content .ee-app [data-ee-tabs],
+  #app .shell:not(.sidebar-user-collapsed)[data-open-app-listed="daily-department-activity"]:is(.shell, ._._._._._) #dda-native-host .dda-view-nav,
+  #app .shell:not(.sidebar-user-collapsed)[data-open-app="material-sourcing"]:is(.shell, ._._._._) .main-content .mrh-tracker-viewtabs :is(.mrh-active-view,[data-action="mrh-add-view"],[data-action="mrh-show-items"]),
+  #app .shell:not(.sidebar-user-collapsed)[data-open-app="material-sourcing"]:is(.shell, ._._._._) .main-content .mrh-tracker-viewtabs:not(:has(button:not([data-action="mrh-add-view"],[data-action="mrh-show-items"]))) {
     display: none !important;
   }
 }
@@ -1052,11 +1016,7 @@ html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-link::before { c
 }
 /* The shadow-root menu remains available when the CRM submenu is not visible. */
 @media (min-width: 981px) {
-  .shell:not(.sidebar-user-collapsed):has(
-    .aps-sidebar:not(.aps-sidebar-searching):not([data-apps-folded])
-      [data-sidebar-app-group="inventory"].is-current-app
-      [data-sidebar-app-toggle][aria-expanded="true"]
-  ) #inventory-native-host {
+  .shell:not(.sidebar-user-collapsed)[data-open-app-listed="inventory"]:is(.shell, ._._._._._._) #inventory-native-host {
     --inventory-local-nav-display: none;
   }
 }
@@ -1082,10 +1042,10 @@ html body #app#app .shell > .sidebar.aps-sidebar .aps-sidebar-app-toggle {
  }
  /* The sticky grip overlays the sidebar's cell. Pin both real panes so
     CSS Grid cannot auto-place them around the grip at the default width. */
- html body #app#app > .shell:not(.sidebar-user-collapsed):has(> .aps-sidebar-resize:not([hidden])) > .aps-sidebar {
+ html body #app#app > .shell:not(.sidebar-user-collapsed).has-sidebar-resize.has-sidebar-resize > .aps-sidebar {
   grid-area:1 / 1;
  }
- html body #app#app > .shell:not(.sidebar-user-collapsed):has(> .aps-sidebar-resize:not([hidden])) > .main {
+ html body #app#app > .shell:not(.sidebar-user-collapsed).has-sidebar-resize.has-sidebar-resize > .main {
   grid-area:1 / 2;
   min-width:0;
  }

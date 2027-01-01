@@ -61,7 +61,7 @@ test('The shell pilot reuses the old signed transition and leaves in-content mob
  assert.match(app,/selectTimeTrackerView\(sidebarView,\{hydrateCurrent:true\}\)/);
  assert.match(app,/state\.ttAttendance\?\.status==='VERIFIED_READ'/);
  assert.match(css,/@media \(min-width: 811px\)[\s\S]*?\.oi-tabs,[\s\S]*?\.tt-navigation,[\s\S]*?\.frt-ref-nav,[\s\S]*?\.ft3-app-tabs,[\s\S]*?\.tl-reference-portal-links,[\s\S]*?\[data-ee-tabs\],[\s\S]*?\.mrh-tracker-viewtabs[\s\S]*?\{/);
- assert.match(css,/\.shell:not\(\.sidebar-user-collapsed\):has/);
+ assert.match(css,/\.shell:not\(\.sidebar-user-collapsed\)\[data-open-app=/);
 });
 
 

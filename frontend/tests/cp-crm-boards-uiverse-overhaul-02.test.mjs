@@ -42,8 +42,8 @@ test("approved board presentation and native board renderer remain active", () =
     app,
     /classList\.toggle\('aps-board-shell',state\.view==='board'\)/,
   );
-  assert.match(renderer, /class="table-scroll board-group-scroll"/);
-  assert.match(renderer, /class="board-table board-table-custom"/);
+  assert.match(renderer, /class="table-scroll board-group-scroll['"]/);
+  assert.match(renderer, /class="board-table board-table-custom['"]/);
   assert.match(renderer, /data-board-select-item/);
   assert.match(renderer, /data-board-select-all/);
   assert.match(app, /data-action="board-item-detail"/);

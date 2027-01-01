@@ -9,6 +9,8 @@ const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content
 <div id="app"><div class="shell"><aside class="aps-sidebar"><nav aria-label="Primary"></nav></aside>
 <main class="main"><div id="intracom-native-host"></div></main></div></div>
 <script type="module">
+import {startPageMarks} from '/frontend/page-marks.js';
+startPageMarks();
 import {createIntracomHostSync} from '/frontend/intracom-host.js';
 import {INTRACOM_ROUTE,parseIntracomView,intracomHref} from '/frontend/intracom-route.js';
 import {sidebarPilotGroups,renderSidebarPilotGroup} from '/frontend/app-sidebar-pilot.js';

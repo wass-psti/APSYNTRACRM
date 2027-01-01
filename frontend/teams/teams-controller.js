@@ -86,7 +86,7 @@ export class TeamsController {
   if(host&&!document.head.querySelector('link[data-apsyntra-teams-css]')){
    const sheet=document.createElement('link');
    sheet.rel='stylesheet';
-   sheet.href='./frontend/teams/teams.css?v=cp-crm-teams-07-theme-admin02';
+   sheet.href='./frontend/teams/teams.css?v=cp-crm-teams-07-theme-admin02-perf-01';
    sheet.dataset.apsyntraTeamsCss='true';
    document.head.append(sheet);
   }

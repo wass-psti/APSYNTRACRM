@@ -1243,7 +1243,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell 
 
 
 /* Employees fills the signed TimeTracker content area without changing other views. */
-#app#app .shell .aps-time-tracker-shell .tt-native:has(.tt-application[data-tt-view="employees"]),
+#app#app .shell .aps-time-tracker-shell .tt-native.tt-employees-open.tt-employees-open,
 #app#app .shell .aps-time-tracker-shell .tt-native .tt-application[data-tt-view="employees"] {
   box-sizing:border-box;width:100%;max-width:none;min-width:0;margin-inline:0;
 }

@@ -260,6 +260,9 @@ try{
  await label('Selection reason').fill('Controlled QA selection');
  await button('Save reviewed quotation selection').click();await saved(5);
  check(await workflowPanel.getByText('Selected quotation: Synthetic Supplier — QUOTE-B (rev 2) · Reason: Controlled QA selection',{exact:true}).count()===1,'selection retains amended quotation revision');
+ // Saving a quotation rebuilds the comparison control with today's date.
+ // Check the synthetic quotes at their explicit, historically valid fixture date.
+ await label('Compare on date').fill('2026-11-28');
  await button('Compare in PHP').click();
  await workflowPanel.getByText('Latest FOREX board:',{exact:false}).waitFor();
  check(await workflowPanel.getByText('485.00',{exact:true}).count()===1,'PHP quotation total includes freight once');
