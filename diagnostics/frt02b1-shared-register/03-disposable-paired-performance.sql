@@ -21,7 +21,48 @@ DECLARE w uuid:='00000000-0000-4000-8000-000000000001';
  plan jsonb; selective jsonb;
  selective_ms numeric[]; full_ms numeric[]; select_med numeric; full_med numeric; select_p95 numeric; full_p95 numeric;
  gate_failed boolean:=false; temp_read integer; temp_written integer;
+ old_selective_calls integer:=0; new_selective_calls integer:=0;
 BEGIN
+ -- Only the additional old/new v2 selective comparison moves ahead of the
+ -- unfiltered and legacy-v1/selective workloads. Both v2 function plans
+ -- receive exactly the same call history across both roles (one warmup/six
+ -- pairs per role). The old run prewarmed only new-v2 seven times, proven
+ -- by PG17 auto_explain to switch candidate to generic plan on ordinal 6
+ -- while its baseline was still custom. No plan forcing or changed gate.
+ IF current_setting('plan_cache_mode')<>'auto' THEN
+  RAISE EXCEPTION 'Qualification requires default auto plan_cache_mode';
+ END IF;
+ RAISE NOTICE 'CP_FRT_02B1_BALANCED_SELECTIVE default plan mode; equal old/new call history before comparison';
+ FOREACH a IN ARRAY ARRAY['00000000-0000-4000-8000-000000000051'::uuid,requester] LOOP
+  PERFORM set_config('request.jwt.claim.sub',a::text,true);
+  label:=CASE WHEN a=requester THEN 'requestor' ELSE 'finance' END;
+  selective_ms:='{}';full_ms:='{}';
+  IF old_selective_calls<>new_selective_calls OR old_selective_calls<>(CASE WHEN a=requester THEN 7 ELSE 0 END) THEN RAISE EXCEPTION 'Unexpected prior selective call history'; END IF;
+  RAISE NOTICE 'CP_FRT_02B1_BALANCED_HISTORY role=% old=% new=%',label,old_selective_calls,new_selective_calls;
+  FOR round IN 0..6 LOOP
+   IF old_selective_calls<>new_selective_calls THEN RAISE EXCEPTION 'Unequal selective pair history'; END IF;
+   IF (round%2=0)=(a<>requester) THEN
+    started:=clock_timestamp();old_receipt:=public.frt_02b1_baseline_v2(w,'PSTI','QA-FACET-PERF',100,requester,'global',NULL,'all','all',NULL,NULL);
+    old_time:=extract(epoch FROM clock_timestamp()-started)*1000;old_selective_calls:=old_selective_calls+1;
+    started:=clock_timestamp();selective:=public.frt_register_page_v2(w,'PSTI','QA-FACET-PERF',100,requester,'global',NULL,'all','all',NULL,NULL);
+    new_time:=extract(epoch FROM clock_timestamp()-started)*1000;new_selective_calls:=new_selective_calls+1;
+   ELSE
+    started:=clock_timestamp();selective:=public.frt_register_page_v2(w,'PSTI','QA-FACET-PERF',100,requester,'global',NULL,'all','all',NULL,NULL);
+    new_time:=extract(epoch FROM clock_timestamp()-started)*1000;new_selective_calls:=new_selective_calls+1;
+    started:=clock_timestamp();old_receipt:=public.frt_02b1_baseline_v2(w,'PSTI','QA-FACET-PERF',100,requester,'global',NULL,'all','all',NULL,NULL);
+    old_time:=extract(epoch FROM clock_timestamp()-started)*1000;old_selective_calls:=old_selective_calls+1;
+   END IF;
+   IF old_selective_calls<>new_selective_calls THEN RAISE EXCEPTION 'Unbalanced completed selective pair'; END IF;
+   IF old_receipt::text IS DISTINCT FROM selective::text THEN RAISE EXCEPTION 'Selective old/new v2 canonical mismatch'; END IF;
+   IF round>0 THEN full_ms:=array_append(full_ms,old_time);selective_ms:=array_append(selective_ms,new_time); END IF;
+  END LOOP;
+  RAISE NOTICE 'CP_FRT_02B1_BALANCED_HISTORY_COMPLETE role=% old=% new=%',label,old_selective_calls,new_selective_calls;
+  SELECT percentile_cont(.5) WITHIN GROUP(ORDER BY x),percentile_disc(.95) WITHIN GROUP(ORDER BY x) INTO full_med,full_p95 FROM unnest(full_ms) x;
+  SELECT percentile_cont(.5) WITHIN GROUP(ORDER BY x),percentile_disc(.95) WITHIN GROUP(ORDER BY x) INTO select_med,select_p95 FROM unnest(selective_ms) x;
+  RAISE NOTICE 'CP_FRT_02B1_SELECTIVE role=% old_v2_ms=% new_v2_ms=% old_median=% new_median=% old_p95=% new_p95=%',label,full_ms,selective_ms,full_med,select_med,full_p95,select_p95;
+  IF select_med>greatest(full_med*1.15,full_med+5) OR select_p95>greatest(full_p95*1.25,full_p95+10)
+    THEN gate_failed:=true;RAISE WARNING 'Selective old/new v2 performance regressed'; END IF;
+ END LOOP;
  FOREACH a IN ARRAY ARRAY['00000000-0000-4000-8000-000000000051'::uuid,requester] LOOP
   PERFORM set_config('request.jwt.claim.sub',a::text,true);
   label:=CASE WHEN a=requester THEN 'requestor' ELSE 'finance' END;
@@ -86,27 +127,6 @@ BEGIN
   RAISE NOTICE 'CP_FRT_02B_SELECTIVE_10K role=% full_ms=% selective_ms=% full_median=% selective_median=% full_p95=% selective_p95=%',
    label,full_ms,selective_ms,full_med,select_med,full_p95,select_p95;
   IF select_med>=full_med THEN gate_failed:=true;RAISE WARNING 'Selective signed register does not beat bounded unfiltered load'; END IF;
-  selective_ms:='{}';full_ms:='{}';
-  FOR round IN 0..6 LOOP
-   IF round%2=0 THEN
-    started:=clock_timestamp();old_receipt:=public.frt_02b1_baseline_v2(w,'PSTI','QA-FACET-PERF',100,requester,'global',NULL,'all','all',NULL,NULL);
-    old_time:=extract(epoch FROM clock_timestamp()-started)*1000;
-    started:=clock_timestamp();selective:=public.frt_register_page_v2(w,'PSTI','QA-FACET-PERF',100,requester,'global',NULL,'all','all',NULL,NULL);
-    new_time:=extract(epoch FROM clock_timestamp()-started)*1000;
-   ELSE
-    started:=clock_timestamp();selective:=public.frt_register_page_v2(w,'PSTI','QA-FACET-PERF',100,requester,'global',NULL,'all','all',NULL,NULL);
-    new_time:=extract(epoch FROM clock_timestamp()-started)*1000;
-    started:=clock_timestamp();old_receipt:=public.frt_02b1_baseline_v2(w,'PSTI','QA-FACET-PERF',100,requester,'global',NULL,'all','all',NULL,NULL);
-    old_time:=extract(epoch FROM clock_timestamp()-started)*1000;
-   END IF;
-   IF old_receipt::text IS DISTINCT FROM selective::text THEN RAISE EXCEPTION 'Selective old/new v2 canonical mismatch'; END IF;
-   IF round>0 THEN full_ms:=array_append(full_ms,old_time);selective_ms:=array_append(selective_ms,new_time); END IF;
-  END LOOP;
-  SELECT percentile_cont(.5) WITHIN GROUP(ORDER BY x),percentile_disc(.95) WITHIN GROUP(ORDER BY x) INTO full_med,full_p95 FROM unnest(full_ms) x;
-  SELECT percentile_cont(.5) WITHIN GROUP(ORDER BY x),percentile_disc(.95) WITHIN GROUP(ORDER BY x) INTO select_med,select_p95 FROM unnest(selective_ms) x;
-  RAISE NOTICE 'CP_FRT_02B1_SELECTIVE role=% old_v2_ms=% new_v2_ms=% old_median=% new_median=% old_p95=% new_p95=%',label,full_ms,selective_ms,full_med,select_med,full_p95,select_p95;
-  IF select_med>greatest(full_med*1.15,full_med+5) OR select_p95>greatest(full_p95*1.25,full_p95+10)
-    THEN gate_failed:=true;RAISE WARNING 'Selective old/new v2 performance regressed'; END IF;
  END LOOP;
  IF gate_failed THEN RAISE EXCEPTION '02B 10k performance gate failed; retain all paired evidence and hold release'; END IF;
 END $perf$;

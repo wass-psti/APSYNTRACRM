@@ -17,19 +17,22 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - name: Verify approved base, ten paths and exact source fingerprints
+      - name: Verify exact prior diagnostic, three corrected paths and source fingerprints
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = 28abeb023027bd789df421173a4e1a09ec7b6fa0
+          test "$(git rev-parse HEAD^)" = f81094f1ee507111426863ba8ce29477261e35c4
+          test "$(git rev-parse HEAD^^)" = 28abeb023027bd789df421173a4e1a09ec7b6fa0
           candidate='diagnostics/frt02b1-shared-register'
           expected="$(printf '%s\n' '.github/workflows/cp-frt-02b1-shared-register-diagnostic.yml' "$candidate/01-disposable-baseline.sql" "$candidate/02-disposable-equivalence.sql" "$candidate/03-disposable-paired-performance.sql" "$candidate/04-disposable-rollback-check.sql" "$candidate/CANDIDATE.sha256" "$candidate/DEPENDENCIES.sha256" "$candidate/cp-frt-register-shared-02b1-CANDIDATE.sql" "$candidate/cp-frt-register-shared-02b1-ROLLBACK.sql" "$candidate/run-cp-frt-02b1-disposable.sh" | sort)"
-          test "$(git diff-tree --no-commit-id --name-only -r HEAD | sort)" = "$expected"
+          test "$(git diff --name-only HEAD^^ HEAD | sort)" = "$expected"
+          revision="$(printf '%s\n' '.github/workflows/cp-frt-02b1-shared-register-diagnostic.yml' "$candidate/03-disposable-paired-performance.sql" "$candidate/CANDIDATE.sha256" | sort)"
+          test "$(git diff-tree --no-commit-id --name-only -r HEAD | sort)" = "$revision"
           sha256sum --check "$candidate/DEPENDENCIES.sha256"
           (cd "$candidate" && sha256sum --check CANDIDATE.sha256)
           bash -n "$candidate/run-cp-frt-02b1-disposable.sh"
