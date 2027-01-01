@@ -90,6 +90,26 @@ function instrument(s){
   once('  flush(null);\n  return true;',"  flush(null);(globalThis.__qaRowReuseCommits??=[]).push({query:state.boardItemSearch,retained:[...retained].map(r=>r.dataset.bulkRow),removed:removed.map(r=>r.dataset.bulkRow||'virtual-spacer'),inserted:steps.filter(x=>!x.retained).map(x=>x.node.dataset.bulkRow),target:[...newIds]});\n  return true;");
   s=s.slice(0,begin)+b+s.slice(end);
  }
+ if(process.env.STYLE_INVALIDATION_TRACE==='1'){
+  const mark=(label)=>"globalThis.__qaIntermediate?.mutationBoundary("+JSON.stringify(label)+");";
+  const tap=(a,b)=>{assert.equal(s.split(a).length,2,a);s=s.replace(a,b);};
+  const start=s.indexOf('function prepareOneOrdinaryNarrowing('),end=s.indexOf('function ordinarySearchNoopAncillaryReady(',start);
+  assert.ok(start>=0&&end>start);let b=s.slice(start,end);
+  const once=(a,c)=>{assert.equal(b.split(a).length,2,a);b=b.replace(a,c);};
+  once('if(retire&&!retire())return false;',mark('before-retire')+'if(retire&&!retire())return false;'+mark('after-retire'));
+  once("if(virtual){table.removeAttribute('data-board-virtual');table.removeAttribute('aria-rowcount');}",mark('before-table-attrs')+"if(virtual){table.removeAttribute('data-board-virtual');table.removeAttribute('aria-rowcount');}"+mark('after-table-attrs'));
+  const heading='heading.replaceWith(nextHeading);',body='oldBody.replaceWith(nextBody);';
+  if(process.env.ROW_REUSE_CANDIDATE==='1'){
+   once('if(rowReuse){if(!rowReuse.commit())return false;'+heading+'}', 'if(rowReuse){'+mark('before-row-reuse')+'if(!rowReuse.commit())return false;'+mark('after-row-reuse')+mark('before-heading')+heading+mark('after-heading')+'}');
+   once('else{'+heading+body+'}', 'else{'+mark('before-heading')+heading+mark('after-heading')+mark('before-body')+body+mark('after-body')+'}');
+  }else once(heading+body,mark('before-heading')+heading+mark('after-heading')+mark('before-body')+body+mark('after-body'));
+  once('if(oldSummary&&nextSummary)oldSummary.replaceWith(nextSummary);',mark('before-summary')+'if(oldSummary&&nextSummary)oldSummary.replaceWith(nextSummary);'+mark('after-summary'));
+  once('currentFilter.replaceWith(newFilterNode);',mark('before-filter')+'currentFilter.replaceWith(newFilterNode);'+mark('after-filter'));
+  s=s.slice(0,start)+b+s.slice(end);
+  tap("if(input.defaultValue!==query)input.defaultValue=query;",mark('before-default-value')+"if(input.defaultValue!==query)input.defaultValue=query;"+mark('after-default-value'));
+  tap("if(!host.classList.contains('has-query'))host.classList.add('has-query');",mark('before-search-class')+"if(!host.classList.contains('has-query'))host.classList.add('has-query');"+mark('after-search-class'));
+  tap("if(clear.hidden)clear.hidden=false;",mark('before-clear-hidden')+"if(clear.hidden)clear.hidden=false;"+mark('after-clear-hidden'));
+ }
  const render='function render(){';
  const preferences='async function readBoardGroupPreferences(snapshot){';
  assert.ok(s.includes(render)&&s.includes(preferences));
@@ -196,14 +216,21 @@ try{
   }
   return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify(value)});
  });
- if(process.env.INTERMEDIATE_TRACE)await context.addInitScript(()=>{
+ if(process.env.INTERMEDIATE_TRACE)await context.addInitScript(({observeMutations})=>{
   const events=[];let active=false,seq=0,pending=null,current=null,render=null,latest=null,initial=null;
   const note=(kind,details={})=>{if(!active)return;const mark='aps-02d4-'+(++seq)+'-'+kind;performance.mark(mark);events.push({kind,mark,at:performance.now(),...details});};
   const snapshot=()=>{const root=document.querySelector('#app');return {shell:root?.querySelector('.shell'),content:root?.querySelector('.main-content'),input:root?.querySelector('#search-board-items'),groups:[...(root?.querySelectorAll('.group-heading[data-group-id]')||[])].map(g=>[g.dataset.groupId,g.dataset.groupCollapsed??null])};};
   let before=null,callbackInput=null;
+  const mutations=[];
+  const describe=n=>n?.nodeType===1?{tag:n.localName,id:n.id||null,cls:n.getAttribute('class'),group:n.getAttribute('data-group-id'),row:n.getAttribute('data-bulk-row'),area:n.closest('tbody')?'rows':n.closest('.group-heading')?'heading':n.closest('.mb90-filter')?'filter':n.closest('.mb71-search')?'search':n.closest('[data-board-horizontal-rail]')?'rail':n.closest('table.board-table-custom')?'table':n.matches('html,body,#app,.shell,.main,.main-content')?'shell':'other'}:{tag:n?.nodeName};
+  const record=(records,boundary)=>{if(!active||!records.length)return;const at=performance.now();for(const m of records)mutations.push({at,boundary,callback:current,type:m.type,target:describe(m.target),attribute:m.attributeName,old:m.oldValue,value:m.type==='attributes'?m.target.getAttribute(m.attributeName):null,added:[...m.addedNodes].map(describe),removed:[...m.removedNodes].map(describe)});};
+  const observer=observeMutations?new MutationObserver(records=>record(records,'async-delivery')):null;
+  const boundary=label=>{if(observer)record(observer.takeRecords(),label);note('mutation-boundary',{label,callback:current});};
+
   globalThis.__qaIntermediate={
-   start(){initial=latest;active=true;note('burst-start');},
-   stop(){note('burst-end');active=false;return {events,initial,pending,current};},
+   start(){initial=latest;active=true;if(observer)observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeOldValue:true,characterData:true,characterDataOldValue:true});note('burst-start');},
+   stop(){if(observer){record(observer.takeRecords(),'stop');observer.disconnect();}note('burst-end');active=false;return {events,initial,pending,current,mutations};},
+   mutationBoundary:boundary,
    schedule(query,composing,hadTimer){if(!active)return null;if(pending!==null)note('cancel',{id:pending,hadTimer});pending=null;const id=seq+1;note('schedule',{id,query,composing,hadTimer});if(!composing)pending=id;return id;},
    fired(id){if(!active||id==null)return;pending=null;current=id;callbackInput=document.querySelector('#search-board-items');note('fire',{id});},
    equivalentCheck(query,shape){if(active&&current!=null)note('equal-shape-check',{id:current,query,shape});},
@@ -218,7 +245,7 @@ try{
   };
   document.addEventListener('keydown',event=>{if(active&&event.isTrusted&&event.target?.id==='search-board-items'&&event.key.length===1)note('key',{key:event.key,eventStamp:event.timeStamp});},true);
   document.addEventListener('input',event=>{if(active&&event.isTrusted&&event.target?.id==='search-board-items')note('input',{query:event.target.value,eventStamp:event.timeStamp});},true);
- });
+ },{observeMutations:process.env.STYLE_INVALIDATION_TRACE==='1'});
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
  try{
  await page.goto(origin+'/#/overview',{waitUntil:'domcontentloaded'});
@@ -441,7 +468,7 @@ try{
    },true);
    globalThis.__qaTiming={data,mark,commit};
  },{query,expected:items.filter(i=>i.title.toLowerCase().includes(query.toLowerCase())).map(i=>i.id)});
- if(process.env.INTERMEDIATE_TRACE){await cdp.send('Tracing.start',{categories:'devtools.timeline,blink.user_timing,disabled-by-default-devtools.timeline,disabled-by-default-v8.cpu_profiler',transferMode:'ReturnAsStream'});await page.evaluate(()=>window.__qaIntermediate.start());}
+ if(process.env.INTERMEDIATE_TRACE){await cdp.send('Tracing.start',{categories:'devtools.timeline,blink.user_timing,disabled-by-default-devtools.timeline,disabled-by-default-v8.cpu_profiler'+(process.env.STYLE_INVALIDATION_TRACE==='1'?',disabled-by-default-devtools.timeline.invalidationTracking':''),transferMode:'ReturnAsStream'});await page.evaluate(()=>window.__qaIntermediate.start());}
  const dispatch=[],dispatchCadence=[],started=Date.now();
  for(const [i,ch] of [...query].entries())dispatch.push(new Promise((done,reject)=>setTimeout(async()=>{
   try {const dispatchAt=Date.now();dispatchCadence.push({index:i,scheduledMs:i*180,actualMs:dispatchAt-started,delayMs:dispatchAt-started-i*180});const timestamp=dispatchAt/1000;await cdp.send('Input.dispatchKeyEvent',{type:'keyDown',key:ch,text:ch,unmodifiedText:ch,timestamp});if(i===query.length-1)dispatchCadence.at(-1).keyDownAck=Date.now()-started;await cdp.send('Input.dispatchKeyEvent',{type:'keyUp',key:ch,timestamp:Date.now()/1000});if(i===query.length-1)dispatchCadence.at(-1).keyUpAck=Date.now()-started;done();}catch(error){reject(error);}

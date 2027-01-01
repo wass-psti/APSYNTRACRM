@@ -1,15 +1,15 @@
-name: CP-CRM-PERF-02D.9 retained-row targeted full-app screen
+name: CP-CRM-PERF-02D.10 exact style invalidation ownership
 on:
   push:
     branches: [diagnostic/cp-crm-perf-02c7-aa-20270101]
-    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02c6-stable-baseline.mjs', 'scripts/cp-crm-02d9-reuse.patch', 'scripts/cp-crm-02d9-reuse-summary.py']
+    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02c6-stable-baseline.mjs', 'scripts/cp-crm-02d10-style-summary.py']
 permissions:
   contents: read
 jobs:
   diagnostic:
     if: github.ref == 'refs/heads/diagnostic/cp-crm-perf-02c7-aa-20270101'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -29,7 +29,7 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npx --no-install playwright install --with-deps --only-shell chromium
           test "$(git rev-parse HEAD)" = 96770ac4e085be629144c8465fe48bf8b6333f8b
-          cp ../diagnostic/scripts/cp-crm-02c6-stable-baseline.mjs ../diagnostic/scripts/cp-crm-02d9-reuse-summary.py scripts/
+          cp ../diagnostic/scripts/cp-crm-02c6-stable-baseline.mjs ../diagnostic/scripts/cp-crm-02d10-style-summary.py scripts/
           node --check scripts/cp-crm-02c6-stable-baseline.mjs
       - name: Build exact group and row candidates in disposable fixture
         id: build
@@ -71,116 +71,37 @@ jobs:
             esac
           }
           EOF
-      - name: Actual row identity and canonical native controls (independent contexts)
-        id: functional
-        working-directory: fixture
-        run: |
-          set -euo pipefail
-          source "$RUNNER_TEMP/run-arm.sh"
-          mkdir -p artifacts/functional
-          export REVISION=$(git rev-parse HEAD)
-          fail=0
-          record() {
-            local log="$1"; shift
-            set +e
-            "$@" > "$log" 2>&1
-            local status=$?
-            set -e
-            printf '%s\t%s\n' "$log" "$status" >> artifacts/functional/status.tsv
-            if [ "$status" -ne 0 ]; then fail=1; echo "::error::$log failed with exit $status"; fi
-          }
-          marker() {
-            local log="$1"; shift
-            for mark in "$@"; do
-              if ! grep -q "^$mark" "$log"; then
-                printf '%s#%s\t1\n' "$log" "$mark" >> artifacts/functional/status.tsv
-                fail=1; echo "::error::$log missing $mark"
-              fi
-            done
-          }
-          for width in 1440 390; do
-            if [ "$width" = 1440 ]; then arms='baseline group row'; else arms='row group baseline'; fi
-            for arm in $arms; do
-              log="artifacts/functional/138-$width-$arm-narrow.log"
-              record "$log" run_arm "$arm" NARROW_QUALIFY=1 TOTAL=138 WIDTH=$width RUN=narrow node scripts/cp-crm-02c6-stable-baseline.mjs
-              marker "$log" 'NARROW_STAGE ' 'NARROW_CANONICAL ' 'ROW_REUSE_STAGE ' 'NARROW_EDITOR_PASS ' 'NARROW_FALLBACK_PASS ' 'NARROW_ROUTE_PASS ' 'BOARD_TEAM_LAYOUT_MOUNT_PASS '
-              if [ "$arm" = row ]; then marker "$log" 'ROW_REUSE_EXACT_PASS '; fi
-              rail="artifacts/functional/138-$width-$arm-rail.log"
-              record "$rail" run_arm "$arm" PREFLIGHT=1 TOTAL=138 WIDTH=$width RUN=rail node scripts/cp-crm-02c6-stable-baseline.mjs
-              marker "$rail" 'COUNT_SELECTION_ACCEPTANCE ' 'TRUSTED_RAIL_ACCEPTANCE ' 'BOARD_TEAM_LAYOUT_MOUNT_PASS '
-            done
-          done
-          for arm in baseline group row; do
-            log="artifacts/functional/$arm-invalid-first.log"
-            record "$log" run_arm "$arm" RECEIPTS=malformed-first TOTAL=138 WIDTH=1440 RUN=retry node scripts/cp-crm-02c6-stable-baseline.mjs
-            marker "$log" FAILED_RECEIPT_LEGACY_RETRY_PASS 'BOARD_TEAM_LAYOUT_MOUNT_PASS '
-          done
-          test "$fail" = 0
-      - name: Targeted three-arm 138-row trusted timing screens
-        id: timing
-        if: always() && !cancelled() && steps.build.conclusion == 'success'
-        working-directory: fixture
-        run: |
-          set -euo pipefail
-          source "$RUNNER_TEMP/run-arm.sh"
-          mkdir -p artifacts/timing
-          export REVISION=$(git rev-parse HEAD)
-          fail=0
-          for width in 1440 390; do
-            if [ "$width" = 1440 ]; then arms='baseline group row'; else arms='row group baseline'; fi
-            for arm in $arms; do
-              log="artifacts/timing/138-$width-$arm.log"
-              { date -u +%FT%TZ; cat /proc/loadavg /proc/stat /proc/pressure/cpu; } > "$log.host-before"
-              set +e
-              run_arm "$arm" NARROW_TIMING=1 CAUSAL_TIMING=1 TOTAL=138 WIDTH=$width RUN=timing-$arm node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
-              status=$?
-              set -e
-              { date -u +%FT%TZ; cat /proc/loadavg /proc/stat /proc/pressure/cpu; } > "$log.host-after"
-              printf '%s\t%s\n' "$log" "$status" >> artifacts/timing/status.tsv
-              if [ "$status" -ne 0 ]; then fail=1; echo "::error::$log failed with exit $status"; fi
-              for mark in 'BOARD_TEAM_LAYOUT_MOUNT_PASS ' 'CAUSAL_RESULT_TIMELINE ' 'ACTUAL_BOARD_NOOP_SCREEN ' 'NARROW_TIMED_COMMITS '; do
-                if ! grep -q "^$mark" "$log"; then printf '%s#%s\t1\n' "$log" "$mark" >> artifacts/timing/status.tsv; fail=1; echo "::error::$log missing $mark"; fi
-              done
-              sleep 2
-            done
-          done
-          test "$fail" = 0
-      - name: Paired phone style traces only if actual canonical row retention verified
-        id: trace
-        if: always() && !cancelled() && steps.build.conclusion == 'success'
+
+      - name: Two phone-sized exact candidate style-invalidation traces
         working-directory: fixture
         run: |
           set -euo pipefail
           source "$RUNNER_TEMP/run-arm.sh"
           mkdir -p artifacts/trace
           export REVISION=$(git rev-parse HEAD)
-          if ! grep -q '^ROW_REUSE_EXACT_PASS ' artifacts/functional/138-390-row-narrow.log; then
-            echo 'No proven phone-sized canonical row retention; trace intentionally held, no style claim.' | tee artifacts/trace/skipped.txt
-            exit 0
-          fi
           fail=0
           for arm in group row; do
             log="artifacts/trace/138-390-$arm.log";trace="artifacts/trace/138-390-$arm.trace.json"
             set +e
-            run_arm "$arm" INTERMEDIATE_TRACE="$trace" NARROW_TIMING=1 CAUSAL_TIMING=1 TOTAL=138 WIDTH=390 RUN=trace-$arm node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
+            run_arm "$arm" INTERMEDIATE_TRACE="$trace" STYLE_INVALIDATION_TRACE=1 NARROW_TIMING=1 CAUSAL_TIMING=1 TOTAL=138 WIDTH=390 RUN=style-$arm node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
             status=$?
             set -e
             printf '%s\t%s\n' "$log" "$status" >> artifacts/trace/status.tsv
             if [ "$status" -ne 0 ]; then fail=1; echo "::error::$log failed with exit $status"; fi
-            for mark in 'BOARD_TEAM_LAYOUT_MOUNT_PASS ' 'CAUSAL_RESULT_TIMELINE ' 'ACTUAL_BOARD_NOOP_SCREEN ' 'NARROW_TIMED_COMMITS ' 'INTERMEDIATE_TRACE_CAPTURED '; do
+            for mark in 'BOARD_TEAM_LAYOUT_MOUNT_PASS ' 'CAUSAL_RESULT_TIMELINE ' 'ACTUAL_BOARD_NOOP_SCREEN ' 'NARROW_TIMED_COMMITS ' 'INTERMEDIATE_TRACE_CAPTURED ' 'ALL_RPC_TIMELINE '; do
               if ! grep -q "^$mark" "$log"; then printf '%s#%s\t1\n' "$log" "$mark" >> artifacts/trace/status.tsv; fail=1; echo "::error::$log missing $mark"; fi
             done
           done
           test "$fail" = 0
-      - name: Exact cross-arm canonical parity and strict targeted gates
+      - name: Exact trace ownership and scope report (not release acceptance)
         if: always() && !cancelled() && steps.build.conclusion == 'success'
         working-directory: fixture
-        run: python3 scripts/cp-crm-02d9-reuse-summary.py artifacts
+        run: python3 scripts/cp-crm-02d10-style-summary.py artifacts
       - name: Preserve all evidence including failed lanes
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: cp-crm-perf-02d9-row-reuse-screen
+          name: cp-crm-perf-02d10-style-invalidation
           path: fixture/artifacts/
           if-no-files-found: warn
           retention-days: 7
