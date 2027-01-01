@@ -10,14 +10,14 @@ const pilot=dirname(fileURLToPath(import.meta.url)),root=resolve(pilot,'../..');
 const wasm=process.env.PILOT_WASM==='1';
 const edge=process.env.PILOT_EDGE_URL;
 const files=(await readdir(resolve(pilot,'fixtures'))).filter(f=>f.endsWith('.xlsx')).sort();
-const allowed=new Set(['/frontend/board/import/import-parse.js','/frontend/board/import/import-limits.js','/frontend/excel-date-normalization.js','/bridge.mjs','/pilot.wasm',...files.map(f=>'/fixtures/'+f)]);
+const allowed=new Set(['/frontend/board/import/import-parse.js','/frontend/board/import/import-limits.js','/frontend/excel-date-normalization.js','/bridge.mjs','/pilot.wasm','/wasm-pkg/apsyntra_xlsx_pilot.js',...files.map(f=>'/fixtures/'+f)]);
 const server=createServer(async(req,res)=>{
   try{
     const p=new URL(req.url,'http://localhost').pathname;
     if(p==='/'){res.setHeader('Content-Type','text/html');res.end('<html><title>Disposable XLSX benchmark</title></html>');return;}
     if(!allowed.has(p)){res.writeHead(404).end();return;}
-    const path=p==='/pilot.wasm'?resolve(pilot,'target/wasm32-unknown-unknown/release/apsyntra_xlsx_pilot.wasm'):
-      p.startsWith('/fixtures/')||p==='/bridge.mjs'?resolve(pilot,p.slice(1)):resolve(root,p.slice(1));
+    const path=p==='/pilot.wasm'?resolve(pilot,'wasm-pkg/apsyntra_xlsx_pilot_bg.wasm'):
+      p.startsWith('/fixtures/')||p.startsWith('/wasm-pkg/')||p==='/bridge.mjs'?resolve(pilot,p.slice(1)):resolve(root,p.slice(1));
     res.setHeader('Content-Type',p.endsWith('.wasm')?'application/wasm':p.endsWith('.js')||p.endsWith('.mjs')?'text/javascript':'application/octet-stream');
     res.end(await readFile(path));
   }catch{res.writeHead(500).end();}
@@ -32,7 +32,7 @@ try{
  const page=await browser.newPage();
  await page.goto('http://127.0.0.1:'+server.address().port);
  if(wasm){
-   const cold=await page.evaluate(async()=>{const t=performance.now();window.pilot=(await WebAssembly.instantiateStreaming(fetch('/pilot.wasm'),{})).instance;return {loadInstantiateMs:performance.now()-t,memory:window.pilot.exports.memory.buffer.byteLength}});
+   const cold=await page.evaluate(async()=>{const t=performance.now();const {default:init}=await import('/wasm-pkg/apsyntra_xlsx_pilot.js');window.pilot={exports:await init({module_or_path:'/pilot.wasm'})};return {loadInstantiateMs:performance.now()-t,memory:window.pilot.exports.memory.buffer.byteLength}});
    console.log('WASM COLD '+JSON.stringify(cold));
  }
  for(const file of files){

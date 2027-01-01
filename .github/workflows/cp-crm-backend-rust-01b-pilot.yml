@@ -50,8 +50,10 @@ jobs:
         run: |
           rustup target add wasm32-unknown-unknown
           cargo build --release --locked --lib --target wasm32-unknown-unknown
-          sha256sum target/wasm32-unknown-unknown/release/apsyntra_xlsx_pilot.wasm
-          wc -c target/wasm32-unknown-unknown/release/apsyntra_xlsx_pilot.wasm
+          cargo install wasm-bindgen-cli --version 0.2.132 --locked
+          wasm-bindgen --target web --out-dir wasm-pkg target/wasm32-unknown-unknown/release/apsyntra_xlsx_pilot.wasm
+          sha256sum wasm-pkg/apsyntra_xlsx_pilot_bg.wasm
+          wc -c wasm-pkg/apsyntra_xlsx_pilot_bg.wasm
       - name: Start disposable local Workers runtime and compare browser and edge
         run: |
           set -euo pipefail

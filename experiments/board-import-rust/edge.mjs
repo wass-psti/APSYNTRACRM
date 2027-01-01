@@ -1,6 +1,7 @@
-import module from './target/wasm32-unknown-unknown/release/apsyntra_xlsx_pilot.wasm';
+import module from './wasm-pkg/apsyntra_xlsx_pilot_bg.wasm';
+import {initSync} from './wasm-pkg/apsyntra_xlsx_pilot.js';
 import {extract} from './bridge.mjs';
-const instance=new WebAssembly.Instance(module,{});
+const instance={exports:initSync({module})};
 export default {
   async fetch(request) {
     if(request.method==='GET')return new Response('disposable');
