@@ -355,3 +355,11 @@ test('native catalog additions are not silently imported as scalar cells',()=>{
   assert.throws(()=>reviewSpreadsheetBoard({sheet,types:['item',type],name:'QA',workspaceId:ws}),/supported column types/);
  }
 });
+
+test('an unresolved hierarchy intent blocks flat creation without altering either recovery marker',async()=>{
+ const {review}=await fixture(),f=service(),hierarchyKey='apsyntra:monday-hierarchy:v1:'+actor+':'+ws;
+ f.storage.setItem(hierarchyKey,'prior hierarchy marker');
+ await assert.rejects(()=>createSpreadsheetBoard({api:f.api,auth,review,folderId:folder,storage:f.storage}),/unfinished hierarchy/);
+ assert.equal(f.createAttempts,0);assert.equal(f.writes,0);assert.equal(f.storage.getItem(hierarchyKey),'prior hierarchy marker');
+ assert.equal(f.memory.size,1);
+});

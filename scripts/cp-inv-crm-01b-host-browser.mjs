@@ -351,6 +351,9 @@ try {
     }
     history.replaceState(null,'','#/inventory');
     render('dashboard');
+    // Match the CRM shell's page-marker lifecycle in this isolated host fixture.
+    const {startPageMarks}=await import('/APSYNTRACRM/frontend/page-marks.js');
+    startPageMarks(document.querySelector('.shell'));
     window.addEventListener('hashchange',()=>{
       const view=parseInventoryView(location.hash);
       if(view&&select(view))render(view);

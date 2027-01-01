@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Syntax and read-only GraphQL tests
         run: python3 -m py_compile scripts/talkbox-authenticated-playground.py
       - name: Full TalkBox source and recovery regression

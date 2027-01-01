@@ -1,4 +1,4 @@
-import { createNotificationSources, isTransientNotificationError } from "./notification-sources.js?v=cp-board-profile-notifications-18";
+import { createNotificationSources, isTransientNotificationError } from "./notification-sources.js?v=cp-board-profile-notifications-19";
 import { aggregateNotificationSources } from "./notification-inbox.js?v=cp-notify-02-20261225";
 
 function emit(target, name, detail) {
@@ -35,7 +35,7 @@ export function createBoardDesktopDelivery(eventTarget){
    observedAt=time;enabled=source.desktopEnabled;
    if(!enabled||!wasEnabled||previous===null||!granted())return;
    const fresh=(source.items||[]).filter(item=>item.source==='boards'&&item.isUnread===true&&
-      ['mention','reminder','own_reply','thread_reply','reactions'].includes(item.kind)&&Date.parse(item.createdAt)>previous&&Date.parse(item.createdAt)<=time);
+      ['mention','reminder','own_reply','thread_reply','reactions','owned','subscribed','assigned'].includes(item.kind)&&Date.parse(item.createdAt)>previous&&Date.parse(item.createdAt)<=time);
    if(!fresh.length)return;
    // A stable tag coalesces identical deliveries across tabs; no private item
    // content is exposed in a system notification or stored in local storage.

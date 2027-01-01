@@ -6,6 +6,25 @@ on:
       - '.github/workflows/board-import-hierarchy-01d4c-diagnostic.yml'
       - 'scripts/fixtures/board-import-hierarchy-01d4c/candidate-01d4c-core-rebased.sql'
       - 'scripts/fixtures/board-import-hierarchy-01d4c/verify-hierarchy.mjs'
+      - 'frontend/app.js'
+      - 'frontend/data.js'
+      - 'frontend/board/import/import-parity.css'
+      - 'frontend/board/import/spreadsheet-board-ui.js'
+      - 'frontend/board/import/spreadsheet-board.js'
+      - 'frontend/board/import/monday-export-hierarchy.js'
+      - 'frontend/board/import/monday-hierarchy-review-model.js'
+      - 'frontend/board/import/monday-hierarchy-plan.js'
+      - 'frontend/board/import/monday-hierarchy-execution.js'
+      - 'frontend/board/import/ui/MondayHierarchyPreview.tsx'
+      - 'frontend/board/import/ui/MondayHierarchyWizard.tsx'
+      - 'frontend/board/import/ui/SpreadsheetBoardWizard.tsx'
+      - 'frontend/tests/board-import-new-spreadsheet.test.mjs'
+      - 'frontend/tests/monday-export-hierarchy.test.mjs'
+      - 'frontend/tests/monday-hierarchy-review-model.test.mjs'
+      - 'frontend/tests/monday-hierarchy-orchestration.test.mjs'
+      - 'scripts/monday-hierarchy-browser-receipt-model.js'
+      - 'scripts/monday-hierarchy-mounted-browser.mjs'
+      - 'scripts/monday-hierarchy-genuine-signed-browser.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -79,6 +98,22 @@ jobs:
           npx --yes supabase@2.121.0 --workdir "${stacks[0]}" status -o json > "$RUNNER_TEMP/board-import-stack.json"
           node scripts/.board-import-row-core-generated.mjs "$RUNNER_TEMP/board-import-stack.json"
           node scripts/fixtures/board-import-hierarchy-01d4c/verify-hierarchy.mjs "$RUNNER_TEMP/board-import-stack.json"
+      - name: Build exact generated Board React host and test retained importer
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          node scripts/build-board-inline-react-host.mjs
+          node --test frontend/tests/board-import-new-spreadsheet.test.mjs frontend/tests/board-import-native-identities.test.mjs frontend/tests/monday-export-hierarchy.test.mjs frontend/tests/monday-hierarchy-review-model.test.mjs frontend/tests/monday-hierarchy-orchestration.test.mjs
+          node --check scripts/monday-hierarchy-genuine-signed-browser.mjs
+      - name: Genuine signed mounted hierarchy and flat import acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID DATABASE_URL DB_URL API_URL SERVICE_ROLE_KEY ANON_KEY PUBLISHABLE_KEY
+          export CHROME_BIN="$(command -v google-chrome)"
+          test -n "$CHROME_BIN"
+          test -s "$RUNNER_TEMP/board-import-stack.json"
+          node scripts/monday-hierarchy-genuine-signed-browser.mjs "$RUNNER_TEMP/board-import-stack.json"
       - name: Remove disposable stack and local credentials
         if: always()
         shell: bash

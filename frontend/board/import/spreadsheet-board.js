@@ -148,7 +148,7 @@ function same(a,b){
  const ak=Object.keys(a).sort(),bk=Object.keys(b).sort();
  return ak.length===bk.length&&ak.every((k,i)=>k===bk[i]&&same(a[k],b[k]));
 }
-function normalizedSpreadsheetColumnConfig(column){
+export function normalizedSpreadsheetColumnConfig(column){
  const c=column.config||{};
  let shape={};
  switch(column.data_type){
@@ -227,6 +227,8 @@ export async function createSpreadsheetBoard({api,auth,review,folderId=null,stor
   ...(review.columns.some(c=>c.data_type==='date'&&c.config.include_time===true)?{dateTimeColumns:review.columns.filter(c=>c.data_type==='date'&&c.config.include_time===true).map(c=>c.name)}:{})},crypto);
  const storageKey=markerKey(actor.id,review.workspaceId);
  const run=async()=>{
+ if(storage.getItem('apsyntra:monday-hierarchy:v1:'+actor.id+':'+review.workspaceId)!==null)
+  fail('An unfinished hierarchy spreadsheet import must be recovered first.');
  const stored=storage.getItem(storageKey);
  let intent;
  if(stored){
