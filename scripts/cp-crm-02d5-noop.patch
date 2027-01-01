@@ -1,0 +1,151 @@
+--- a/frontend/app.js
++++ b/frontend/app.js
+@@ -4554,6 +4554,7 @@
+  const preparedGrid=moduleKey&&state.tab==='items'?
+   prepareBoardGrid(state.board,{primaryTitle,columnLabels,allowCustom}):null;
+  const renderValues=!moduleKey&&state.tab==='items'?createBoardCellValueIndex(state.board):null;
++ captureOrdinarySearchNoop({board:b,detail:state.board,moduleKey,teamDesign,filtering,groupingActive,shownGroups,groupedItems,ungroupedItems,searchable,groupingIndex,filterGroupMap});
+ 
+  const boardToolbarIcon=(kind)=>({
+   plus:'<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 4.25v11.5M4.25 10h11.5"/></svg>',
+@@ -6026,6 +6027,98 @@
+ // retained row window. Let the input paint immediately and coalesce a burst
+ // of keystrokes into one projection of the latest signed board.
+ let boardSearchProjectionTimer=null;
++/** Ordinary-board search no-op only. Native Board rendering remains the
++ * fallback for changed projections, Clear, complex views, and unverified scope.
++ * No persisted cache, write, window registration or keyboard behavior changes. */
++let ordinarySearchNoopSnapshot=null;
++function ordinarySearchNoopViewSignature(){
++ return JSON.stringify([boardViewFilter,boardFilters,boardSortRules,boardGrouping,boardDisplay,
++  boardPinThrough,boardSearchKeys,[...itemSelection.ids],state.boardUi,activeBoardLayout()?.pref,BOARD_PHONE.matches]);
++}
++function ordinarySearchNoopDataSignature(detail){
++ const {items=[],values=[],groups=[],columns=[],members=[],pagination}=detail;
++ if(items.length>500||values.length>10000)return null;
++ return JSON.stringify([detail.board,items,values,groups,columns,members,pagination]);
++}
++function ordinarySearchNoopShape(groups,buckets,ungrouped,query){
++ const searching=!!String(query).trim(),visible=searching?groups.filter(g=>buckets.get(g.id)?.length):groups;
++ return JSON.stringify([visible.map(g=>{
++  const rows=buckets.get(g.id)||[];
++  return [g.id,boardGroupCollapsed(g.id,rows.length),rows.map(item=>item.id)];
++ }),ungrouped.map(item=>item.id),searching&&!visible.length&&!ungrouped.length]);
++}
++function captureOrdinarySearchNoop({board,detail,moduleKey,teamDesign,filtering,groupingActive,shownGroups,groupedItems,ungroupedItems,searchable,groupingIndex,filterGroupMap}){
++ ordinarySearchNoopSnapshot=null;
++ try{
++ if(moduleKey||!teamDesign||isProtectedBoard(board)||state.tab!=='items'||filtering||groupingActive||
++  boardSortKey||boardSortRules.some(rule=>rule.key)||boardViewFilter.person||boardViewFilter.status||boardViewFilter.sort!=='board'||
++  !auth.isSignedIn||state.context?.user_id!==auth.userId||state.workspaceTransitionPending||!state.context?.workspace_id||
++  detail?.board?.id!==board.id||detail?.board?.workspace_id!==state.context.workspace_id||
++  shownGroups.length!==detail.groups?.length||shownGroups.some((g,i)=>g.id!==detail.groups[i].id))return;
++ const dataSignature=ordinarySearchNoopDataSignature(detail);if(dataSignature===null)return;
++ const query=String(state.boardItemSearch||''),keys=boardSearchKeys??searchable.map(c=>c.key);
++ ordinarySearchNoopSnapshot={detail,actor:auth.userId,workspace:state.context.workspace_id,boardId:board.id,route:routeSerial,
++  edit:state.edit,manage:state.boardManage,roleVerified:state.roleVerified,adminVerified:state.adminVerified,
++  dataSignature,viewSignature:ordinarySearchNoopViewSignature(),groups:shownGroups,keys:[...keys],searchable,
++  index:groupingIndex,filterCols:boardFilterColumns,filterGroupMap,query,
++  shape:ordinarySearchNoopShape(shownGroups,groupedItems,ungroupedItems,query)};
++ }catch{ordinarySearchNoopSnapshot=null;}
++}
++function ordinarySearchNoopAncillaryReady(snapshot){
++ const receipt=ordinarySearchWidthReceipt;
++ if(!snapshot||!receipt||sharedWidthsRead!==snapshot.detail||!sharedWidths.known(snapshot.boardId)||
++  receipt.detail!==snapshot.detail||receipt.actor!==snapshot.actor||receipt.workspace!==snapshot.workspace||
++  receipt.boardId!==snapshot.boardId||receipt.route!==snapshot.route)return false;
++ const scope=statusIndicatorScope();
++ return !scope||statusIndicators?.scope===scope&&statusIndicatorsPending?.scope!==scope;
++}
++function skipOrdinarySearchNoop(input){
++ try{
++ const snapshot=ordinarySearchNoopSnapshot,query=String(state.boardItemSearch||'');
++ if(!query.trim()||input.value!==query||!input.isConnected||!snapshot||!ordinarySearchNoopAncillaryReady(snapshot)||
++    snapshot.detail!==state.board||snapshot.actor!==auth.userId||snapshot.actor!==state.context?.user_id||
++    snapshot.workspace!==state.context?.workspace_id||snapshot.boardId!==state.boardId||snapshot.route!==routeSerial||
++    snapshot.workspace!==state.board?.board?.workspace_id||snapshot.boardId!==state.board?.board?.id||
++    snapshot.edit!==state.edit||snapshot.manage!==state.boardManage||snapshot.roleVerified!==state.roleVerified||snapshot.adminVerified!==state.adminVerified||
++    !auth.isSignedIn||state.workspaceTransitionPending||state.view!=='board'||state.tab!=='items'||state.loading||
++    state.boardItemSearchBoard!==snapshot.boardId||boardViewFilterScope!==[snapshot.actor,snapshot.workspace,snapshot.boardId].join('|')||
++    pendingBoardContent||state.inlineCell||state.inlineCellBusy||modal?.isConnected||boardNewRows.busy()||
++    teamSubitemPanels.size||boardViewRenaming||teamGroupSaves||state.groupEditId||state.groupEditBusy||
++    statusEditorPicker||statusPolicySaving||boardResize||boardDrag||boardTouch||
++    root.querySelector('[data-board-live-content] details[open],[data-board-live-content] :popover-open,details[name="mb-board-toolbar"][open]')||
++    document.activeElement!==input||ordinarySearchNoopViewSignature()!==snapshot.viewSignature||
++    ordinarySearchNoopDataSignature(state.board)!==snapshot.dataSignature)return false;
++ // Reuse the native render's exact search index and the same native predicates.
++ // Changed queries pay only this bounded cheap check before the unchanged render.
++ const buckets=new Map(snapshot.groups.map(g=>[g.id,[]])),ungrouped=[];
++ for(const item of state.board.items||[]){
++  if(matchesBoardColumns(snapshot.index,item.id,snapshot.keys,query)&&
++     matchesFilters(item,boardFilters,snapshot.filterCols,snapshot.index,snapshot.filterGroupMap))
++   (buckets.get(item.group_id)||ungrouped).push(item);
++ }
++ if(ordinarySearchNoopShape(snapshot.groups,buckets,ungrouped,query)!==snapshot.shape)return false;
++ const host=input.closest('.mb71-search'),clear=host?.querySelector('[data-mb71-clear]'),
++  panel=host?.querySelector('.mb71-search-panel'),options=host?.querySelector('[data-mb71-options]');
++ if(!host||!clear||!panel?.hidden||options?.getAttribute('aria-expanded')!=='false'||
++    host.classList.contains('options-open')||input.placeholder!=='Search this board'||typeof shellBodyMarkup!=='string')return false;
++ // Keep the canonical shell's toolbar HTML in sync with the visible native
++ // control. Require an unambiguous exact old markup match, never parser guesses.
++ const oldMarkup=renderColumnSearch(snapshot.searchable,snapshot.keys,snapshot.query);
++ const position=shellBodyMarkup.indexOf(oldMarkup);
++ if(position<0||shellBodyMarkup.indexOf(oldMarkup,position+oldMarkup.length)>=0)return false;
++ const nextMarkup=renderColumnSearch(snapshot.searchable,snapshot.keys,query);
++ const nextShell=shellBodyMarkup.slice(0,position)+nextMarkup+shellBodyMarkup.slice(position+oldMarkup.length);
++ const start=input.selectionStart,end=input.selectionEnd,direction=input.selectionDirection;
++ if(input.defaultValue!==query)input.defaultValue=query;
++ if(input.selectionStart!==start||input.selectionEnd!==end||input.selectionDirection!==direction)
++  input.setSelectionRange(start,end,direction);
++ if(!host.classList.contains('has-query'))host.classList.add('has-query');
++ if(clear.hidden)clear.hidden=false;
++ shellBodyMarkup=nextShell;snapshot.query=query;
++ return true;
++ }catch{return false;}
++}
++
+ function scheduleBoardSearchProjection(input,{composing=false}={}){
+  clearTimeout(boardSearchProjectionTimer);boardSearchProjectionTimer=null;
+  if(composing)return;
+@@ -6042,6 +6135,7 @@
+   if(document.activeElement!==input||modal?.isConnected||state.inlineCell||state.inlineCellBusy){
+    deferVisibleBoardContent();return;
+   }
++  if(skipOrdinarySearchNoop(input))return;
+   const caret=input.selectionStart;
+   render();restoreBoardSearch({caret});
+  },120);
+@@ -14221,12 +14315,18 @@
+ function canResizeBoardColumns(){
+  return !usesTeamBoardDesign(state.board?.board,state.tab)||!sharedWidths.known(state.boardId)||state.edit===true;
+ }
+-let sharedWidthsRead=null;
++let sharedWidthsRead=null,ordinarySearchWidthReceipt=null;
+ async function loadSharedWidths(){
+  const detail=state.board,boardId=state.boardId;
+  // Once for every signed board read, so a resize elsewhere arrives with the board's live refresh.
+  if(!auth.isSignedIn||state.view!=='board'||detail?.board?.id!==boardId||sharedWidthsRead===detail||!usesTeamBoardDesign(detail.board,state.tab))return;
+- sharedWidthsRead=detail;
++ sharedWidthsRead=detail;ordinarySearchWidthReceipt=null;
++ const receipt={detail,actor:auth.userId,workspace:state.context?.workspace_id,boardId,route:routeSerial};
++ const rememberVerifiedReceipt=()=>{
++  if(state.board===detail&&auth.isSignedIn&&auth.userId===receipt.actor&&state.context?.user_id===receipt.actor&&
++     state.context?.workspace_id===receipt.workspace&&state.boardId===receipt.boardId&&routeSerial===receipt.route&&!state.workspaceTransitionPending)
++   ordinarySearchWidthReceipt=receipt;
++ };
+  const current=()=>state.view==='board'&&state.boardId===boardId&&state.tab==='items'&&!!state.board&&!boardResize;
+  try{
+   const next=await sharedWidths.read(boardId);
+@@ -14236,10 +14336,11 @@
+    // The board has no shared widths yet: it starts from what its creator sees.
+    if(next.canSet&&detail.board.created_by===auth.userId&&boardPreferences.getItem?.(preferenceKey(state.context,boardId)))
+     await sharedWidths.save(boardId,changedWidths({},own.widths),{first:true});
++   else rememberVerifiedReceipt();
+    return;
+   }
+   const stale=Object.entries(next.widths).filter(([key,width])=>Object.hasOwn(own.widths,key)&&own.widths[key]!==columnWidth(width)&&collapsedColumnWidth(key)===null);
+-  if(!stale.length)return;
++  if(!stale.length){rememberVerifiedReceipt();return;}
+   const saved=loadBoardLayout(state.context,boardId,activeBoardLayout().tabs,activeBoardLayout().columns,boardPreferences);
+   for(const [key,width] of stale)saved.widths[key]=columnWidth(width);
+   saveBoardLayout(state.context,boardId,saved,boardPreferences);

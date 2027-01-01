@@ -1,8 +1,8 @@
-name: CP-CRM-PERF-02D.4 intermediate Board query attribution
+name: CP-CRM-PERF-02D.5 narrow Board search no-op screen
 on:
   push:
     branches: [diagnostic/cp-crm-perf-02c7-aa-20270101]
-    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02c6-stable-baseline.mjs', 'scripts/cp-crm-02c7-aa-summary.py', 'scripts/cp-crm-02d2-rpc-summary.py', 'scripts/cp-crm-02d3-causal-summary.py', 'scripts/cp-crm-02d4-intermediate-summary.py']
+    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02c6-stable-baseline.mjs', 'scripts/cp-crm-02c7-aa-summary.py', 'scripts/cp-crm-02d2-rpc-summary.py', 'scripts/cp-crm-02d3-causal-summary.py', 'scripts/cp-crm-02d4-intermediate-summary.py', 'scripts/cp-crm-02d5-noop.patch', 'scripts/cp-crm-02d5-screen-summary.py']
 permissions:
   contents: read
 jobs:
@@ -30,59 +30,89 @@ jobs:
           npx --no-install playwright install --with-deps --only-shell chromium
           test "$(git rev-parse HEAD)" = 96770ac4e085be629144c8465fe48bf8b6333f8b
           test "$(sha256sum frontend/app.js | cut -d' ' -f1)" = 3aed8db6949f4f345ae9e7aa5bb785c865c92afe0c575c74960e6b6ccb20793b
-          cp ../diagnostic/scripts/cp-crm-02c6-stable-baseline.mjs ../diagnostic/scripts/cp-crm-02c7-aa-summary.py ../diagnostic/scripts/cp-crm-02d2-rpc-summary.py ../diagnostic/scripts/cp-crm-02d3-causal-summary.py ../diagnostic/scripts/cp-crm-02d4-intermediate-summary.py scripts/
+          cp ../diagnostic/scripts/cp-crm-02c6-stable-baseline.mjs ../diagnostic/scripts/cp-crm-02c7-aa-summary.py ../diagnostic/scripts/cp-crm-02d2-rpc-summary.py ../diagnostic/scripts/cp-crm-02d3-causal-summary.py ../diagnostic/scripts/cp-crm-02d4-intermediate-summary.py ../diagnostic/scripts/cp-crm-02d5-screen-summary.py scripts/
           node --check scripts/cp-crm-02c6-stable-baseline.mjs
-      - name: Baseline fresh-context functional acceptance and explicit invalid-first retry
+      - name: Build exact narrow no-op candidate in disposable fixture
+        working-directory: fixture
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          patch --batch --fuzz=0 -p1 -o "$RUNNER_TEMP/board-noop-candidate.mjs" < ../diagnostic/scripts/cp-crm-02d5-noop.patch
+          test "$(sha256sum frontend/app.js | cut -d' ' -f1)" = 3aed8db6949f4f345ae9e7aa5bb785c865c92afe0c575c74960e6b6ccb20793b
+          test "$(sha256sum "$RUNNER_TEMP/board-noop-candidate.mjs" | cut -d' ' -f1)" = e3e530f4661f42b55e0ff14236809a05a16e882922200ca638c6c9418fa88cec
+          node --check "$RUNNER_TEMP/board-noop-candidate.mjs"
+          sha256sum frontend/app.js "$RUNNER_TEMP/board-noop-candidate.mjs" ../diagnostic/scripts/cp-crm-02d5-noop.patch > artifacts/source-hashes.txt
+      - name: Separate native functional equivalence and rejection/retry
         working-directory: fixture
         run: |
           set -euo pipefail
           mkdir -p artifacts/functional
           export REVISION=$(git rev-parse HEAD)
-          node scripts/board-team-layout-mount-browser.mjs > artifacts/functional/original-rail-max.log 2>&1
-          node scripts/board-inline-autosave-browser.mjs > artifacts/functional/autosave.log 2>&1
-          for total in 31 138; do
-            for width in 1440 390; do
-              for repeat in 1; do
-                log="artifacts/functional/rail-${total}-${width}-${repeat}.log"
-                PREFLIGHT=1 TOTAL=$total WIDTH=$width RUN="preflight-$repeat" node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
-                grep -q '^COUNT_SELECTION_ACCEPTANCE ' "$log"
-                grep -q '^TRUSTED_RAIL_ACCEPTANCE ' "$log"
-                grep -q '^BOARD_TEAM_LAYOUT_MOUNT_PASS ' "$log"
+          candidate="$RUNNER_TEMP/board-noop-candidate.mjs"
+          cp frontend/app.js "$RUNNER_TEMP/board-noop-original.js"
+          trap 'cp "$RUNNER_TEMP/board-noop-original.js" frontend/app.js' EXIT
+          run_arm() {
+            local arm="$1"; shift
+            if [ "$arm" = candidate ]; then env PERF_APP_SOURCE="$candidate" "$@"; else env -u PERF_APP_SOURCE "$@"; fi
+          }
+          for arm in baseline candidate; do
+            if [ "$arm" = candidate ]; then cp "$candidate" frontend/app.js; fi
+            node scripts/board-team-layout-mount-browser.mjs > "artifacts/functional/$arm-max-rail.log" 2>&1
+            node scripts/board-inline-autosave-browser.mjs > "artifacts/functional/$arm-autosave.log" 2>&1
+            cp "$RUNNER_TEMP/board-noop-original.js" frontend/app.js
+            for total in 138 31; do
+              for width in 1440 390; do
+                rail="artifacts/functional/$total-$width-$arm-rail.log"
+                run_arm "$arm" PREFLIGHT=1 TOTAL=$total WIDTH=$width RUN=rail node scripts/cp-crm-02c6-stable-baseline.mjs > "$rail" 2>&1
+                grep -q '^COUNT_SELECTION_ACCEPTANCE ' "$rail"
+                grep -q '^TRUSTED_RAIL_ACCEPTANCE ' "$rail"
+                grep -q '^BOARD_TEAM_LAYOUT_MOUNT_PASS ' "$rail"
+                eq="artifacts/functional/$total-$width-$arm-noop.log"
+                run_arm "$arm" NOOP_QUALIFY=1 TOTAL=$total WIDTH=$width RUN=noop node scripts/cp-crm-02c6-stable-baseline.mjs > "$eq" 2>&1
+                grep -q '^NOOP_EQUIVALENCE_PASS ' "$eq"
+                grep -q '^NOOP_NATIVE_FALLBACK_PASS ' "$eq"
+                grep -q '^BOARD_TEAM_LAYOUT_MOUNT_PASS ' "$eq"
               done
             done
+            log="artifacts/functional/$arm-invalid-first.log"
+            run_arm "$arm" RECEIPTS=malformed-first TOTAL=138 WIDTH=1440 RUN=retry node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
+            grep -q '^FAILED_RECEIPT_LEGACY_RETRY_PASS' "$log"
           done
-          RECEIPTS=malformed-first TOTAL=138 WIDTH=1440 RUN=retry node scripts/cp-crm-02c6-stable-baseline.mjs > artifacts/functional/invalid-first.log 2>&1
-          grep -q '^FAILED_RECEIPT_LEGACY_RETRY_PASS' artifacts/functional/invalid-first.log
-          grep -q '^BOARD_TEAM_LAYOUT_MOUNT_PASS ' artifacts/functional/invalid-first.log
-      - name: Four targeted native intermediate-query traces
+      - name: One paired full-app screen each condition (not release gate)
         working-directory: fixture
         run: |
           set -euo pipefail
-          mkdir -p artifacts/intermediate
+          mkdir -p artifacts/screen
           export REVISION=$(git rev-parse HEAD)
-          export CAUSAL_TIMING=0
+          candidate="$RUNNER_TEMP/board-noop-candidate.mjs"
           for total in 138 31; do
             for width in 1440 390; do
-              trace="artifacts/intermediate/$total-$width.trace.json"
-              log="artifacts/intermediate/$total-$width.log"
-              { date -u +%FT%TZ; cat /proc/loadavg /proc/stat /proc/pressure/cpu; } > "$log.host-before"
-              set +e
-              INTERMEDIATE_TRACE="$trace" TOTAL=$total WIDTH=$width RUN="trace-$total-$width" node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
-              status=$?
-              set -e
-              { date -u +%FT%TZ; cat /proc/loadavg /proc/stat /proc/pressure/cpu; } > "$log.host-after"
-              test "$status" = 0
-              grep -q '^INTERMEDIATE_TRACE_CAPTURED ' "$log"
-              grep -q '^BOARD_TEAM_LAYOUT_MOUNT_PASS ' "$log"
-              sleep 2
+              if [ "$width" = 390 ]; then arms='candidate baseline'; else arms='baseline candidate'; fi
+              for arm in $arms; do
+                log="artifacts/screen/$total-$width-$arm.log"
+                { date -u +%FT%TZ; cat /proc/loadavg /proc/stat /proc/pressure/cpu; } > "$log.host-before"
+                set +e
+                if [ "$arm" = candidate ]; then
+                  PERF_APP_SOURCE="$candidate" CAUSAL_TIMING=1 TOTAL=$total WIDTH=$width RUN=screen-candidate node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
+                else
+                  CAUSAL_TIMING=1 TOTAL=$total WIDTH=$width RUN=screen-baseline node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
+                fi
+                status=$?
+                set -e
+                { date -u +%FT%TZ; cat /proc/loadavg /proc/stat /proc/pressure/cpu; } > "$log.host-after"
+                test "$status" = 0
+                grep -q '^BOARD_TEAM_LAYOUT_MOUNT_PASS ' "$log"
+                grep -q '^CAUSAL_RESULT_TIMELINE ' "$log"
+                sleep 2
+              done
             done
           done
-          python3 scripts/cp-crm-02d4-intermediate-summary.py artifacts/intermediate
+          python3 scripts/cp-crm-02d5-screen-summary.py artifacts
       - name: Preserve all diagnostic evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: cp-crm-perf-02d4-intermediate-attribution
+          name: cp-crm-perf-02d5-screen
           path: fixture/artifacts/
           if-no-files-found: warn
           retention-days: 7
