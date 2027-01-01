@@ -1,0 +1,18 @@
+{
+ "sourceRevision": "bf6f4183037b13902931452e3fa9ff00d3f49945",
+ "anticipatedTreeRevision": "5f9f2f43edf19f5791129845abc00f566a0f0907",
+ "treeComparison": {"ahead":1,"behind":0,"changedFiles":0},
+ "baseAppSha256": "ac38f6eb6384e3c937b370d7f16a0d2b21ed44563b555d42e453d58e786bf52f",
+ "candidateAppSha256": "18c0569d988a14220e02fda1b9e81a95c586a9a82b7604d99a3d5a6df14923e7",
+ "candidatePatchSha256": "6872db178e05af5b99a8a922195fbba9e4431ac3881bf050bf0c1bb1b07fa25d",
+ "oldSourceRevision": "96770ac4e085be629144c8465fe48bf8b6333f8b",
+ "oldAttestationSha256": "84ecebfcceae0b754b06ddc91dfbfbb859c92dc3c3c020111bda0b3d4e05e9cc",
+ "oldActualExecutions":44,"oldOfflineNativeGatesPassed":38,"oldOfflineDirectEqualGatesPassed":30,
+ "sourceFunctionComparison": {"original":676,"unchanged":673,"changed":["boardPage","openCreateBoard","action"],"added":["openSpreadsheetImport"]},
+ "sourceBridgeReviewZipSha256":"352cd5e02e1676860dba565e6b84ee0aed1483d2ca10f417112f10184208c394",
+ "freshFunctionalExecutions":34,
+ "freshNativeContexts":18,"freshDirectClearContexts":12,"freshEqualWindows":4,
+ "freshNativeGates":34,"freshDirectEqualGates":26,
+ "historicalOnly":{"duplicateNativeRailContexts":8,"duplicateNativeRailPairGates":4,"priorCombinedArmEqualContexts":2,"priorCombinedArmEqualGates":4},
+ "scope":"All unique predicates retained; only prior duplicate repetition and noncandidate third comparator remain historical. No new-source pass claim until actual fresh results. No changed thresholds or inferred request identity. Strict 24 A/A then 48 B/C only after all prerequisites."
+}

@@ -7,6 +7,18 @@ def validate(p,offset,expected):
  assert p['offset']==offset and p['expectedId']==expected and p['geometry']['id']==expected and p['geometry']['offset']==offset
  assert p['startFrame']<=p['begin']<=p['dispatchEnd']<=p['first']['measuredAt']<p['second']['measuredAt']==p['endAt']
  assert close(p['elapsed'],p['endAt']-p['begin'],0.00001)
+ z=p['placement']; assert z['physicalRowHeight']>0 and math.isfinite(z['physicalRowHeight']) and z['pitch']>0
+ if z['virtual']:
+  n,a,b=z['logicalCount'],z['start'],z['end'];assert all(isinstance(v,int) for v in (n,a,b)) and 0<=a<b<=n
+  assert z['pitch'] in (36,44,72,108) and (a>0 or b<n)
+  if a>0:assert z['aboveHeight']==a*z['pitch'] and z['abovePitch']==z['pitch']
+  else:assert z['aboveHeight'] is None and z['abovePitch'] is None
+  if b<n:assert z['belowHeight']==(n-b)*z['pitch'] and z['belowPitch']==z['pitch']
+  else:assert z['belowHeight'] is None and z['belowPitch'] is None
+ else:
+  assert z['pitch']==z['physicalRowHeight']
+  assert all(z[k] is None for k in ('logicalCount','start','end','aboveHeight','belowHeight','abovePitch','belowPitch'))
+ assert close(p['requested'],0 if offset==0 else z['top']+offset*z['pitch'],0.00001)
  assert close(p['targetY'],max(0,min(p['initialMax'],p['requested'])),0.00001)
  assert p['noMotion']==close(p['initialY'],p['targetY'])
  assert close(p['geometry']['scrollY'],p['targetY']) and p['geometry']['scrollY']==p['second']['y'] and p['geometry']['maxScrollY']==p['second']['maxScrollY']
@@ -27,7 +39,7 @@ def validate(p,offset,expected):
 def unit():
  f={'raf':16,'receive':16.1,'measuredAt':16.2,'interval':16,'y':100,'maxScrollY':600,'id':'row','visible':True,'actualRect':{'top':3,'bottom':47,'left':0,'right':180,'width':180,'height':44},'viewport':[390,420],'destination':True,'eventReady':True,'probeWorkMs':.1}
  g={**f,'raf':32,'receive':32.1,'measuredAt':32.2}
- p={'offset':20,'expectedId':'row','geometry':{'id':'row','offset':20,'scrollY':100,'maxScrollY':600},'startFrame':0,'begin':.1,'dispatchEnd':.2,'targetY':100,'requested':100,'initialMax':600,'initialY':0,'noMotion':False,'first':f,'second':g,'frames':[f,g],'endAt':32.2,'elapsed':32.1,'maxObserverWorkMs':.05,'observerWorkMs':.09,'events':[{'trusted':True,'eventStamp':1,'receive':2,'y':100}],'legacy':'not measured: separate driver calls would alter observed workload'}
+ p={'offset':20,'expectedId':'row','placement':{'virtual':False,'top':0,'physicalRowHeight':5,'pitch':5,'logicalCount':None,'start':None,'end':None,'aboveHeight':None,'belowHeight':None,'abovePitch':None,'belowPitch':None},'geometry':{'id':'row','offset':20,'scrollY':100,'maxScrollY':600},'startFrame':0,'begin':.1,'dispatchEnd':.2,'targetY':100,'requested':100,'initialMax':600,'initialY':0,'noMotion':False,'first':f,'second':g,'frames':[f,g],'endAt':32.2,'elapsed':32.1,'maxObserverWorkMs':.05,'observerWorkMs':.09,'events':[{'trusted':True,'eventStamp':1,'receive':2,'y':100}],'legacy':'not measured: separate driver calls would alter observed workload'}
  validate(p,20,'row')
  q=deepcopy(p);q['initialY']=100;q['noMotion']=True;q['events']=[];validate(q,20,'row')
  mutations=[lambda x:x['events'][0].update(trusted=False),lambda x:x['events'][0].update(y=12),lambda x:x['events'][0].update(eventStamp=-1),lambda x:x['second'].update(id='wrong'),lambda x:x['second']['actualRect'].update(bottom=-3),lambda x:x['second'].update(y=90),lambda x:x.update(noMotion=True),lambda x:x['second'].update(raf=16),lambda x:x.update(elapsed=0),lambda x:x.update(maxObserverWorkMs=3),lambda x:x['frames'].pop(),lambda x:x.update(targetY=400)]
@@ -36,7 +48,14 @@ def unit():
   try:validate(q,20,'row')
   except (AssertionError,KeyError,TypeError):continue
   raise AssertionError('invalid evidence passed')
- print('VISIBLE_SCROLL_PROOF_CONTRACTS_PASS 12 negatives, moving and stationary positive')
+ # Virtual pitch proof is independent of physical mounted row height.
+ q=deepcopy(p);q['placement']={'virtual':True,'top':-620,'physicalRowHeight':39,'pitch':36,'logicalCount':130,'start':10,'end':40,'aboveHeight':360,'belowHeight':3240,'abovePitch':36,'belowPitch':36};validate(q,20,'row')
+ for k,value in [('aboveHeight',390),('belowPitch',39),('pitch',39),('end',140)]:
+  bad=deepcopy(q);bad['placement'][k]=value
+  try:validate(bad,20,'row')
+  except AssertionError:continue
+  raise AssertionError('invalid virtual pitch evidence passed')
+ print('VISIBLE_SCROLL_PROOF_CONTRACTS_PASS 16 negatives, moving/stationary/virtual positive')
 def evaluate(root,mode):
  errors=[];count=0
  expected=[(n,w,i,a) for n in (138,31) for w in (1440,390) for i in (range(1,4) if mode=='aa' else range(1,7)) for a in (('A','B') if mode=='aa' else ('baseline','clear'))]

@@ -1,8 +1,8 @@
-name: CP-CRM-PERF-02D.23 native visible scroll full qualification
+name: CP-CRM-PERF-02D.24 import-rebased visible scroll full qualification
 on:
   push:
     branches: [diagnostic/cp-crm-perf-02c7-aa-20270101]
-    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02d23-visible-scroll.mjs', 'scripts/cp-crm-02d23-scroll-contract.mjs', 'scripts/cp-crm-02d23-scroll-transform.py', 'scripts/cp-crm-02d23-scroll-proof.py']
+    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02d23-visible-scroll.mjs', 'scripts/cp-crm-02d23-scroll-contract.mjs', 'scripts/cp-crm-02d23-scroll-transform.py', 'scripts/cp-crm-02d23-scroll-proof.py', 'scripts/cp-crm-02d24-identity-account.py', 'scripts/cp-crm-02d24-prerequisites.py', 'scripts/cp-crm-02d24-bridge-transform.py', 'scripts/cp-crm-02d24-bridge-attestation.json']
 permissions:
   contents: read
 jobs:
@@ -17,7 +17,7 @@ jobs:
           path: diagnostic
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 96770ac4e085be629144c8465fe48bf8b6333f8b
+          ref: bf6f4183037b13902931452e3fa9ff00d3f49945
           persist-credentials: false
           path: fixture
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -28,16 +28,25 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npx --no-install playwright install --with-deps --only-shell chromium
-          test "$(git rev-parse HEAD)" = 96770ac4e085be629144c8465fe48bf8b6333f8b
+          test "$(git rev-parse HEAD)" = bf6f4183037b13902931452e3fa9ff00d3f49945
           cp ../diagnostic/scripts/{cp-crm-02c6-stable-baseline.mjs,cp-crm-02d18-clear-qualify.py,cp-crm-02d13-calibration.py,cp-crm-02d15-qualification.py,cp-crm-02d22-prerequisite-attestation.json} scripts/
-          cp ../diagnostic/scripts/cp-crm-02d21-identity-account.py scripts/cp_crm_02d21_identity_account.py
+          cp ../diagnostic/scripts/cp-crm-02d24-identity-account.py scripts/cp_crm_02d21_identity_account.py
+          cp ../diagnostic/scripts/{cp-crm-02d19-functional-provenance.py,cp-crm-02d20-equal-window.py,cp-crm-02d24-prerequisites.py,cp-crm-02d24-bridge-transform.py,cp-crm-02d24-bridge-attestation.json} scripts/
           test "$(git hash-object scripts/cp-crm-02c6-stable-baseline.mjs)" = cb732ca3704aa5b211c86da64bf5494b9ff458d9
           test "$(git hash-object scripts/cp-crm-02d13-calibration.py)" = f01315914207d56e73b327cd7518c5d6285dd278
           test "$(git hash-object scripts/cp-crm-02d15-qualification.py)" = 185ac6c9ecf58fabae2a2ae51235d422d0d75658
           test "$(sha256sum scripts/cp-crm-02d22-prerequisite-attestation.json | cut -d' ' -f1)" = 84ecebfcceae0b754b06ddc91dfbfbb859c92dc3c3c020111bda0b3d4e05e9cc
+          test "$(sha256sum scripts/cp_crm_02d21_identity_account.py | cut -d' ' -f1)" = a3a67bdd9967185fd1b3df3fbef5ca73323a8f597021fa1cc6e62713cf2353e5
+          python3 scripts/cp_crm_02d21_identity_account.py
           python3 scripts/cp-crm-02d18-clear-qualify.py
+          python3 scripts/cp-crm-02d19-functional-provenance.py
+          python3 scripts/cp-crm-02d20-equal-window.py
+          python3 ../diagnostic/scripts/cp-crm-02d21-request-identity.py
+          node --check scripts/cp-crm-02d19-functional-provenance-id.mjs
+          node --check scripts/cp-crm-02d20-equal-window-id.mjs
           python3 ../diagnostic/scripts/cp-crm-02d21-qualification-transform.py
           python3 ../diagnostic/scripts/cp-crm-02d22-timing-only.py
+          python3 scripts/cp-crm-02d24-bridge-transform.py
           node --check scripts/cp-crm-02d18-clear-qualify.mjs
           cp ../diagnostic/scripts/{cp-crm-02d23-visible-scroll.mjs,cp-crm-02d23-scroll-contract.mjs,cp-crm-02d23-scroll-transform.py,cp-crm-02d23-scroll-proof.py} scripts/
           python3 scripts/cp-crm-02d23-scroll-transform.py
@@ -49,27 +58,16 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p artifacts
-          test "$(sha256sum frontend/app.js | cut -d' ' -f1)" = 3aed8db6949f4f345ae9e7aa5bb785c865c92afe0c575c74960e6b6ccb20793b
-          test "$(sha256sum frontend/board/presentation/window.js | cut -d' ' -f1)" = eeed7b36db5c52dfee3015a388212167a98ce19ffc5b74aa233a24c7e1e11fbb
-          test "$(sha256sum ../diagnostic/scripts/cp-crm-02d12-combined.patch | cut -d' ' -f1)" = f454f88f377f6b8f0a24ce4c9e0f71d36c9d7dcf3c8c1b43d8476514f391d854
-          git apply --check ../diagnostic/scripts/cp-crm-02d12-combined.patch
-          git apply ../diagnostic/scripts/cp-crm-02d12-combined.patch
-          cp frontend/app.js "$RUNNER_TEMP/board-combined-candidate.mjs"
-          cp frontend/board/presentation/window.js "$RUNNER_TEMP/board-narrow-window.mjs"
-          test "$(sha256sum "$RUNNER_TEMP/board-narrow-window.mjs" | cut -d' ' -f1)" = fc05a0fe1608528b94ee2a37f0ef48fd4e57a35513d9edd46d86ab8ec408fcb7
-          test "$(sha256sum "$RUNNER_TEMP/board-combined-candidate.mjs" | cut -d' ' -f1)" = fd61d9372c6be39e113ed295a05b71e102def17dbb8677a875bc6f7e9991fd89
-          node --check "$RUNNER_TEMP/board-combined-candidate.mjs"
-          node --check "$RUNNER_TEMP/board-narrow-window.mjs"
-          git restore --source=HEAD -- frontend/app.js frontend/board/presentation/window.js
-          test "$(sha256sum frontend/app.js | cut -d' ' -f1)" = 3aed8db6949f4f345ae9e7aa5bb785c865c92afe0c575c74960e6b6ccb20793b
+          test "$(sha256sum frontend/app.js | cut -d' ' -f1)" = ac38f6eb6384e3c937b370d7f16a0d2b21ed44563b555d42e453d58e786bf52f
           test "$(sha256sum frontend/board/presentation/window.js | cut -d' ' -f1)" = eeed7b36db5c52dfee3015a388212167a98ce19ffc5b74aa233a24c7e1e11fbb
           test "$(sha256sum frontend/board/presentation/presentation.js | cut -d' ' -f1)" = 02fe192ef7d55d9251f532b91b0fec92e3f2cd20155f1b399f7c05daa6aa21ae
           test "$(sha256sum ../diagnostic/scripts/cp-crm-02d18-clear.patch | cut -d' ' -f1)" = 6872db178e05af5b99a8a922195fbba9e4431ac3881bf050bf0c1bb1b07fa25d
           git apply --check ../diagnostic/scripts/cp-crm-02d18-clear.patch
           git apply ../diagnostic/scripts/cp-crm-02d18-clear.patch
-          test "$(sha256sum frontend/app.js | cut -d' ' -f1)" = e689a36d0d6e63ae9902c8bf4656dcfe649ab4c6971c97420c81c58ffa11d9d8
+          test "$(sha256sum frontend/app.js | cut -d' ' -f1)" = 18c0569d988a14220e02fda1b9e81a95c586a9a82b7604d99a3d5a6df14923e7
           test "$(sha256sum frontend/board/presentation/window.js | cut -d' ' -f1)" = 5fa84575753c52163737cfae4e78b2f2cf71864cc97dced2eb9f7e9f9b5eaa91
           test "$(sha256sum frontend/board/presentation/presentation.js | cut -d' ' -f1)" = 5f7a095f1f9b389f1cf7a9c8aa54e064347538ba56d8e5fca9b0fd0144de7162
+          test "$(git diff --name-only | LC_ALL=C sort)" = "$(printf '%s\n' frontend/app.js frontend/board/presentation/presentation.js frontend/board/presentation/window.js)"
           cp frontend/app.js "$RUNNER_TEMP/board-clear-app.mjs"
           cp frontend/board/presentation/window.js "$RUNNER_TEMP/board-clear-window.mjs"
           cp frontend/board/presentation/presentation.js "$RUNNER_TEMP/board-clear-presentation.mjs"
@@ -80,15 +78,14 @@ jobs:
           node "$RUNNER_TEMP/contract/cp-crm-02d18-source-contract.mjs" | tee artifacts/source-contract.log
           grep -q '^TOTAL_EXACT_SOURCE_CONTRACTS 69$' artifacts/source-contract.log
           git restore --source=HEAD -- frontend/app.js frontend/board/presentation/window.js frontend/board/presentation/presentation.js
-          test "$(sha256sum frontend/app.js | cut -d' ' -f1)" = 3aed8db6949f4f345ae9e7aa5bb785c865c92afe0c575c74960e6b6ccb20793b
+          test "$(sha256sum frontend/app.js | cut -d' ' -f1)" = ac38f6eb6384e3c937b370d7f16a0d2b21ed44563b555d42e453d58e786bf52f
           test "$(sha256sum frontend/board/presentation/window.js | cut -d' ' -f1)" = eeed7b36db5c52dfee3015a388212167a98ce19ffc5b74aa233a24c7e1e11fbb
           test "$(sha256sum frontend/board/presentation/presentation.js | cut -d' ' -f1)" = 02fe192ef7d55d9251f532b91b0fec92e3f2cd20155f1b399f7c05daa6aa21ae
-          sha256sum frontend/app.js frontend/board/presentation/{window,presentation}.js "$RUNNER_TEMP"/board-{combined-candidate,narrow-window,clear-app,clear-window,clear-presentation}.mjs ../diagnostic/scripts/cp-crm-02d{12-combined,18-clear}.patch > artifacts/source-hashes.txt
+          sha256sum frontend/app.js frontend/board/presentation/{window,presentation}.js "$RUNNER_TEMP"/board-{clear-app,clear-window,clear-presentation}.mjs ../diagnostic/scripts/cp-crm-02d18-clear.patch > artifacts/source-hashes.txt
           cat > "$RUNNER_TEMP/run-arm.sh" <<'EOF'
           run_arm() {
             local arm="$1"; shift
             case "$arm" in
-              combined) env -u CLEAR_CANDIDATE -u PERF_PRESENTATION_SOURCE PERF_APP_SOURCE="$RUNNER_TEMP/board-combined-candidate.mjs" PERF_WINDOW_SOURCE="$RUNNER_TEMP/board-narrow-window.mjs" HEADING_CANDIDATE=1 ROW_REUSE_CANDIDATE=1 COMBINED_CANDIDATE=1 "$@";;
               clear) env PERF_APP_SOURCE="$RUNNER_TEMP/board-clear-app.mjs" PERF_WINDOW_SOURCE="$RUNNER_TEMP/board-clear-window.mjs" PERF_PRESENTATION_SOURCE="$RUNNER_TEMP/board-clear-presentation.mjs" HEADING_CANDIDATE=1 ROW_REUSE_CANDIDATE=1 COMBINED_CANDIDATE=1 CLEAR_CANDIDATE=1 "$@";;
               baseline) env -u HEADING_CANDIDATE -u ROW_REUSE_CANDIDATE -u COMBINED_CANDIDATE -u CLEAR_CANDIDATE -u PERF_APP_SOURCE -u PERF_WINDOW_SOURCE -u PERF_PRESENTATION_SOURCE "$@";;
               *) return 2;;
@@ -96,19 +93,145 @@ jobs:
           }
           EOF
       - name: Preserve independently reviewed offline prerequisite identity
-        id: prerequisites
+        id: historical
         working-directory: fixture
         run: |
           set -euo pipefail
           cp scripts/cp-crm-02d22-prerequisite-attestation.json artifacts/
           test "$(sha256sum artifacts/cp-crm-02d22-prerequisite-attestation.json | cut -d' ' -f1)" = 84ecebfcceae0b754b06ddc91dfbfbb859c92dc3c3c020111bda0b3d4e05e9cc
-          echo "Prior run 53116434494 failed its parser but all 44 actual functional windows completed. Independently reviewed offline reprocessing: native 38/38 and direct/equal 30/30. No functional rerun."
+          cp scripts/cp-crm-02d24-bridge-attestation.json artifacts/
+          test "$(sha256sum artifacts/cp-crm-02d24-bridge-attestation.json | cut -d' ' -f1)" = cb8a153fee09b72fda7ca2958d4991a51ab666154b34d2c6a97115f8c4222485
+          echo "Prior exact 44 windows and 68 offline-normalized gates are historical on old source; fresh source bridge follows. No claim those executions occurred on this revision."
       - name: Native scroll measurement positive and negative contracts
         working-directory: fixture
         run: |
           set -euo pipefail
           node scripts/cp-crm-02d23-scroll-contract.mjs | tee artifacts/visible-scroll-contract.log
-          grep -q '^VISIBLE_SCROLL_BROWSER_CONTRACTS_PASS 6' artifacts/visible-scroll-contract.log
+          grep -q '^VISIBLE_SCROLL_BROWSER_CONTRACTS_PASS 8' artifacts/visible-scroll-contract.log
+      - name: Independent native functional qualification (both exact source arms)
+        id: functional
+        working-directory: fixture
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/run-arm.sh"
+          mkdir -p artifacts/functional
+          export REVISION=$(git rev-parse HEAD)
+          fail=0
+          record(){
+            local log="$1"; shift
+            local status=0
+            "$@" > "$log" 2>&1 || status=$?
+            printf '%s\t%s\n' "$log" "$status" >> artifacts/functional/status.tsv
+            if [ "$status" != 0 ]; then fail=1; fi
+          }
+          marker(){
+            local log="$1"; shift
+            for mark in "$@"; do
+              if ! grep -q "^$mark" "$log"; then printf '%s#%s\t1\n' "$log" "$mark" >> artifacts/functional/status.tsv; fail=1; fi
+            done
+          }
+          for arm in baseline clear; do
+            if [ "$arm" = clear ]; then
+              cp "$RUNNER_TEMP/board-clear-app.mjs" frontend/app.js
+              cp "$RUNNER_TEMP/board-clear-window.mjs" frontend/board/presentation/window.js
+              cp "$RUNNER_TEMP/board-clear-presentation.mjs" frontend/board/presentation/presentation.js
+            fi
+            record "artifacts/functional/$arm-original-rail-max.log" node scripts/board-team-layout-mount-browser.mjs
+            marker "artifacts/functional/$arm-original-rail-max.log" BOARD_MOBILE_SEARCH_SELECTION_PASS
+            record "artifacts/functional/$arm-autosave.log" node scripts/board-inline-autosave-browser.mjs
+            git restore --source=HEAD -- frontend/app.js frontend/board/presentation/window.js frontend/board/presentation/presentation.js
+          done
+          for total in 31 138; do
+            for width in 1440 390; do
+              for repeat in 1; do
+                if [ "$width" = 390 ]; then arms='clear baseline'; else arms='baseline clear'; fi
+                for arm in $arms; do
+                  log="artifacts/functional/rail-$total-$width-$repeat-$arm.log"
+                  record "$log" run_arm "$arm" AUTH_PROVENANCE=1 PREFLIGHT=1 TOTAL=$total WIDTH=$width RUN=preflight-$repeat node scripts/cp-crm-02d19-functional-provenance-id.mjs
+                  marker "$log" COUNT_SELECTION_ACCEPTANCE TRUSTED_RAIL_ACCEPTANCE BOARD_TEAM_LAYOUT_MOUNT_PASS
+                done
+              done
+            done
+          done
+          for width in 1440 390; do
+            if [ "$width" = 1440 ]; then arms='baseline clear'; else arms='clear baseline'; fi
+            for arm in $arms; do
+              log="artifacts/functional/138-$width-$arm-narrow.log"
+              record "$log" run_arm "$arm" AUTH_PROVENANCE=1 NARROW_QUALIFY=1 TOTAL=138 WIDTH=$width RUN=narrow node scripts/cp-crm-02d19-functional-provenance-id.mjs
+              marker "$log" NARROW_STAGE NARROW_CANONICAL HEADING_REUSE_STAGE NARROW_EDITOR_PASS NARROW_FALLBACK_PASS NARROW_ROUTE_PASS HEADING_MENU_PASS HEADING_OPEN_DEFER_OBSERVED HEADING_OPEN_FALLBACK_PASS HEADING_VIEWER_SCOPE_PASS HEADING_INITIAL BOARD_TEAM_LAYOUT_MOUNT_PASS
+              if [ "$arm" = clear ]; then marker "$log" HEADING_REUSE_EXACT_PASS ROW_REUSE_EXACT_PASS ROW_REUSE_STAGE; fi
+            done
+          done
+          for arm in baseline clear; do
+            log="artifacts/functional/$arm-invalid-first.log"
+            record "$log" run_arm "$arm" AUTH_PROVENANCE=1 RECEIPTS=malformed-first TOTAL=138 WIDTH=1440 RUN=retry node scripts/cp-crm-02d19-functional-provenance-id.mjs
+            marker "$log" FAILED_RECEIPT_LEGACY_RETRY_PASS BOARD_TEAM_LAYOUT_MOUNT_PASS
+          done
+          test "$fail" = 0
+      - name: Four exact forty-second equal observation windows (current candidate arms)
+        id: equal
+        if: always() && !cancelled() && steps.build.conclusion == 'success'
+        working-directory: fixture
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/run-arm.sh"
+          mkdir -p artifacts/window
+          export REVISION=$(git rev-parse HEAD)
+          failed=0
+          for width in 1440 390; do
+            if [ "$width" = 1440 ]; then arms='baseline clear'; else arms='clear baseline'; fi
+            for arm in $arms; do
+              log="artifacts/window/$width-$arm.log"
+              status=0
+              run_arm "$arm" AUTH_PROVENANCE=1 EQUAL_WINDOW=1 TOTAL=138 WIDTH=$width RUN=equal-$arm node scripts/cp-crm-02d20-equal-window-id.mjs > "$log" 2>&1 || status=$?
+              printf '%s\t%s\n' "$log" "$status" >> artifacts/window/status.tsv
+              if [ "$status" != 0 ]; then failed=1; fi
+            done
+          done
+          test "$failed" = 0
+      - name: Independent Clear canonical restoration and direct CAS
+        id: clear_functional
+        if: always() && !cancelled() && steps.build.conclusion == 'success'
+        working-directory: fixture
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/run-arm.sh"
+          mkdir -p artifacts/clear-functional
+          export REVISION=$(git rev-parse HEAD)
+          failed=0
+          record(){
+            local log="$1"; shift
+            local status=0
+            "$@" > "$log" 2>&1 || status=$?
+            printf '%s\t%s\n' "$log" "$status" >> artifacts/clear-functional/status.tsv
+            if [ "$status" != 0 ]; then failed=1; fi
+          }
+          for total in 138 31; do
+            for width in 1440 390; do
+              if [ "$width" = 1440 ]; then arms='baseline clear'; else arms='clear baseline'; fi
+              for arm in $arms; do
+                record "artifacts/clear-functional/$total-$width-$arm.log" run_arm "$arm" AUTH_PROVENANCE=1 CLEAR_QUALIFY=1 TOTAL=$total WIDTH=$width RUN=clear-$arm node scripts/cp-crm-02d19-functional-provenance-id.mjs
+              done
+            done
+          done
+          for width in 1440 390; do
+            if [ "$width" = 1440 ]; then arms='baseline clear'; else arms='clear baseline'; fi
+            for arm in $arms; do
+              record "artifacts/clear-functional/138-$width-$arm-autosave.log" run_arm "$arm" AUTH_PROVENANCE=1 CLEAR_QUALIFY=1 CLEAR_AUTOSAVE=1 TOTAL=138 WIDTH=$width RUN=autosave-$arm node scripts/cp-crm-02d19-functional-provenance-id.mjs
+            done
+          done
+          test "$failed" = 0
+      - name: Strict actual functional and causal prerequisites
+        id: prerequisites
+        if: always() && !cancelled() && steps.build.conclusion == 'success'
+        working-directory: fixture
+        run: |
+          set -euo pipefail
+          failed=0
+          FUNCTIONAL_ONLY=1 python3 scripts/cp-crm-02d24-functional-generated.py artifacts || failed=1
+          python3 scripts/cp-crm-02d24-prerequisites.py artifacts || failed=1
+          python3 -c 'import json; a=json.load(open("artifacts/functional-qualification-summary.json")); b=json.load(open("artifacts/02d24-prerequisite-summary.json")); assert (a["passedGates"],a["failedGates"],b["passed"],b["failed"])==(34,0,26,0)' || failed=1
+          test "$failed" = 0
       - name: Observe host and serial identical-source A/A
         id: calibration
         if: success() && steps.prerequisites.conclusion == 'success'
@@ -197,7 +320,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: cp-crm-perf-02d23-visible-scroll-qualification
+          name: cp-crm-perf-02d24-import-rebased-qualification
           path: fixture/artifacts/
           if-no-files-found: warn
           retention-days: 7
