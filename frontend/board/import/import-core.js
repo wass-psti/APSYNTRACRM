@@ -183,7 +183,17 @@ const forbidFormula=s=>{
  if(/^[=+@]/.test(s)||/^-(?!\d+(?:\.\d+)?$)/.test(s))
   deny('Spreadsheet formula-like text is not accepted. Replace it with literal data.');
 };
-function parseImportNumber(value){
+// Compare the decimal source to the JSON number without silently rounding.
+function canonicalDecimal(value){
+ const m=String(value).match(/^([+-]?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i);
+ if(!m)return null;
+ const digits=(m[2]+(m[3]||'')).replace(/^0+/,'');
+ if(!digits)return '0';
+ const significant=digits.replace(/0+$/,'');
+ const exponent=Number(m[4]||0)-(m[3]||'').length+digits.length-significant.length;
+ return (m[1]==='-'?'-':'')+significant+'e'+exponent;
+}
+function parseImportNumber(value,{rejectPrecision=false}={}){
  let text=clean(value);
  if(!text)return null;
  let negative=false;
@@ -213,9 +223,15 @@ function parseImportNumber(value){
   if(!/^\d{1,3}$/.test(parts[0].replace(/^[+-]/,''))||parts.slice(1).some(p=>!/^\d{3}$/.test(p)))return null;
   text=parts.join('');
  }
+ if(negative)text='-'+text.replace(/^[+-]/,'');
  const number=Number(text);
  if(!Number.isFinite(number))return null;
- return negative?-Math.abs(number):number;
+ if(Number.isInteger(number)&&!Number.isSafeInteger(number)||
+    canonicalDecimal(text)!==canonicalDecimal(JSON.stringify(number))){
+  if(rejectPrecision)deny('A number cell cannot be represented exactly without rounding. Choose Text or repair the source value.');
+  return null;
+ }
+ return number;
 }
 function normalizeImportDate(value){
  const text=clean(value);
@@ -349,7 +365,7 @@ function validDate(raw){
  const d=new Date(raw+'T00:00:00Z');
  return !Number.isNaN(d.valueOf())&&d.toISOString().slice(0,10)===raw;
 }
-function valueAsType(raw,type,config={},extendedReferences=false){
+export function valueAsType(raw,type,config={},extendedReferences=false){
  const text=clean(raw);
  if(!text)return null;
  if(['phone','rating','percentage'].includes(type)){
@@ -357,7 +373,7 @@ function valueAsType(raw,type,config={},extendedReferences=false){
   catch(error){deny(error.message);}
  }
  if(type==='number'){
-  const number=parseImportNumber(text);
+  const number=parseImportNumber(text,{rejectPrecision:true});
   if(number===null)deny('A number cell contains an invalid value: '+text.slice(0,60));
   return number;
  }
@@ -371,6 +387,20 @@ function valueAsType(raw,type,config={},extendedReferences=false){
  // Do not reject passwords, mentions, negative durations or other text merely
  // because their first character resembles spreadsheet formula syntax.
  if(type==='date'){
+  if(config.include_time===true){
+   // Native Board datetime columns persist a minute-precision wall clock,
+   // not an instant. Preserve the supplied calendar/hour/minute, not a
+   // browser-local timezone conversion or silently discarded seconds.
+   let timestamp;
+   try{timestamp=normalizeTextDate(text,{dateTime:true});}
+   catch{/* ordinary calendar dates below; offset timestamps rejected */}
+   if(timestamp?.includes('T')){
+    if(!/:00Z$/.test(timestamp))deny('Date and time supports whole minutes only. Choose Text or repair nonzero seconds / fractions.');
+    return timestamp.slice(0,16);
+   }
+   if(/\d{1,2}:\d{2}/.test(text))
+    deny('Date and time requires an ISO or UTC wall-clock timestamp without a numeric timezone offset. Choose Text or repair the source.');
+  }
   const date=normalizeImportDate(text);
   if(!date)deny('Date cells must contain a valid ISO, YYYY/MM/DD, or unambiguous day/month or month/day date.');
   return date;
@@ -408,7 +438,7 @@ function valueAsType(raw,type,config={},extendedReferences=false){
    return {[EXTENDED_REF_KEY]:text};
   deny('A '+type+' cell exceeds '+limit+' characters.');
  }
- return text;
+ return type==='email'?text.toLowerCase():text;
 }
 /**
  * Inspect every source row before import. Invalid mapped values are never

@@ -8,10 +8,10 @@ import {detectMondayCheckboxMarkers} from '../../monday-import-compat.js';
 import {importMappingReadiness,skipPendingImportChoice,
  matchConfiguredImportChoice,reassignImportItemMapping} from './import-readiness.js';
 import {availableImportColumns,initialImportMappings,CREATABLE_IMPORT_TYPES,
- buildImportPlan,reviewImportSourceRows,BOARD_IMPORT_MATCH_TYPES} from './import-core.js';
-import {executeBoardImportBatched,IMPORT_BATCH_SIZE,importBatchSize} from './import-batches.js';
+ buildImportPlan,reviewImportSourceRows,BOARD_IMPORT_MATCH_TYPES} from './import-core.js?v=cp-board-import-parity-01d1';
+import {executeBoardImportBatched,IMPORT_BATCH_SIZE,importBatchSize} from './import-batches.js?v=cp-board-import-parity-01d1';
 import {readImportRecovery,clearImportRecovery,sealImportRecovery,
- importDigest,verifyImportRecovery} from './import-durable.js';
+ importDigest,verifyImportRecovery} from './import-durable.js?v=cp-board-import-parity-01d1';
 import {reconcileImportSummary} from './import-summary.js';
 import {buildImportOutcomeRows,importOutcomeCsv} from './import-outcomes.js';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({
@@ -20,7 +20,7 @@ let styleReady;
 function loadImportStyle(){
  if(!styleReady)styleReady=new Promise(resolve=>{
   const link=document.createElement('link');link.rel='stylesheet';
-  link.href=new URL('./import-parity.css?v=cp-board-import-parity-01c',import.meta.url).href;
+  link.href=new URL('./import-parity.css?v=cp-board-import-parity-01c-cp-board-import-parity-01d1',import.meta.url).href;
   link.addEventListener('load',resolve,{once:true});
   link.addEventListener('error',resolve,{once:true});
   document.head.append(link);
@@ -49,7 +49,7 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
  overlay.className='aps-import-overlay';
  overlay.setAttribute('role','presentation');
  const previousFocus=document.activeElement;
- const [{mountBoardImportReact}]=await Promise.all([import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-10d-pdf-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-import-parity-01c'),loadImportStyle()]);
+ const [{mountBoardImportReact}]=await Promise.all([import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-10d-pdf-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-import-parity-01c-cp-board-import-parity-01d1'),loadImportStyle()]);
  const chrome=mountBoardImportReact(overlay);
  const close=()=>{
   if(state.busy)return;

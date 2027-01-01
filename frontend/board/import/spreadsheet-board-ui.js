@@ -1,6 +1,6 @@
 import {parseImportFile} from './import-parse.js?v=cp-board-import-parity-01b';
 import {spreadsheetHeaderChoices,selectSpreadsheetHeader,suggestSpreadsheetTypes,
- reviewSpreadsheetBoard,createSpreadsheetBoard} from './spreadsheet-board.js?v=cp-board-import-parity-01b';
+ reviewSpreadsheetBoard,createSpreadsheetBoard} from './spreadsheet-board.js?v=cp-board-import-parity-01b-cp-board-import-parity-01d1';
 
 let wizardActive=false;
 
@@ -16,10 +16,10 @@ export async function openSpreadsheetBoardWizard({api,auth,workspaceId,workspace
  const styleId='aps-spreadsheet-board-style';
  if(!document.getElementById(styleId)){
   const style=document.createElement('link');style.id=styleId;style.rel='stylesheet';
-  style.href=new URL('./import-parity.css?v=cp-board-import-parity-01c',import.meta.url).href;
+  style.href=new URL('./import-parity.css?v=cp-board-import-parity-01c-cp-board-import-parity-01d1',import.meta.url).href;
   document.head.append(style);
  }
- const {mountSpreadsheetBoardReact}=await import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-import-parity-01b-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-import-parity-01c');
+ const {mountSpreadsheetBoardReact}=await import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-import-parity-01b-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-import-parity-01c-cp-board-import-parity-01d1');
  overlay=document.createElement('div');overlay.className='aps-import-overlay';
  document.body.append(overlay);
  const close=()=>{try{dispose?.();}finally{overlay.remove();wizardActive=false;}};

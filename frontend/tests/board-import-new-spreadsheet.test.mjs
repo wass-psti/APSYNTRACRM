@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {valueAsType} from '../board/import/import-core.js';
 import {parseImportFile} from '../board/import/import-parse.js';
 import {spreadsheetHeaderChoices,selectSpreadsheetHeader,suggestSpreadsheetTypes,
- reviewSpreadsheetBoard,createSpreadsheetBoard} from '../board/import/spreadsheet-board.js';
+ reviewSpreadsheetBoard,createSpreadsheetBoard,spreadsheetBoardTypes} from '../board/import/spreadsheet-board.js';
 const uid=n=>'10000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const [ws,actor,bid,gid,folder]=[1,2,3,4,5].map(uid);
 const auth={userId:actor,getVerifiedUser:async()=>({id:actor})};
@@ -35,6 +36,14 @@ test('source labels differing only by case suggested as Text instead of destruct
  assert.deepEqual(suggestSpreadsheetTypes(sheet,0),['item','text']);
  assert.throws(()=>reviewSpreadsheetBoard({sheet,types:['item','status'],name:'QA',workspaceId:ws}),/unambiguous labels/);
 });
+function normalizeConfigFixture(c){
+ const validation={required:false,rules:[]};
+ if(c.data_type==='number')return {unit:{symbol:'',position:'right'},decimals:'auto',thousands:true,separator:'comma_period',function:'sum',validation};
+ if(c.data_type==='date')return {include_time:c.config.include_time===true,first_day:'sunday',validation};
+ if(c.data_type==='status')return {labels:c.config.labels.map((l,position)=>({...l,position})),default_label_id:c.config.labels[0].id,validation};
+ if(c.data_type==='timeline')return {show_as_milestone:false,include_weekends:true,deadline:false,duration_column_id:null,reminder_days:null,validation};
+ return {validation};
+}
 function service({loseCreate=false,loseBatch=false,stopAt=0,rejectCreate=[],rejectReplay=0}={}){
  let detail,writes=0,creates=0,createAttempts=0,batchAttempts=0,blocked=false;
  const receipts=new Map(),intents=new Map(),memory=new Map();
@@ -46,11 +55,11 @@ function service({loseCreate=false,loseBatch=false,stopAt=0,rejectCreate=[],reje
    if(name==='wm_spreadsheet_board_create_once'){
     createAttempts++;
     const reject=rejectCreate.shift();if(reject){const error=Error('Rejected creation');error.status=reject;throw error;}
-    const old=intents.get(args.p_request_id);if(old){assert.deepEqual(old,args);if(rejectReplay){const error=Error('Rejected replay');error.status=rejectReplay;throw error;}return bid;}
+    const old=intents.get(args.p_request_id);if(old){if(JSON.stringify(old)!==JSON.stringify(args)){const error=Error('Original intent digest differs');error.status=409;throw error;}if(rejectReplay){const error=Error('Rejected replay');error.status=rejectReplay;throw error;}return bid;}
     creates++;intents.set(args.p_request_id,structuredClone(args));
     assert.equal(args.p_folder_id,folder);assert.equal(args.p_workspace_id,ws);
     detail={board:{id:bid,name:args.p_name,description:args.p_description,status:'active',workspace_id:ws,updated_at:'2026-12-25T00:00:00Z'},
-     columns:args.p_columns.map((c,i)=>({...c,id:uid(20+i),column_key:'col_'+i,system_key:null,position:i,visible:true})),
+     columns:args.p_columns.map((c,i)=>({...c,config:normalizeConfigFixture(c),id:uid(20+i),column_key:'col_'+i,system_key:null,position:i,visible:true})),
      groups:[{id:gid,title:'Main group'}],items:[],values:[]};
     if(loseCreate)throw Error('Lost creation response');return bid;
    }
@@ -65,7 +74,7 @@ function service({loseCreate=false,loseBatch=false,stopAt=0,rejectCreate=[],reje
     const position=detail.items.length,id=uid(100+position);
     detail.items.push({id,board_id:bid,group_id:gid,title:row.title,position,archived_at:null,updated_at:detail.board.updated_at});
     for(const m of args.p_payload.mappings){
-     if(m.action==='existing'&&Object.hasOwn(row.values,m.source))detail.values.push({item_id:id,column_id:m.columnId,value:row.values[m.source]});
+     if(m.action==='existing'&&Object.hasOwn(row.values,m.source))detail.values.push({item_id:id,column_id:m.columnId,value:typeof row.values[m.source]==="object"&&row.values[m.source]?.start?{end:row.values[m.source].end,start:row.values[m.source].start}:row.values[m.source]});
     }
    }
    detail.board.updated_at=new Date(Date.parse(detail.board.updated_at)+1000).toISOString();
@@ -171,4 +180,115 @@ test('fallback ownership check never removes another tab marker following a defi
  }return originalRpc(name,args);};
  await assert.rejects(()=>createSpreadsheetBoard({api:f.api,auth,review,folderId:folder,storage:f.storage,locks:null}),e=>!e.canEditReview&&e.status===400);
  assert.equal(f.memory.size,1);assert.equal(JSON.parse([...f.memory.values()][0]).sourceDigest,'other');
+});
+
+
+const coreTypeSheet=()=>({headers:['Name','Text','Description','Amount','Status','Email','Date','Checked','Link','Timeline'],
+ rows:[['First','note alpha','Line 1\nLine 2','1234.50','Open','QA@EXAMPLE.TEST','2026-12-31T15:45:00Z','yes','https://example.test/a','2026-12-01..2026-12-31'],
+ ['Second','note beta','a'.repeat(1500),'0.1','import_1','SECOND@EXAMPLE.TEST','2027-01-01','false','http://example.test/b','2027-01-01..2027-01-05']],
+ rowNumbers:[2,3],worksheet:'Typed source',formulaWarnings:[],omittedRows:[]});
+const coreTypes=['item','text','long_text','number','status','email','date','checkbox','url','timeline'];
+test('all nine native core types review, normalize and persist exact values after duplicate transport retries',async()=>{
+ const sheet=coreTypeSheet();
+ assert.equal(spreadsheetBoardTypes.length,9);
+ const suggested=suggestSpreadsheetTypes(sheet,0);
+ assert.deepEqual(suggested.slice(2),coreTypes.slice(2));
+ assert.throws(()=>reviewSpreadsheetBoard({sheet,types:coreTypes,name:'Nine types',workspaceId:ws}),/Select Date only or Date and time explicitly/);
+ const review=reviewSpreadsheetBoard({sheet,types:coreTypes,name:'Nine types',workspaceId:ws,dateModes:{6:'date-time'}});
+ const f=service({loseCreate:true,loseBatch:true});
+ const result=await createSpreadsheetBoard({api:f.api,auth,review,folderId:folder,storage:f.storage});
+ assert.deepEqual(result,{boardId:bid,rows:2,columns:9});
+ assert.deepEqual(review.columns.map(c=>c.data_type),coreTypes.slice(1));
+ assert.equal(review.columns[5].config.include_time,true);
+ assert.ok(f.detail.columns.every(c=>c.config.validation.required===false&&c.config.validation.rules.length===0));
+ assert.deepEqual(f.detail.columns[8].config,{show_as_milestone:false,include_weekends:true,deadline:false,duration_column_id:null,reminder_days:null,validation:{required:false,rules:[]}});
+ const values=f.detail.values.slice(0,9).map(v=>v.value);
+ const ids=review.columns[3].config.labels.map(l=>l.id);
+ assert.notEqual(ids[0],ids[1]);assert.ok(!ids.includes('import_1'));
+ assert.deepEqual(values,['note alpha','Line 1\nLine 2',1234.5,ids[0],'qa@example.test','2026-12-31T15:45',true,'https://example.test/a',{end:'2026-12-31',start:'2026-12-01'}]);
+ assert.deepEqual(f.detail.values.slice(9).map(v=>v.value),['note beta','a'.repeat(1500),0.1,ids[1],'second@example.test','2027-01-01',false,'http://example.test/b',{end:'2027-01-05',start:'2027-01-01'}]);
+ assert.equal(f.creates,1);assert.equal(f.writes,1);assert.equal(f.createAttempts,2);assert.equal(f.batchAttempts,2);
+});
+test('unsafe integer and rounded decimal are rejected; ordinary numeric money and exact fractional values remain valid',()=>{
+ for(const v of ['9007199254740993','9007199254740992','0.123456789012345678','9007199254740991.5','-0.'+'0'.repeat(350)+'1']){
+  assert.throws(()=>valueAsType(v,'number'),/cannot be represented exactly/);
+ }
+ for(const [input,expected] of [['9007199254740991',9007199254740991],['$1,234.50',1234.5],['0.1',0.1],['(50.25)',-50.25],['0.0000001',1e-7],['0002.000',2]])
+  assert.equal(valueAsType(input,'number'),expected);
+ const sheet={headers:['Name','Amount'],rows:[['First','9007199254740993']],rowNumbers:[2],formulaWarnings:[]};
+ assert.deepEqual(suggestSpreadsheetTypes(sheet,0),['item','text']);
+ assert.throws(()=>reviewSpreadsheetBoard({sheet,types:['item','number'],name:'QA',workspaceId:ws}),/Choose Text/);
+ assert.doesNotThrow(()=>reviewSpreadsheetBoard({sheet,types:['item','text'],name:'QA',workspaceId:ws}));
+});
+test('Date-only preserves historical calendar and explicit Date+time rejects minute-loss and offset ambiguity',()=>{
+ assert.equal(valueAsType('2026-12-31T15:45:00Z','date',{include_time:true}),'2026-12-31T15:45');
+ assert.equal(valueAsType('2026-12-31 15:45:00 UTC','date',{include_time:true}),'2026-12-31T15:45');
+ assert.equal(valueAsType('2026-12-31T15:45','date',{include_time:true}),'2026-12-31T15:45');
+ assert.equal(valueAsType('2026-12-31','date',{include_time:true}),'2026-12-31');
+ assert.equal(valueAsType('2026-12-31T15:45:59Z','date'),'2026-12-31');
+ for(const bad of ['2026-12-31T15:45:59Z','2026-12-31T15:45:00.123Z','2026-12-31T15:45:00+08:00','2026-12-31T25:00:00Z'])
+  assert.throws(()=>valueAsType(bad,'date',{include_time:true}),/Date and time/);
+ const sheet=coreTypeSheet();
+ const review=reviewSpreadsheetBoard({sheet,types:coreTypes,name:'Date only',workspaceId:ws,dateModes:{6:'date-only'}});
+ assert.equal(review.columns[5].config.include_time,undefined);
+});
+test('Status allows 50 labels, rejects 51 and case collisions, and empty configured Status preserves blanks',async()=>{
+ const sheet=count=>({headers:['Name','Status'],rows:Array.from({length:count},(_,i)=>['Row '+i,'Label '+i]),formulaWarnings:[]});
+ assert.equal(reviewSpreadsheetBoard({sheet:sheet(50),types:['item','status'],name:'Fifty',workspaceId:ws}).columns[0].config.labels.length,50);
+ assert.throws(()=>reviewSpreadsheetBoard({sheet:sheet(51),types:['item','status'],name:'QA',workspaceId:ws}),/50 unambiguous/);
+ const empty={headers:['Name','Status'],rows:[['A','']],rowNumbers:[2],formulaWarnings:[]};
+ const review=reviewSpreadsheetBoard({sheet:empty,types:['item','status'],name:'Blank',workspaceId:ws});
+ assert.equal(review.columns[0].config.labels[0].name,'Default Label');
+ const f=service();await createSpreadsheetBoard({api:f.api,auth,review,folderId:folder,storage:f.storage});assert.deepEqual(f.detail.values,[]);
+});
+test('Checkbox markers, long text, Link and Timeline suggestions preserve typed source; invalid choices reject',()=>{
+ const sheet={headers:['Name','Flag'],rows:[['A','v'],['B','']],formulaWarnings:[]};
+ assert.deepEqual(suggestSpreadsheetTypes(sheet,0),['item','checkbox']);
+ for(const [type,value] of [['checkbox','maybe'],['url','ftp://example.test'],['timeline','2027-01-02..2027-01-01'],['long_text','x'.repeat(5001)]]){
+  const s={headers:['Name','Value'],rows:[['A',value]],formulaWarnings:[]};
+  assert.throws(()=>reviewSpreadsheetBoard({sheet:s,types:['item',type],name:'QA',workspaceId:ws}));
+ }
+});
+
+
+test('recovery detects swapped columns and extra unused Status label on empty Board before first batch',async()=>{
+ const {review}=await fixture();for(const mutation of ['position','labels','number','date','validation']){
+  const f=service();const original=f.api.rpc;
+  f.api.rpc=async(name,args)=>{
+   const result=await original(name,args);
+   if(name==='wm_spreadsheet_board_create_once'){
+    const columns=f.detail.columns;
+    if(mutation==='position')[columns[0].position,columns[1].position]=[columns[1].position,columns[0].position];
+    if(mutation==='labels')columns[1].config.labels.push({id:'extra',name:'Unused',color:'#000000',active:true,description:'',position:2});
+    if(mutation==='number')columns[0].config.decimals='2';
+    if(mutation==='date')columns[3].config.first_day='monday';
+    if(mutation==='validation')columns[0].config.validation.required=true;
+   }
+   return result;
+  };
+  await assert.rejects(()=>createSpreadsheetBoard({api:f.api,auth,review,folderId:folder,storage:f.storage}),/column order or configuration differs/);
+  assert.equal(f.writes,0);assert.equal(f.creates,1);assert.equal(f.memory.size,1);
+ }
+});
+test('partial prefix cannot resume if unused options or normalized default change',async()=>{
+ const {review}=await fixture(420);const f=service({stopAt:1});
+ const run=()=>createSpreadsheetBoard({api:f.api,auth,review,folderId:folder,storage:f.storage});
+ await assert.rejects(run,/Cancelled by fixture/);
+ f.detail.columns[1].config.default_label_id='import_2';
+ await assert.rejects(run,/column order or configuration differs/);
+ assert.equal(f.writes,1);assert.equal(f.detail.items.length,200);
+ f.detail.columns[1].config.default_label_id='import_1';
+ assert.equal((await run()).rows,420);
+ assert.equal(f.creates,1);
+});
+test('legacy lost create acknowledgement with colliding Status IDs retains marker after exact replay conflict',async()=>{
+ const sheet={headers:['Name','Status'],rows:[['A','Open'],['B','import_1']],rowNumbers:[2,3],formulaWarnings:[]};
+ const review=reviewSpreadsheetBoard({sheet,types:['item','status'],name:'Legacy intent',workspaceId:ws});
+ const legacy={...review,columns:review.columns.map(c=>({...c,config:{labels:c.config.labels.map((l,i)=>({...l,id:'import_'+(i+1)}))}}))};
+ const f=service({loseCreate:true,rejectReplay:409});
+ const run=r=>createSpreadsheetBoard({api:f.api,auth,review:r,folderId:folder,storage:f.storage});
+ await assert.rejects(()=>run(legacy));
+ const marker=[...f.memory.values()][0];assert.ok(marker);
+ await assert.rejects(()=>run(review),/cannot be replayed exactly/);
+ assert.equal([...f.memory.values()][0],marker);assert.equal(f.creates,1);assert.equal(f.writes,0);
 });
