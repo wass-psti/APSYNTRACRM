@@ -58,7 +58,6 @@
   "sql/status-production-07/applied/20261229165510_cp_board_status_security_07.sql": "9ed0487f6549be73d541a2ffe826ada0c7750a95e68e51666f9bb123b0951b29",
   "supabase/migrations/20261229170000_cp_ws_teams_directory_01.sql": "e32d1b6d8ec7cc0f6a102f0b957120364151487ff425011ff5dc5ac2273b9ce2",
   "sql/column-production-08/applied/20261229190348_cp_board_column_security_08.sql": "ab906c365e30044d247ce9091ae0db21a0ef5efdd6f7fd98bbfc13e5ec4d8af5",
-  "supabase/migrations/20261230110000_cp_ws_teams_directory_02.sql": "f5f1e29565c62ea2949f9417be9205078a66b64330b79e109ac721334c1635e9",
   "supabase/migrations/20261230160000_cp_board_rows_01_monday_actions.sql": "ec93d02fd733a851ad69d427f160f93928bbbd60b336f1b3c5e71e38ceda22f3",
   "supabase/migrations/20261230180000_cp_board_updates_11_monday.sql": "2c47d946fdc2cbf6ca5282b3ba9c843f36f270fcfa5ba2fe1e7a5be9ae7110e0",
   "supabase/migrations/20261230210000_cp_board_labels_recovery_01.sql": "7230461f09b3595284e5fe7e11d070e74ada3003f740b9aea297c5e54acce373",

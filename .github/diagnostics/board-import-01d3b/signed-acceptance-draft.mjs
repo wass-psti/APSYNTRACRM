@@ -85,6 +85,364 @@ const policies={
  'wm_r143c_storage_insert_guard':'207ff85515eca45141bcf3d65522c15f',
  'wm_r143c_storage_update_guard':'8253215ba991f7526424c8c5b8bdb4d1'
 };
+
+// Scoped Board/Storage replay: Directory02 is deliberately outside this dependency
+// set; its OT/Teams role UI is not required by the ordinary Board/Storage path.
+// The installed live catalog below is independently observed metadata only.
+const boardStorageDependencies=[
+  {
+    "identity": "private.wm_board_is_protected",
+    "args": "p_board_id uuid",
+    "body": "bc4f112cc3dc2afc398743c48bdd315e",
+    "prosecdef": true,
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "provolatile": "s",
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ]
+  },
+  {
+    "identity": "private.wm_board_shared_rules_v1",
+    "args": "p_board uuid",
+    "body": "db302830df85af3ab098df8fe0f573a6",
+    "prosecdef": true,
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "provolatile": "s",
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ]
+  },
+  {
+    "identity": "private.wm_is_workspace_board_admin",
+    "args": "p_user uuid, p_workspace uuid",
+    "body": "c2f026528a50db22c8498eb01e1fcf4e",
+    "prosecdef": true,
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "provolatile": "s",
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ]
+  },
+  {
+    "identity": "private.wm_r143c_hidden_v1",
+    "args": "p_group uuid",
+    "body": "4e18773c1b278439280ed76474904823",
+    "prosecdef": true,
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "provolatile": "s",
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ]
+  },
+  {
+    "identity": "private.wm_status_policy_ordinary_v1",
+    "args": "p_board uuid",
+    "body": "7d94c496ee8136a1709dd20115f97ccf",
+    "prosecdef": true,
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "provolatile": "s",
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ]
+  },
+  {
+    "identity": "private.ws01_signed_actor_session",
+    "args": "",
+    "body": "c9e969c34bc95d13e3cf4d5831958e3e",
+    "prosecdef": true,
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "provolatile": "s",
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ]
+  },
+  {
+    "identity": "public.apsyntra_crm_effective_role",
+    "args": "p_user uuid, p_workspace uuid",
+    "body": "137b9f377d7d7d93822d3608b008bdb9",
+    "prosecdef": true,
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "provolatile": "s",
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ]
+  },
+  {
+    "identity": "public.apsyntra_crm_explicit_role",
+    "args": "p_user uuid, p_workspace uuid",
+    "body": "236101c16663979ed8e0ff95348a97a7",
+    "prosecdef": true,
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "provolatile": "s",
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ]
+  },
+  {
+    "identity": "public.current_workspace_id",
+    "args": "p_user_id uuid",
+    "body": "09728696993bcbafa966acf39fcc69e3",
+    "prosecdef": true,
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "provolatile": "s",
+    "acl": [
+      [
+        "postgres",
+        "authenticated",
+        "EXECUTE",
+        false
+      ],
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ]
+  },
+  {
+    "identity": "public.is_platform_admin",
+    "args": "check_user uuid",
+    "body": "d73658185d11d7e31fec4dd51d4ddfeb",
+    "prosecdef": true,
+    "proconfig": [
+      "search_path=public"
+    ],
+    "provolatile": "s",
+    "acl": [
+      [
+        "postgres",
+        "authenticated",
+        "EXECUTE",
+        false
+      ],
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ]
+  },
+  {
+    "identity": "public.wm_board_schedule_storage_access_v1",
+    "args": "p_bucket text, p_name text, p_owner text, p_action text",
+    "body": "9a1427d93ee589ff6bb1d65fedca3cec",
+    "prosecdef": true,
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "provolatile": "s",
+    "acl": [
+      [
+        "postgres",
+        "authenticated",
+        "EXECUTE",
+        false
+      ],
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ]
+  },
+  {
+    "identity": "public.wm_r143c_storage_writable_v1",
+    "args": "p_bucket text, p_name text",
+    "body": "5640e1d8fce6943ef40589f715f4b002",
+    "prosecdef": true,
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "provolatile": "v",
+    "acl": [
+      [
+        "postgres",
+        "authenticated",
+        "EXECUTE",
+        false
+      ],
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ]
+  },
+  {
+    "identity": "wm_internal.work_board_item_belongs_to_board",
+    "args": "p_item_id uuid, p_board_id uuid",
+    "body": "255f5177e34496952a0b82f9670b0d00",
+    "prosecdef": true,
+    "proconfig": [
+      "search_path=pg_catalog, public"
+    ],
+    "provolatile": "s",
+    "acl": [
+      [
+        "postgres",
+        "authenticated",
+        "EXECUTE",
+        false
+      ],
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ]
+  }
+];
+const installedStoragePolicyMetadata=[
+  {
+    "policyname": "wm board files delete",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "DELETE",
+    "signature": "1fbaa156d2a26fd5129796dd4ef2b0c0"
+  },
+  {
+    "policyname": "wm board files insert",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "signature": "5f62bec1272d29dcac0f023f2f3cc772"
+  },
+  {
+    "policyname": "wm board files read",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "signature": "3e2c35ed6734c26caac1f17f7e47b3ce"
+  },
+  {
+    "policyname": "wm_board_schedule_media_delete",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "DELETE",
+    "signature": "887e530528b3c1b7b61ae59cc3030f99"
+  },
+  {
+    "policyname": "wm_board_schedule_media_read",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "signature": "5013d1115de2662ebf68a572d1ba62e3"
+  },
+  {
+    "policyname": "wm_board_schedule_media_update",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "signature": "cc6bccc97ca6eb78af398e5273b6e497"
+  },
+  {
+    "policyname": "wm_r143c_storage_delete_guard",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "DELETE",
+    "signature": "02126715a92d458665e466a4b31e4ff4"
+  },
+  {
+    "policyname": "wm_r143c_storage_insert_guard",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "signature": "207ff85515eca45141bcf3d65522c15f"
+  },
+  {
+    "policyname": "wm_r143c_storage_update_guard",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "signature": "8253215ba991f7526424c8c5b8bdb4d1"
+  }
+];
+async function verifyBoardStorageDependencyCatalog(){
+ const {rows}=await sql(`select n.nspname||'.'||p.proname identity,pg_get_function_identity_arguments(p.oid) args,md5(p.prosrc) body,
+   md5(replace(replace(p.prosrc,E'\\r\\n',E'\\n'),E'\\n',E'\\r\\n')) crlf,p.prosecdef,p.proconfig,p.provolatile,
+   coalesce((select jsonb_agg(jsonb_build_array(a.grantor::regrole::text,case when a.grantee=0 then 'PUBLIC' else a.grantee::regrole::text end,a.privilege_type,a.is_grantable)
+     order by a.grantor::regrole::text,case when a.grantee=0 then 'PUBLIC' else a.grantee::regrole::text end,a.privilege_type,a.is_grantable)
+     from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a),'[]'::jsonb) acl
+   from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+   where n.nspname||'.'||p.proname=any($1::text[]) order by identity,args`,[boardStorageDependencies.map(d=>d.identity)]);
+ // Exactly two registered LF source files were installed with CRLF function bodies.
+ // Accept that line-ending-only equivalent and no other body differences.
+ for(const row of rows){
+  const expected=boardStorageDependencies.find(d=>d.identity===row.identity&&d.args===row.args);
+  if(expected&&['private.wm_is_workspace_board_admin','private.wm_board_shared_rules_v1'].includes(row.identity)&&row.crlf===expected.body)row.body=row.crlf;
+  delete row.crlf;
+ }
+ assert.deepEqual(rows,boardStorageDependencies,'Exact live Board/Storage auth dependency metadata differs');
+ const metadata=(await sql(`select policyname,permissive,roles::text,cmd,md5(coalesce(qual,'')||'|'||coalesce(with_check,'')) signature
+   from pg_policies where schemaname='storage' and tablename='objects' and policyname=any($1::text[]) order by policyname`,
+   [installedStoragePolicyMetadata.map(p=>p.policyname)])).rows;
+ assert.deepEqual(metadata,installedStoragePolicyMetadata,'Storage policy grants/mode/body differ');
+ console.log('SCOPED_BOARD_STORAGE_DEPENDENCY_CATALOG_PASS routines='+rows.length+' policies='+metadata.length);
+}
+
 // Compare grants, security mode, search path, and complete storage policy/trigger
 // identity before and after the candidate. Preserve existing direct ACLs.
 const aclSnapshot=async()=>({
@@ -136,6 +494,7 @@ try{
  assert.deepEqual(await first("select public,file_size_limit::text as file_size_limit from storage.buckets where id='work-board-files'"),{public:false,file_size_limit:'20971520'});
  const actualLifecycle=await first("select md5(pg_get_functiondef('public.wm_r143_group_lifecycle_v2(uuid,uuid,uuid,timestamptz,text,bigint)'::regprocedure)) body");
  assert.equal(actualLifecycle.body,'ea64b1be0b8226d589e7094e2127c7cd','Exact installed group recovery PT409 writer required');
+ await verifyBoardStorageDependencyCatalog();
  const priorAcl=await aclSnapshot(), priorBodies=await unchangedBodies();
  const deadlocksBefore=await dbDeadlocks();
  const candidate=await readFile(resolve(dir,'candidate-lock-review.sql'));
