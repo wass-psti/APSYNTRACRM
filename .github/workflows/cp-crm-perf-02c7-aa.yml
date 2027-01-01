@@ -1,8 +1,8 @@
-name: CP-CRM-PERF-02D.2 isolated baseline repeatability
+name: CP-CRM-PERF-02D.3 causal result timing diagnostic
 on:
   push:
     branches: [diagnostic/cp-crm-perf-02c7-aa-20270101]
-    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02c6-stable-baseline.mjs', 'scripts/cp-crm-02c7-aa-summary.py', 'scripts/cp-crm-02d2-rpc-summary.py']
+    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02c6-stable-baseline.mjs', 'scripts/cp-crm-02c7-aa-summary.py', 'scripts/cp-crm-02d2-rpc-summary.py', 'scripts/cp-crm-02d3-causal-summary.py']
 permissions:
   contents: read
 jobs:
@@ -30,7 +30,7 @@ jobs:
           npx --no-install playwright install --with-deps --only-shell chromium
           test "$(git rev-parse HEAD)" = 96770ac4e085be629144c8465fe48bf8b6333f8b
           test "$(sha256sum frontend/app.js | cut -d' ' -f1)" = 3aed8db6949f4f345ae9e7aa5bb785c865c92afe0c575c74960e6b6ccb20793b
-          cp ../diagnostic/scripts/cp-crm-02c6-stable-baseline.mjs ../diagnostic/scripts/cp-crm-02c7-aa-summary.py ../diagnostic/scripts/cp-crm-02d2-rpc-summary.py scripts/
+          cp ../diagnostic/scripts/cp-crm-02c6-stable-baseline.mjs ../diagnostic/scripts/cp-crm-02c7-aa-summary.py ../diagnostic/scripts/cp-crm-02d2-rpc-summary.py ../diagnostic/scripts/cp-crm-02d3-causal-summary.py scripts/
           node --check scripts/cp-crm-02c6-stable-baseline.mjs
       - name: Baseline fresh-context functional acceptance and explicit invalid-first retry
         working-directory: fixture
@@ -54,6 +54,31 @@ jobs:
           RECEIPTS=malformed-first TOTAL=138 WIDTH=1440 RUN=retry node scripts/cp-crm-02c6-stable-baseline.mjs > artifacts/functional/invalid-first.log 2>&1
           grep -q '^FAILED_RECEIPT_LEGACY_RETRY_PASS' artifacts/functional/invalid-first.log
           grep -q '^BOARD_TEAM_LAYOUT_MOUNT_PASS ' artifacts/functional/invalid-first.log
+      - name: Separate native observer overhead controls
+        working-directory: fixture
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/overhead
+          export REVISION=$(git rev-parse HEAD)
+          for width in 1440 390; do
+            for pair in 1 2; do
+              if [ "$pair" = 2 ]; then arms='B A'; else arms='A B'; fi
+              for arm in $arms; do
+                mode=0; if [ "$arm" = B ]; then mode=1; fi
+                log="artifacts/overhead/overhead-138-$width-$pair-$arm.log"
+                { date -u +%FT%TZ; cat /proc/loadavg /proc/stat /proc/pressure/cpu; } > "$log.host-before"
+                set +e
+                CAUSAL_TIMING=$mode TOTAL=138 WIDTH=$width RUN="$pair-$arm" node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
+                status=$?
+                set -e
+                { date -u +%FT%TZ; cat /proc/loadavg /proc/stat /proc/pressure/cpu; } > "$log.host-after"
+                test "$status" = 0
+                grep -q '^BOARD_TEAM_LAYOUT_MOUNT_PASS ' "$log"
+                if [ "$mode" = 1 ]; then grep -q '^CAUSAL_RESULT_TIMELINE ' "$log"; fi
+                sleep 2
+              done
+            done
+          done
       - name: Observe host and serial identical-source A/A
         working-directory: fixture
         run: |
@@ -80,7 +105,7 @@ jobs:
                   log="artifacts/board-aa/02c6-aa-$total-$width-$pair-$arm.log"
                   host > "$log.host-before"
                   set +e
-                  TOTAL=$total WIDTH=$width RUN="$pair-$arm" node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
+                  CAUSAL_TIMING=1 TOTAL=$total WIDTH=$width RUN="$pair-$arm" node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
                   status=$?
                   set -e
                   host > "$log.host-after"
@@ -96,14 +121,17 @@ jobs:
           aa=$?
           python3 scripts/cp-crm-02d2-rpc-summary.py artifacts/board-aa
           rpc=$?
+          python3 scripts/cp-crm-02d3-causal-summary.py artifacts
+          causal=$?
           set -e
           test "$aa" = 0
           test "$rpc" = 0
+          test "$causal" = 0
       - name: Preserve all diagnostic evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: cp-crm-perf-02d2-baseline
+          name: cp-crm-perf-02d3-causal-baseline
           path: fixture/artifacts/
           if-no-files-found: warn
           retention-days: 7

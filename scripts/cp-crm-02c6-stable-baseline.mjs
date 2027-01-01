@@ -34,6 +34,16 @@ function instrument(s){
  const render='function render(){';
  const preferences='async function readBoardGroupPreferences(snapshot){';
  assert.ok(s.includes(render)&&s.includes(preferences));
+ if(process.env.CAUSAL_TIMING==='1'){
+ const start=s.indexOf('function scheduleBoardSearchProjection('),end=s.indexOf("root.addEventListener('compositionend'",start);
+ assert.ok(start>=0&&end>start);
+ let block=s.slice(start,end);
+ const once=(old,newText)=>{assert.equal(block.split(old).length,2,old);block=block.replace(old,newText);};
+ once('boardSearchProjectionTimer=setTimeout(()=>{', "globalThis.__qaTiming?.mark('debounceScheduled',input);boardSearchProjectionTimer=setTimeout(()=>{");
+ once('boardSearchProjectionTimer=null;\n  if(!input.isConnected', "boardSearchProjectionTimer=null;globalThis.__qaTiming?.mark('debounceFired',input);\n  if(!input.isConnected");
+ once('render();restoreBoardSearch({caret});',"render();restoreBoardSearch({caret});globalThis.__qaTiming?.commit();");
+ s=s.slice(0,start)+block+s.slice(end);
+ }
  return s.replace(render,render+"globalThis.__qaReadContextDiagnostics??=()=>db.getWorkspaceContextDiagnostics();if(state.view==='board'&&!state.loading&&state.board?.items?.length==="+TOTAL+"){globalThis.__mounts++;globalThis.__themeAtMount=[...document.head.querySelectorAll('link[data-aps-board-team-theme],link[data-aps-board-essentials]')].filter(link=>!!link.sheet).length;}return renderFixture();}\nfunction renderFixture(){")
   .replace(preferences,preferences+"try{return await readPreferencesFixture(snapshot)}finally{globalThis.__preferencesDone++}}\nasync function readPreferencesFixture(snapshot){");
 }
@@ -160,15 +170,47 @@ try{
    if(!event.isTrusted||event.target.id!=='search-board-items'||event.key.length!==1)return;
    const record={key:event.key,inputQueue:performance.now()-event.timeStamp};window.samples.push(record);
    requestAnimationFrame(()=>requestAnimationFrame(()=>record.inputToPaint=performance.now()-event.timeStamp));},true);});
+ if(process.env.CAUSAL_TIMING==='1')await page.evaluate(({query,expected})=>{
+   const data={origin:performance.timeOrigin,query,expected,overheadMs:0};
+   const rows=()=>Array.from(document.querySelectorAll('table.board-table-custom tbody tr[data-bulk-row]'),r=>r.dataset.bulkRow);
+   const exact=(ids)=>ids.length===expected.length&&ids.every((id,i)=>id===expected[i]);
+   const mark=(kind,input)=>{if(!data.inputAt||input?.value!==query||data[kind])return;const begin=performance.now();data[kind]=begin;data.overheadMs+=performance.now()-begin;};
+   const commit=()=>{if(!data.debounceFired||data.commitAt)return;
+     const begin=performance.now(),ids=rows();
+     if(!exact(ids)){data.unmatchedCommit=true;return;}
+     data.commitAt=begin;data.commitIds=ids;data.overheadMs+=performance.now()-begin;
+     requestAnimationFrame(now=>{data.firstFrame=performance.now();data.firstFrameBrowserStamp=now;requestAnimationFrame(now2=>{data.secondFrame=performance.now();data.secondFrameBrowserStamp=now2;const paintedRead=performance.now();data.paintIds=rows();data.overheadMs+=performance.now()-paintedRead;});});
+   };
+   document.addEventListener('keydown',event=>{
+    if(event.isTrusted&&event.target?.id==='search-board-items'&&event.key===query.at(-1)&&window.samples?.length===query.length){
+      data.keyStamp=event.timeStamp;data.keyReceivedAt=performance.now();data.trustedKey=true;
+    }
+   },true);
+   document.addEventListener('input',event=>{
+    if(event.isTrusted&&event.target?.id==='search-board-items'&&event.target.value===query){
+      data.inputStamp=event.timeStamp;data.inputAt=performance.now();data.trustedInput=true;
+    }
+   },true);
+   globalThis.__qaTiming={data,mark,commit};
+ },{query,expected:items.filter(i=>i.title.toLowerCase().includes(query.toLowerCase())).map(i=>i.id)});
  const dispatch=[],dispatchCadence=[],started=Date.now();
  for(const [i,ch] of [...query].entries())dispatch.push(new Promise((done,reject)=>setTimeout(async()=>{
-  try {const dispatchAt=Date.now();dispatchCadence.push({index:i,scheduledMs:i*180,actualMs:dispatchAt-started,delayMs:dispatchAt-started-i*180});const timestamp=dispatchAt/1000;await cdp.send('Input.dispatchKeyEvent',{type:'keyDown',key:ch,text:ch,unmodifiedText:ch,timestamp});await cdp.send('Input.dispatchKeyEvent',{type:'keyUp',key:ch,timestamp:Date.now()/1000});done();}catch(error){reject(error);}
+  try {const dispatchAt=Date.now();dispatchCadence.push({index:i,scheduledMs:i*180,actualMs:dispatchAt-started,delayMs:dispatchAt-started-i*180});const timestamp=dispatchAt/1000;await cdp.send('Input.dispatchKeyEvent',{type:'keyDown',key:ch,text:ch,unmodifiedText:ch,timestamp});if(i===query.length-1)dispatchCadence.at(-1).keyDownAck=Date.now()-started;await cdp.send('Input.dispatchKeyEvent',{type:'keyUp',key:ch,timestamp:Date.now()/1000});if(i===query.length-1)dispatchCadence.at(-1).keyUpAck=Date.now()-started;done();}catch(error){reject(error);}
  },i*180)));
  await Promise.all(dispatch);const lastDispatch=Date.now();
  await page.waitForFunction(({query,match})=>document.querySelector('#search-board-items')?.value===query&&document.querySelectorAll('table.board-table-custom tbody tr[aria-rowindex]').length===match,{query,match:MATCH},{timeout:35000});
- const resultLatency=Date.now()-lastDispatch;
+ const predicateAt=Date.now();const resultLatency=predicateAt-lastDispatch;
  if(process.env.LOCAL_QUERY==='1')assert.equal(await page.locator('[data-mb71-clear]').isVisible(),true);
  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+ const causal=process.env.CAUSAL_TIMING==='1'?await page.evaluate(()=>globalThis.__qaTiming.data):null;
+ if(causal){
+  assert.equal(causal.trustedKey,true);assert.equal(causal.trustedInput,true);
+  for(const field of ['keyStamp','keyReceivedAt','inputAt','debounceScheduled','debounceFired','commitAt','firstFrame','secondFrame'])assert.ok(Number.isFinite(causal[field]),field);
+  assert.ok(causal.keyReceivedAt>=causal.keyStamp&&causal.inputAt>=causal.keyReceivedAt&&causal.debounceScheduled>=causal.inputAt&&causal.debounceFired>=causal.debounceScheduled&&causal.commitAt>=causal.debounceFired&&causal.firstFrame>=causal.commitAt&&causal.secondFrame>=causal.firstFrame);
+  assert.deepEqual(causal.commitIds,causal.expected);assert.deepEqual(causal.paintIds,causal.expected);
+  assert.ok(Math.abs(causal.origin+causal.keyStamp-(started+dispatchCadence.at(-1).actualMs))<=25,'CDP send epoch and trusted browser timestamp must agree within 25ms');
+  console.log('CAUSAL_RESULT_TIMELINE '+JSON.stringify({causal,started,lastDispatch,predicateAt,lastGesture:dispatchCadence.at(-1),keyToCommit:causal.commitAt-causal.keyStamp,keyToTwoFrames:causal.secondFrame-causal.keyStamp,oldResultLatency:resultLatency}));
+ }
  const samples=await page.evaluate(()=>window.samples);
  assert.equal(samples.map(e=>e.key).join(''),query);assert.equal(samples.length,17);assert.ok(samples.every(e=>Number.isFinite(e.inputToPaint)));
  const stats=await page.evaluate(()=>({noopHits:window.__noopHits||0,stagedHits:window.__stagedHits||0,mounts:window.__mounts,focus:document.activeElement?.id,originalInputConnected:window.__burstOriginal.isConnected}));
