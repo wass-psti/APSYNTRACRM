@@ -1,0 +1,50 @@
+name: Disposable Board Import Rust XLSX pilot
+on:
+  push:
+    branches: ['experiment/cp-crm-backend-rust-01b-xlsx']
+    paths:
+      - 'experiments/board-import-rust/**'
+      - '.github/workflows/cp-crm-backend-rust-01b-pilot.yml'
+permissions:
+  contents: read
+concurrency:
+  group: disposable-board-import-rust-pilot
+  cancel-in-progress: true
+jobs:
+  benchmark:
+    if: github.ref == 'refs/heads/experiment/cp-crm-backend-rust-01b-xlsx'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: experiments/board-import-rust
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify original source and toolchain
+        run: |
+          git hash-object ../../frontend/board/import/import-parse.js ../../frontend/board/import/import-limits.js ../../frontend/excel-date-normalization.js
+          test "$(git hash-object ../../frontend/board/import/import-parse.js)" = 1e513d6b74612c4fcd414e6b1fbaa6353f0c244e
+          test "$(git hash-object ../../frontend/board/import/import-limits.js)" = 3c16bb5f75570ae23187f6a5a44816b622eea31b
+          test "$(git hash-object ../../frontend/excel-date-normalization.js)" = 0fbbd59cb55b89e566a606d1b3ea09fac0263826
+          rustc --version
+          cargo --version
+          node --version
+          google-chrome --version
+          lscpu | grep -E '^CPU\(s\):|Model name' || true
+      - name: Generate synthetic fixtures
+        run: python3 fixtures.py
+      - name: Resolve and build isolated native Rust experiment
+        run: |
+          cargo generate-lockfile
+          sha256sum Cargo.lock
+          cargo test --locked
+          cargo build --release --locked
+      - name: Install pinned browser harness
+        run: npm install --no-save --ignore-scripts --no-audit --no-fund --prefix . playwright@1.56.1
+      - name: Measure extraction and enforce exact fixture parity
+        run: |
+          export CHROME_BIN="$(command -v google-chrome)"
+          test -n "$CHROME_BIN"
+          node benchmark.mjs
