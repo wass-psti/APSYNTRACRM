@@ -6,7 +6,7 @@ import {readFile} from 'node:fs/promises';
 import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
-import {longText,phase,benchmark,verifyMatchModes,buildWithSignedWriter} from './match-index/index-acceptance.mjs';
+import {longText,phase,positionPhase,benchmark,verifyMatchModes,buildWithSignedWriter} from './match-index/index-acceptance.mjs';
 assert.equal(process.env.GITHUB_ACTIONS,'true','Disposable CI required');
 const status=JSON.parse(await readFile(process.argv[2],'utf8'));
 const local=v=>{const url=new URL(v);assert.ok(['127.0.0.1','localhost'].includes(url.hostname));return url;};
@@ -711,12 +711,16 @@ try{
  await verifyBoardStorageDependencyCatalog();
  const indexCtx={db,contend,sql,first,actor,rpc,expect,dir:resolve(dir,'match-index')};
  await benchmark(indexCtx);
- const baselineOld=await verifyMatchModes(indexCtx,'baseline-original');
- await buildWithSignedWriter(indexCtx,baselineOld.probe);
+ const baselineOld=await verifyMatchModes(indexCtx,'baseline-original',{reproduceExtendedPositionBug:true});
+ await positionPhase(indexCtx);
+ const baselineFixed=await verifyMatchModes(indexCtx,'baseline-position-fixed');
+ assert.deepEqual(baselineFixed.summaries,baselineOld.summaries,'Position correction changed unaffected matching or final row reconciliation');
+ await buildWithSignedWriter(indexCtx,baselineFixed.probe);
  await phase(indexCtx,'patch');
  const baselineNew=await verifyMatchModes(indexCtx,'baseline-digest');
- assert.deepEqual(baselineNew.summaries,baselineOld.summaries,'Baseline signed matching changed');
- await phase(indexCtx,'rollback'); // restore exact registered writers before original attachment candidate
+ assert.deepEqual(baselineNew.summaries,baselineFixed.summaries,'Baseline signed matching changed');
+ await phase(indexCtx,'rollback'); // safe index rollback with fixed position semantics
+ await positionPhase(indexCtx,true); // restore both exact registered writers ONLY before unchanged disposable attachment candidate
  const priorAcl=await aclSnapshot(), priorBodies=await unchangedBodies();
  const deadlocksBefore=await dbDeadlocks();
  const candidate=await readFile(resolve(dir,'candidate-lock-review.sql'));
@@ -1015,14 +1019,17 @@ try{
  assert.equal(await first('select value from public.work_board_item_values where item_id=$1 and column_id=$2',[row3.itemId,longColumn]),undefined);
  assert.equal(Number(await before(row3)),tooLargeBefore);
  console.log('GENUINE_ORIGINAL_INDEX_54000_REPRODUCED files=50 longText=5000');
- const attachmentOld=await verifyMatchModes(indexCtx,'attachment-original');
+ const attachmentOld=await verifyMatchModes(indexCtx,'attachment-original',{reproduceExtendedPositionBug:true});
+ await positionPhase(indexCtx);
+ const attachmentFixed=await verifyMatchModes(indexCtx,'attachment-position-fixed');
+ assert.deepEqual(attachmentFixed.summaries,attachmentOld.summaries,'Attachment position correction changed unaffected matching');
  await phase(indexCtx,'patch');await phase(indexCtx,'retire');
  await sql("set lock_timeout='5s'");await sql("set statement_timeout='90s'");
  try{await phase(indexCtx,'drop');}finally{await sql('reset lock_timeout');await sql('reset statement_timeout');}
  assert.equal((await first("select to_regclass('public.work_board_item_values_match_text_idx') is null gone")).gone,true);
  const attachmentNew=await verifyMatchModes(indexCtx,'attachment-digest');
- assert.deepEqual(attachmentNew.summaries,attachmentOld.summaries,'Attachment signed matching changed');
- assert.deepEqual(attachmentNew.summaries,baselineOld.summaries,'Receipt extension changed ordinary matching');
+ assert.deepEqual(attachmentNew.summaries,attachmentFixed.summaries,'Attachment signed matching changed');
+ assert.deepEqual(attachmentNew.summaries,baselineFixed.summaries,'Receipt extension changed ordinary matching');
  const boundaryReceipt=expect(await rpc(owner,'wm_spreadsheet_attachment_save_v1',saveArgs(row3,many)));
  assert.equal(boundaryReceipt.files.length,50);
  assert.equal(boundaryReceipt.files.find(f=>f.id===boundary.id).size,20971520);
@@ -1036,7 +1043,7 @@ try{
  console.log('GENUINE_BOUNDED_INDEX_50_FILES_AND_MAX_LONG_TEXT_PASS');
  await phase(indexCtx,'rollback'); // safe functional rollback; digest index remains, never restore dangerous old index
  const rollbackMatch=await verifyMatchModes(indexCtx,'safe-rollback');
- assert.deepEqual(rollbackMatch.summaries,attachmentOld.summaries,'Safe rollback ordinary matching changed');
+ assert.deepEqual(rollbackMatch.summaries,attachmentFixed.summaries,'Safe rollback ordinary matching changed');
  assert.deepEqual(expect(await rpc(owner,'wm_spreadsheet_attachment_save_v1',saveArgs(row3,many))),boundaryReceipt);
  assert.equal((await first('select value from public.work_board_item_values where item_id=$1 and column_id=$2',[row3.itemId,longColumn])).value,longText);
  assert.equal(Number(await before(row3)),tooLargeBefore+2);
