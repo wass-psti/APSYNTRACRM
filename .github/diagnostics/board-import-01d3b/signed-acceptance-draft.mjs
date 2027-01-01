@@ -1275,6 +1275,12 @@ const dir=process.env.BOARD_IMPORT_DRAFT_DIR;
 assert.ok(dir);
 await db.connect();await contend.connect();
 try{
+ // Validate the existing local administration/logging path and immediately
+ // restore it before any 66-source forward replay, expensive benchmark or
+ // candidate installation. The historical Stage-G stack already exists.
+ const logPreflight=await createRetryLogObserver(sql);
+ await logPreflight.restore();
+ console.log('DISPOSABLE_LOG_PRE_FORWARD_REPLAY_PASS');
  const manifest=JSON.parse(await readFile(resolve(dir,'forward-replay-proposed.json'),'utf8'));
  for(const [file,hash] of Object.entries(manifest)){
   const bytes=await readFile(file);assert.equal(sha(bytes),hash,file+' source bytes changed');

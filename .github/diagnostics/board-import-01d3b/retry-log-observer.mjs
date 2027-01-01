@@ -65,6 +65,7 @@ function selfTest(){
  const run=items=>assertConflictLog(windowRecords([start,...items,end].join('\n'),b,e));
  assert.equal(run([call,failure,statement]).sqlInvocations,1);
  assert.equal(run([call,failure]).serverErrors,1);
+ assert.equal(assertConflictLog(windowRecords([call,failure,start,call,failure,end,call,failure].join('\n'),b,e)).sqlInvocations,1);
  assert.throws(()=>run([call,call,failure,statement]),/exactly once/);
  assert.throws(()=>run([call,failure,failure,statement]),/one PostgreSQL PT409/);
  assert.throws(()=>run([call,'BIMP[222][PostgREST] ERROR:  40001: retry',failure,statement]),/Retryable/);
@@ -75,20 +76,43 @@ function selfTest(){
  assert.throws(()=>windowRecords([start,start,call,failure,end].join('\n'),b,e),/begin log marker/);
  assert.throws(()=>windowRecords([call,failure,end].join('\n'),b,e),/begin log marker/);
  assert.throws(()=>windowRecords([start,call,failure].join('\n'),b,e),/end log marker/);
+ assert.throws(()=>windowRecords([start,call,failure,end,end].join('\n'),b,e),/end log marker/);
  assert.throws(()=>run([call,failure,statement.replace('wm_spreadsheet_attachment_save_v1','different_rpc')]),/Error statement/);
- console.log('RETRY_LOG_OBSERVER_SELF_TEST_PASS cases=13');
+ console.log('RETRY_LOG_OBSERVER_SELF_TEST_PASS cases=15');
 }
 export async function createRetryLogObserver(sql){
  assert.equal(process.env.GITHUB_ACTIONS,'true','Disposable CI required');
- assert.equal((await sql("select current_setting('server_version_num')::integer/10000 major")).rows[0].major,17,'Disposable PG17 required');
- const inspected=spawnSync('docker',['inspect','--format','{{.Name}} {{.State.Running}}',container],{encoding:'utf8',timeout:5000});
+ // The repository's established Project Leads full-replay uses this exact
+ // local container administrative route for ALTER SYSTEM (run 53141198443).
+ // postgres remains ordinary non-superuser; never grant it an extra right.
+ const inspected=spawnSync('docker',['inspect','--format','{{.Name}} {{.State.Running}} {{.Config.Image}}',container],{encoding:'utf8',timeout:5000});
  assert.equal(inspected.status,0,'Exact disposable container unavailable');
- assert.equal(inspected.stdout.trim(),'/'+container+' true','Wrong disposable container');
- const old=(await sql('select name,setting,sourcefile from pg_settings where name=any($1::text[])',[Object.keys(settings)])).rows;
- assert.equal(old.length,Object.keys(settings).length);
+ assert.match(inspected.stdout.trim(),/^\/supabase_db_cp-tt-crm-02a8-replay true (?:[^\s]+\/)?supabase\/postgres:17\.11\.0\.004$/,'Wrong disposable container or image');
+ const admin=query=>{
+  // Exact pre-existing local Unix-socket connection. No password prompt,
+  // credential inspection, setting of roles, or network endpoint.
+  const result=spawnSync('docker',['exec',container,'psql','-X','-w','-U','supabase_admin','-d','postgres','-v','ON_ERROR_STOP=1','-Atqc',query],{encoding:'utf8',timeout:10000,maxBuffer:1024*1024});
+  assert.equal(result.status,0,'Exact disposable admin operation failed');
+  return result.stdout.trim();
+ };
+ const identitySql=`select jsonb_build_object('role',current_user,'superuser',(select rolsuper from pg_roles where rolname=current_user),
+  'socket_local',inet_server_addr() is null,'db',current_database(),'postmaster',extract(epoch from pg_postmaster_start_time())::text,
+  'version',current_setting('server_version_num'),'canAlterLogging',has_parameter_privilege(current_user,'log_line_prefix','ALTER SYSTEM')) identity`;
+ const ordinary=(await sql(identitySql)).rows[0].identity;
+ const privileged=JSON.parse(admin(identitySql));
+ assert.equal(ordinary.role,'postgres');assert.equal(ordinary.superuser,false);assert.equal(ordinary.canAlterLogging,false);
+ assert.equal(privileged.role,'supabase_admin');assert.equal(privileged.superuser,true);assert.equal(privileged.canAlterLogging,true);
+ assert.equal(privileged.socket_local,true);assert.equal(privileged.db,'postgres');assert.equal(privileged.db,ordinary.db);
+ assert.equal(privileged.postmaster,ordinary.postmaster,'Ordinary and admin connections must be same disposable postmaster');
+ assert.equal(privileged.version,ordinary.version);assert.ok(privileged.version.startsWith('17'));
+ const readSettings=()=>JSON.parse(admin("select coalesce(jsonb_agg(jsonb_build_object('name',name,'setting',setting,'source',source,'sourcefile',sourcefile) order by name),'[]'::jsonb) from pg_settings where name in ("+Object.keys(settings).map(literal).join(',')+")"));
+ const old=readSettings();assert.equal(old.length,Object.keys(settings).length);
+ const routing=JSON.parse(admin("select jsonb_build_object('logging_collector',current_setting('logging_collector'),'log_destination',current_setting('log_destination'))"));
+ assert.equal(routing.logging_collector,'off','Disposable Docker stderr logging required; logging collector is active');
+ assert.ok(routing.log_destination.split(',').map(s=>s.trim()).includes('stderr'),'Disposable stderr logging destination missing');
  const changed=[];
  const reload=async values=>{
-  assert.equal((await sql('select pg_reload_conf() ok')).rows[0].ok,true);
+  assert.equal(admin('SELECT pg_reload_conf()'),'t');
   for(let attempt=0;attempt<40;attempt++){
    const current=(await sql('select name,setting from pg_settings where name=any($1::text[])',[Object.keys(values)])).rows;
    if(current.every(r=>r.setting===values[r.name])&&current.length===Object.keys(values).length)return;
@@ -97,17 +121,33 @@ export async function createRetryLogObserver(sql){
   assert.fail('Disposable log settings not observed after reload');
  };
  const restore=async()=>{
-  // Restore the exact prior auto.conf override or remove our temporary override.
-  // Always perform restoration before the held transaction is released.
+  // Restore exact prior auto.conf overrides (or remove only our new ones).
   if(!changed.length)return;
   const expected={};
   for(const row of old.filter(row=>changed.includes(row.name))){
-   if(row.sourcefile?.endsWith('/postgresql.auto.conf'))await sql('ALTER SYSTEM SET '+row.name+' = '+literal(row.setting));
-   else await sql('ALTER SYSTEM RESET '+row.name);
+   if(row.sourcefile?.endsWith('/postgresql.auto.conf'))admin('ALTER SYSTEM SET '+row.name+' = '+literal(row.setting));
+   else admin('ALTER SYSTEM RESET '+row.name);
    expected[row.name]=row.setting;
   }
-  await reload(expected);changed.length=0;
+  await reload(expected);
+  assert.deepEqual(readSettings(),old,'Disposable logging source/value restoration differs');
+  changed.length=0;
+  console.log('DISPOSABLE_LOG_SETTINGS_RESTORED_PASS');
  };
+ const defaultSentinel='BIMP_DEFAULT_SENTINEL_'+randomUUID().replaceAll('-','');
+ const defaultSince=new Date(Date.now()-2000).toISOString();
+ try{await sql("DO $bimp$ BEGIN RAISE EXCEPTION "+literal(defaultSentinel)+" USING ERRCODE='PT409'; END $bimp$;");assert.fail('Expected default PostgreSQL PT409 sentinel');}
+ catch(e){assert.equal(e.code,'PT409','Default sentinel did not raise PostgreSQL PT409');}
+ let defaultErrors=[];
+ for(let attempt=0;attempt<10;attempt++){
+  defaultErrors=logs(container,defaultSince).split(/\r?\n/).filter(line=>/ERROR:\s*/.test(line)&&line.includes(defaultSentinel));
+  if(defaultErrors.length)break;
+  await wait(50);
+ }
+ assert.ok(defaultErrors.length<=1,'Default sentinel error duplicated');
+ const defaultExact=old.every(row=>row.setting===settings[row.name]);
+ console.log('DISPOSABLE_DEFAULT_LOG_PREFLIGHT',JSON.stringify({ordinaryNonSuperuser:true,ordinaryAlterDenied:true,adminSocketLocal:true,samePostmaster:true,adminExistingSuperuser:true,defaultErrorCount:defaultErrors.length,defaultSqlstate:defaultErrors.some(line=>/\bPT409\b/.test(line)),defaultExactLogging:defaultExact,defaultStatementMode:old.find(row=>row.name==='log_statement').setting,defaultErrorVerbosity:old.find(row=>row.name==='log_error_verbosity').setting,loggingCollector:routing.logging_collector,logDestination:routing.log_destination}));
+ if(defaultExact)assert.equal(defaultErrors.length,1,'Exact default logging failed sentinel');
  const mark=async name=>{assert.match(name,/^BIMP_(?:BEGIN|END)_[0-9a-f]+$/);await sql("DO $bimp$ BEGIN RAISE LOG "+literal(name)+"; END $bimp$;");};
  const start=async()=>{
   const suffix=randomUUID().replaceAll('-',''),begin='BIMP_BEGIN_'+suffix,end='BIMP_END_'+suffix;
@@ -125,8 +165,8 @@ export async function createRetryLogObserver(sql){
   assert.fail('Disposable end marker not captured in bounded log cursor');
  };
  try{
-  for(const [key,value] of Object.entries(settings)){await sql('ALTER SYSTEM SET '+key+' = '+literal(value));changed.push(key);}
-  await reload(settings);
+  for(const [key,value] of Object.entries(settings)){const prior=old.find(row=>row.name===key);if(prior.setting!==value){assert.notEqual(prior.source,'command line','Disposable startup overrides logging setting '+key);admin('ALTER SYSTEM SET '+key+' = '+literal(value));changed.push(key);}}
+  if(changed.length)await reload(settings);
   // Exact real PostgreSQL logging preflight: prove the ERROR/SQLSTATE once,
   // using only a disposable synthetic marker (never print the raw log).
   const sentinel='BIMP_SENTINEL_'+randomUUID().replaceAll('-',''),w=await start();
