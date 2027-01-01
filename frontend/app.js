@@ -19040,7 +19040,7 @@ async function action(name,button){
    state.board.board.created_by===creatorId;
   if(!current()||await db.allowed(boardId,'view')!==true||!current())break;
   const {creatorProfileModel}=await import('./board/presentation/creator-profile.js');
-  const {mountBoardPersonalProfile}=await import('./board/presentation/board-personal-profile.js?v=19');
+  const {mountBoardPersonalProfile}=await import('./board/presentation/board-personal-profile.js?v=20');
   if(!current())break;
   const people=normalizeBoardPeople(state.board,{boardId,workspaceId,context:state.context,actorId:userId});
   const profile=creatorProfileModel(state.board,people,state.context);if(!profile)break;
@@ -19075,6 +19075,7 @@ async function action(name,button){
     details:profileDetailsApi(userId,workspaceId,authorized),
     notifications:{
      mentions:profileMentionPreferencesApi(userId,workspaceId,authorized),
+     email:{read:()=>call('apsyntra_own_board_email_preferences_v1',{p_workspace_id:workspaceId},true),save:(revision,events)=>call('apsyntra_own_board_email_preferences_set_v1',{p_workspace_id:workspaceId,p_expected_revision:revision,p_events:events})},
      desktop:{
       read:()=>call('apsyntra_own_board_desktop_preferences_v1',{p_workspace_id:workspaceId},true),
       save:(revision,enabled)=>call('apsyntra_own_board_desktop_preferences_set_v1',{p_workspace_id:workspaceId,p_expected_revision:revision,p_enabled:enabled})
