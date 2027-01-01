@@ -1,8 +1,8 @@
-name: CP-CRM-PERF-02D.7 narrowed-group full-app screen
+name: CP-CRM-PERF-02D.8 narrowed-group phase attribution
 on:
   push:
     branches: [diagnostic/cp-crm-perf-02c7-aa-20270101]
-    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02c6-stable-baseline.mjs', 'scripts/cp-crm-02d7-narrowing.patch', 'scripts/cp-crm-02d7-narrowing-summary.py']
+    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02c6-stable-baseline.mjs', 'scripts/cp-crm-02d8-phase-summary.py']
 permissions:
   contents: read
 jobs:
@@ -29,7 +29,7 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npx --no-install playwright install --with-deps --only-shell chromium
           test "$(git rev-parse HEAD)" = 96770ac4e085be629144c8465fe48bf8b6333f8b
-          cp ../diagnostic/scripts/cp-crm-02c6-stable-baseline.mjs ../diagnostic/scripts/cp-crm-02d7-narrowing-summary.py scripts/
+          cp ../diagnostic/scripts/cp-crm-02c6-stable-baseline.mjs ../diagnostic/scripts/cp-crm-02d8-phase-summary.py scripts/
           node --check scripts/cp-crm-02c6-stable-baseline.mjs
       - name: Build exact reviewed two-file candidate in disposable fixture
         id: build
@@ -52,101 +52,79 @@ jobs:
           test "$(sha256sum frontend/app.js | cut -d' ' -f1)" = 3aed8db6949f4f345ae9e7aa5bb785c865c92afe0c575c74960e6b6ccb20793b
           test "$(sha256sum frontend/board/presentation/window.js | cut -d' ' -f1)" = eeed7b36db5c52dfee3015a388212167a98ce19ffc5b74aa233a24c7e1e11fbb
           sha256sum frontend/app.js frontend/board/presentation/window.js "$RUNNER_TEMP/board-narrow-candidate.mjs" "$RUNNER_TEMP/board-narrow-window.mjs" ../diagnostic/scripts/cp-crm-02d7-narrowing.patch > artifacts/source-hashes.txt
-      - name: Independent actual narrow transitions, native rails and malformed receipt fallback
-        id: functional
+      - name: Fresh native-only entry Clear and vertical scroll controls
+        id: controls
         working-directory: fixture
         run: |
           set -euo pipefail
-          mkdir -p artifacts/functional
+          mkdir -p artifacts/native
           export REVISION=$(git rev-parse HEAD)
           fail=0
-          record() {
-            local log="$1"; shift
+          for pair in 1 2; do
+            for width in 1440 390; do
+              if [ "$pair-$width" = 1-1440 ] || [ "$pair-$width" = 2-390 ]; then arms='baseline candidate'; else arms='candidate baseline'; fi
+              for arm in $arms; do
+                log="artifacts/native/138-$width-pair$pair-$arm.log"
+                { date -u +%FT%TZ; cat /proc/loadavg /proc/stat /proc/pressure/cpu; } > "$log.host-before"
+                set +e
+                if [ "$arm" = candidate ]; then
+                  PERF_APP_SOURCE="$RUNNER_TEMP/board-narrow-candidate.mjs" PERF_WINDOW_SOURCE="$RUNNER_TEMP/board-narrow-window.mjs" NATIVE_CONTROL=1 TOTAL=138 WIDTH=$width RUN=native-$pair node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
+                else
+                  NATIVE_CONTROL=1 TOTAL=138 WIDTH=$width RUN=native-$pair node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
+                fi
+                status=$?
+                set -e
+                { date -u +%FT%TZ; cat /proc/loadavg /proc/stat /proc/pressure/cpu; } > "$log.host-after"
+                printf '%s\t%s\n' "$log" "$status" >> artifacts/native/status.tsv
+                if [ "$status" -ne 0 ]; then fail=1; echo "::error::$log failed with exit $status"; fi
+                for mark in 'NATIVE_ONLY_CONTROL ' 'BOARD_TEAM_LAYOUT_MOUNT_PASS ' 'ALL_RPC_TIMELINE '; do
+                  if ! grep -q "^$mark" "$log"; then
+                    printf '%s#%s\t1\n' "$log" "$mark" >> artifacts/native/status.tsv
+                    fail=1; echo "::error::$log missing $mark"
+                  fi
+                done
+                sleep 2
+              done
+            done
+          done
+          test "$fail" = 0
+      - name: Two actual candidate changed-group phase traces
+        id: traces
+        if: always() && !cancelled() && steps.build.conclusion == 'success'
+        working-directory: fixture
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/phase
+          export REVISION=$(git rev-parse HEAD)
+          fail=0
+          for width in 390 1440; do
+            log="artifacts/phase/138-$width-candidate.log"
+            trace="artifacts/phase/138-$width-candidate.trace.json"
+            { date -u +%FT%TZ; cat /proc/loadavg /proc/stat /proc/pressure/cpu; } > "$log.host-before"
             set +e
-            "$@" > "$log" 2>&1
-            local status=$?
+            PERF_APP_SOURCE="$RUNNER_TEMP/board-narrow-candidate.mjs" PERF_WINDOW_SOURCE="$RUNNER_TEMP/board-narrow-window.mjs" NARROW_TIMING=1 CAUSAL_TIMING=1 NARROW_PHASE_TRACE=1 INTERMEDIATE_TRACE="$trace" TOTAL=138 WIDTH=$width RUN=phase-$width node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
+            status=$?
             set -e
-            printf '%s\t%s\n' "$log" "$status" >> artifacts/functional/status.tsv
+            { date -u +%FT%TZ; cat /proc/loadavg /proc/stat /proc/pressure/cpu; } > "$log.host-after"
+            printf '%s\t%s\n' "$log" "$status" >> artifacts/phase/status.tsv
             if [ "$status" -ne 0 ]; then fail=1; echo "::error::$log failed with exit $status"; fi
-          }
-          marker() {
-            local log="$1"; shift
-            for mark in "$@"; do
+            for mark in 'BOARD_TEAM_LAYOUT_MOUNT_PASS ' 'CAUSAL_RESULT_TIMELINE ' 'ACTUAL_BOARD_NOOP_SCREEN ' 'NARROW_TIMED_COMMITS ' 'INTERMEDIATE_TRACE_CAPTURED '; do
               if ! grep -q "^$mark" "$log"; then
-                printf '%s#%s\t1\n' "$log" "$mark" >> artifacts/functional/status.tsv
+                printf '%s#%s\t1\n' "$log" "$mark" >> artifacts/phase/status.tsv
                 fail=1; echo "::error::$log missing $mark"
               fi
             done
-          }
-          run_arm() {
-            local arm="$1"; shift
-            if [ "$arm" = candidate ]; then
-              env PERF_APP_SOURCE="$RUNNER_TEMP/board-narrow-candidate.mjs" PERF_WINDOW_SOURCE="$RUNNER_TEMP/board-narrow-window.mjs" "$@"
-            else
-              env -u PERF_APP_SOURCE -u PERF_WINDOW_SOURCE "$@"
-            fi
-          }
-          for width in 1440 390; do
-            if [ "$width" = 390 ]; then arms='candidate baseline'; else arms='baseline candidate'; fi
-            for arm in $arms; do
-              log="artifacts/functional/138-$width-$arm-narrow.log"
-              record "$log" run_arm "$arm" NARROW_QUALIFY=1 TOTAL=138 WIDTH=$width RUN=narrow node scripts/cp-crm-02c6-stable-baseline.mjs
-              marker "$log" 'NARROW_STAGE ' 'NARROW_CANONICAL ' 'NARROW_EDITOR_PASS ' 'NARROW_FALLBACK_PASS ' 'NARROW_ROUTE_PASS ' 'BOARD_TEAM_LAYOUT_MOUNT_PASS '
-              rail="artifacts/functional/138-$width-$arm-rail.log"
-              record "$rail" run_arm "$arm" PREFLIGHT=1 TOTAL=138 WIDTH=$width RUN=rail node scripts/cp-crm-02c6-stable-baseline.mjs
-              marker "$rail" 'COUNT_SELECTION_ACCEPTANCE ' 'TRUSTED_RAIL_ACCEPTANCE ' 'BOARD_TEAM_LAYOUT_MOUNT_PASS '
-            done
-          done
-          for arm in baseline candidate; do
-            log="artifacts/functional/$arm-invalid-first.log"
-            record "$log" run_arm "$arm" RECEIPTS=malformed-first TOTAL=138 WIDTH=1440 RUN=retry node scripts/cp-crm-02c6-stable-baseline.mjs
-            marker "$log" FAILED_RECEIPT_LEGACY_RETRY_PASS 'BOARD_TEAM_LAYOUT_MOUNT_PASS '
           done
           test "$fail" = 0
-      - name: Independent targeted 138-row trusted timing pairs
-        id: timing
+      - name: Attribute exact phase and main-thread ownership (no release certification)
         if: always() && !cancelled() && steps.build.conclusion == 'success'
         working-directory: fixture
-        run: |
-          set -euo pipefail
-          mkdir -p artifacts/timing
-          export REVISION=$(git rev-parse HEAD)
-          fail=0
-          for width in 1440 390; do
-            if [ "$width" = 390 ]; then arms='candidate baseline'; else arms='baseline candidate'; fi
-            for arm in $arms; do
-              log="artifacts/timing/138-$width-$arm.log"
-              { date -u +%FT%TZ; cat /proc/loadavg /proc/stat /proc/pressure/cpu; } > "$log.host-before"
-              set +e
-              if [ "$arm" = candidate ]; then
-                PERF_APP_SOURCE="$RUNNER_TEMP/board-narrow-candidate.mjs" PERF_WINDOW_SOURCE="$RUNNER_TEMP/board-narrow-window.mjs" NARROW_TIMING=1 CAUSAL_TIMING=1 TOTAL=138 WIDTH=$width RUN=timing-candidate node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
-              else
-                NARROW_TIMING=1 CAUSAL_TIMING=1 TOTAL=138 WIDTH=$width RUN=timing-baseline node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
-              fi
-              status=$?
-              set -e
-              { date -u +%FT%TZ; cat /proc/loadavg /proc/stat /proc/pressure/cpu; } > "$log.host-after"
-              printf '%s\t%s\n' "$log" "$status" >> artifacts/timing/status.tsv
-              if [ "$status" -ne 0 ]; then fail=1; echo "::error::$log failed with exit $status"; fi
-              for mark in 'BOARD_TEAM_LAYOUT_MOUNT_PASS ' 'CAUSAL_RESULT_TIMELINE ' 'ACTUAL_BOARD_NOOP_SCREEN ' 'NARROW_TIMED_COMMITS '; do
-                if ! grep -q "^$mark" "$log"; then
-                  printf '%s#%s\t1\n' "$log" "$mark" >> artifacts/timing/status.tsv
-                  fail=1; echo "::error::$log missing $mark"
-                fi
-              done
-              sleep 2
-            done
-          done
-          test "$fail" = 0
-      - name: Exact cross-arm DOM/RPC and targeted timing verdict
-        if: always() && !cancelled() && steps.build.conclusion == 'success'
-        working-directory: fixture
-        run: python3 scripts/cp-crm-02d7-narrowing-summary.py artifacts
-      - name: Preserve all evidence (including failed lanes)
+        run: python3 scripts/cp-crm-02d8-phase-summary.py artifacts
+      - name: Preserve all evidence including failures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: cp-crm-perf-02d7-narrowing-screen
+          name: cp-crm-perf-02d8-phase-attribution
           path: fixture/artifacts/
           if-no-files-found: warn
           retention-days: 7
