@@ -1,15 +1,15 @@
-name: CP-CRM-PERF-02D.10 exact style invalidation ownership
+name: CP-CRM-PERF-02D.11 retained-heading targeted full-app screen
 on:
   push:
     branches: [diagnostic/cp-crm-perf-02c7-aa-20270101]
-    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02c6-stable-baseline.mjs', 'scripts/cp-crm-02d10-style-summary.py']
+    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02c6-stable-baseline.mjs', 'scripts/cp-crm-02d11-heading.patch', 'scripts/cp-crm-02d11-heading-summary.py']
 permissions:
   contents: read
 jobs:
   diagnostic:
     if: github.ref == 'refs/heads/diagnostic/cp-crm-perf-02c7-aa-20270101'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -29,9 +29,9 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npx --no-install playwright install --with-deps --only-shell chromium
           test "$(git rev-parse HEAD)" = 96770ac4e085be629144c8465fe48bf8b6333f8b
-          cp ../diagnostic/scripts/cp-crm-02c6-stable-baseline.mjs ../diagnostic/scripts/cp-crm-02d10-style-summary.py scripts/
+          cp ../diagnostic/scripts/cp-crm-02c6-stable-baseline.mjs ../diagnostic/scripts/cp-crm-02d11-heading-summary.py scripts/
           node --check scripts/cp-crm-02c6-stable-baseline.mjs
-      - name: Build exact group and row candidates in disposable fixture
+      - name: Build exact group and heading candidates in disposable fixture
         id: build
         working-directory: fixture
         run: |
@@ -40,7 +40,7 @@ jobs:
           test "$(sha256sum frontend/app.js | cut -d' ' -f1)" = 3aed8db6949f4f345ae9e7aa5bb785c865c92afe0c575c74960e6b6ccb20793b
           test "$(sha256sum frontend/board/presentation/window.js | cut -d' ' -f1)" = eeed7b36db5c52dfee3015a388212167a98ce19ffc5b74aa233a24c7e1e11fbb
           test "$(sha256sum ../diagnostic/scripts/cp-crm-02d7-narrowing.patch | cut -d' ' -f1)" = f4d4bc36d00178dd44c7f85b2255fc6f4f3aa3772a82e5e249099c9edea74a71
-          test "$(sha256sum ../diagnostic/scripts/cp-crm-02d9-reuse.patch | cut -d' ' -f1)" = e25cb0000605bb0a429787377df0ac9398dc1d789c0b78e84ea39c124850a3e5
+          test "$(sha256sum ../diagnostic/scripts/cp-crm-02d11-heading.patch | cut -d' ' -f1)" = d6e0dda9de954a3f7e4e4af9f80e140bcfe7e152ee67c5159207211e89c44d01
           git apply --check ../diagnostic/scripts/cp-crm-02d7-narrowing.patch
           git apply ../diagnostic/scripts/cp-crm-02d7-narrowing.patch
           cp frontend/app.js "$RUNNER_TEMP/board-narrow-candidate.mjs"
@@ -48,60 +48,139 @@ jobs:
           test "$(sha256sum "$RUNNER_TEMP/board-narrow-candidate.mjs" | cut -d' ' -f1)" = 2c7ad927536da01e955ecc49a848c1c269026c4048b6b1afbf4bdf32748007ce
           test "$(sha256sum "$RUNNER_TEMP/board-narrow-window.mjs" | cut -d' ' -f1)" = fc05a0fe1608528b94ee2a37f0ef48fd4e57a35513d9edd46d86ab8ec408fcb7
           git restore --source=HEAD -- frontend/app.js frontend/board/presentation/window.js
-          git apply --check ../diagnostic/scripts/cp-crm-02d9-reuse.patch
-          git apply ../diagnostic/scripts/cp-crm-02d9-reuse.patch
-          cp frontend/app.js "$RUNNER_TEMP/board-reuse-candidate.mjs"
+          git apply --check ../diagnostic/scripts/cp-crm-02d11-heading.patch
+          git apply ../diagnostic/scripts/cp-crm-02d11-heading.patch
+          cp frontend/app.js "$RUNNER_TEMP/board-heading-candidate.mjs"
           cmp frontend/board/presentation/window.js "$RUNNER_TEMP/board-narrow-window.mjs"
-          test "$(sha256sum "$RUNNER_TEMP/board-reuse-candidate.mjs" | cut -d' ' -f1)" = e93dfcba1914c9fda84c278fd97f827b84f885f6aee0a845c7192ca3b8c04ad1
+          test "$(sha256sum "$RUNNER_TEMP/board-heading-candidate.mjs" | cut -d' ' -f1)" = e60afe7e94fa66ef9f2ae6cd09e30c77d34d0ebf50b1eac473ed8bdb3023b35e
           node --check "$RUNNER_TEMP/board-narrow-candidate.mjs"
-          node --check "$RUNNER_TEMP/board-reuse-candidate.mjs"
+          node --check "$RUNNER_TEMP/board-heading-candidate.mjs"
           node --check "$RUNNER_TEMP/board-narrow-window.mjs"
           git restore --source=HEAD -- frontend/app.js frontend/board/presentation/window.js
           test "$(sha256sum frontend/app.js | cut -d' ' -f1)" = 3aed8db6949f4f345ae9e7aa5bb785c865c92afe0c575c74960e6b6ccb20793b
           test "$(sha256sum frontend/board/presentation/window.js | cut -d' ' -f1)" = eeed7b36db5c52dfee3015a388212167a98ce19ffc5b74aa233a24c7e1e11fbb
-          sha256sum frontend/app.js frontend/board/presentation/window.js "$RUNNER_TEMP/board-narrow-candidate.mjs" "$RUNNER_TEMP/board-reuse-candidate.mjs" "$RUNNER_TEMP/board-narrow-window.mjs" ../diagnostic/scripts/cp-crm-02d7-narrowing.patch ../diagnostic/scripts/cp-crm-02d9-reuse.patch > artifacts/source-hashes.txt
+          sha256sum frontend/app.js frontend/board/presentation/window.js "$RUNNER_TEMP/board-narrow-candidate.mjs" "$RUNNER_TEMP/board-heading-candidate.mjs" "$RUNNER_TEMP/board-narrow-window.mjs" ../diagnostic/scripts/cp-crm-02d7-narrowing.patch ../diagnostic/scripts/cp-crm-02d11-heading.patch > artifacts/source-hashes.txt
           cat > "$RUNNER_TEMP/run-arm.sh" <<'EOF'
           run_arm() {
             local arm="$1"; shift
             case "$arm" in
-              row) env PERF_APP_SOURCE="$RUNNER_TEMP/board-reuse-candidate.mjs" PERF_WINDOW_SOURCE="$RUNNER_TEMP/board-narrow-window.mjs" ROW_REUSE_CANDIDATE=1 "$@";;
-              group) env -u ROW_REUSE_CANDIDATE PERF_APP_SOURCE="$RUNNER_TEMP/board-narrow-candidate.mjs" PERF_WINDOW_SOURCE="$RUNNER_TEMP/board-narrow-window.mjs" "$@";;
-              baseline) env -u ROW_REUSE_CANDIDATE -u PERF_APP_SOURCE -u PERF_WINDOW_SOURCE "$@";;
+              heading) env PERF_APP_SOURCE="$RUNNER_TEMP/board-heading-candidate.mjs" PERF_WINDOW_SOURCE="$RUNNER_TEMP/board-narrow-window.mjs" HEADING_CANDIDATE=1 "$@";;
+              group) env -u HEADING_CANDIDATE PERF_APP_SOURCE="$RUNNER_TEMP/board-narrow-candidate.mjs" PERF_WINDOW_SOURCE="$RUNNER_TEMP/board-narrow-window.mjs" "$@";;
+              baseline) env -u HEADING_CANDIDATE -u PERF_APP_SOURCE -u PERF_WINDOW_SOURCE "$@";;
               *) return 2;;
             esac
           }
           EOF
-
-      - name: Two phone-sized exact candidate style-invalidation traces
+      - name: Actual heading identity and canonical native controls (independent contexts)
+        id: functional
+        working-directory: fixture
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/run-arm.sh"
+          mkdir -p artifacts/functional
+          export REVISION=$(git rev-parse HEAD)
+          fail=0
+          record() {
+            local log="$1"; shift
+            set +e
+            "$@" > "$log" 2>&1
+            local status=$?
+            set -e
+            printf '%s\t%s\n' "$log" "$status" >> artifacts/functional/status.tsv
+            if [ "$status" -ne 0 ]; then fail=1; echo "::error::$log failed with exit $status"; fi
+          }
+          marker() {
+            local log="$1"; shift
+            for mark in "$@"; do
+              if ! grep -q "^$mark" "$log"; then
+                printf '%s#%s\t1\n' "$log" "$mark" >> artifacts/functional/status.tsv
+                fail=1; echo "::error::$log missing $mark"
+              fi
+            done
+          }
+          for width in 1440 390; do
+            if [ "$width" = 1440 ]; then arms='baseline group heading'; else arms='heading group baseline'; fi
+            for arm in $arms; do
+              log="artifacts/functional/138-$width-$arm-narrow.log"
+              record "$log" run_arm "$arm" NARROW_QUALIFY=1 TOTAL=138 WIDTH=$width RUN=narrow node scripts/cp-crm-02c6-stable-baseline.mjs
+              marker "$log" 'NARROW_STAGE ' 'NARROW_CANONICAL ' 'HEADING_REUSE_STAGE ' 'NARROW_EDITOR_PASS ' 'NARROW_FALLBACK_PASS ' 'NARROW_ROUTE_PASS ' 'HEADING_MENU_PASS ' 'HEADING_OPEN_FALLBACK_PASS ' 'HEADING_VIEWER_SCOPE_PASS ' 'HEADING_INITIAL ' 'BOARD_TEAM_LAYOUT_MOUNT_PASS '
+              if [ "$arm" = heading ]; then marker "$log" 'HEADING_REUSE_EXACT_PASS '; fi
+              rail="artifacts/functional/138-$width-$arm-rail.log"
+              record "$rail" run_arm "$arm" PREFLIGHT=1 TOTAL=138 WIDTH=$width RUN=rail node scripts/cp-crm-02c6-stable-baseline.mjs
+              marker "$rail" 'COUNT_SELECTION_ACCEPTANCE ' 'TRUSTED_RAIL_ACCEPTANCE ' 'BOARD_TEAM_LAYOUT_MOUNT_PASS '
+            done
+          done
+          for arm in baseline group heading; do
+            log="artifacts/functional/$arm-invalid-first.log"
+            record "$log" run_arm "$arm" RECEIPTS=malformed-first TOTAL=138 WIDTH=1440 RUN=retry node scripts/cp-crm-02c6-stable-baseline.mjs
+            marker "$log" FAILED_RECEIPT_LEGACY_RETRY_PASS 'BOARD_TEAM_LAYOUT_MOUNT_PASS '
+          done
+          test "$fail" = 0
+      - name: Targeted three-arm 138-row trusted timing screens
+        id: timing
+        if: always() && !cancelled() && steps.build.conclusion == 'success'
+        working-directory: fixture
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/run-arm.sh"
+          mkdir -p artifacts/timing
+          export REVISION=$(git rev-parse HEAD)
+          fail=0
+          for width in 1440 390; do
+            if [ "$width" = 1440 ]; then arms='baseline group heading'; else arms='heading group baseline'; fi
+            for arm in $arms; do
+              log="artifacts/timing/138-$width-$arm.log"
+              { date -u +%FT%TZ; cat /proc/loadavg /proc/stat /proc/pressure/cpu; } > "$log.host-before"
+              set +e
+              run_arm "$arm" NARROW_TIMING=1 CAUSAL_TIMING=1 TOTAL=138 WIDTH=$width RUN=timing-$arm node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
+              status=$?
+              set -e
+              { date -u +%FT%TZ; cat /proc/loadavg /proc/stat /proc/pressure/cpu; } > "$log.host-after"
+              printf '%s\t%s\n' "$log" "$status" >> artifacts/timing/status.tsv
+              if [ "$status" -ne 0 ]; then fail=1; echo "::error::$log failed with exit $status"; fi
+              for mark in 'BOARD_TEAM_LAYOUT_MOUNT_PASS ' 'CAUSAL_RESULT_TIMELINE ' 'ACTUAL_BOARD_NOOP_SCREEN ' 'NARROW_TIMED_COMMITS '; do
+                if ! grep -q "^$mark" "$log"; then printf '%s#%s\t1\n' "$log" "$mark" >> artifacts/timing/status.tsv; fail=1; echo "::error::$log missing $mark"; fi
+              done
+              sleep 2
+            done
+          done
+          test "$fail" = 0
+      - name: Paired phone style traces only if actual canonical heading retention verified
+        id: trace
+        if: always() && !cancelled() && steps.build.conclusion == 'success'
         working-directory: fixture
         run: |
           set -euo pipefail
           source "$RUNNER_TEMP/run-arm.sh"
           mkdir -p artifacts/trace
           export REVISION=$(git rev-parse HEAD)
+          if ! grep -q '^HEADING_REUSE_EXACT_PASS ' artifacts/functional/138-390-heading-narrow.log; then
+            echo 'No proven phone-sized canonical heading retention; trace intentionally held, no style claim.' | tee artifacts/trace/skipped.txt
+            exit 0
+          fi
           fail=0
-          for arm in group row; do
+          for arm in group heading; do
             log="artifacts/trace/138-390-$arm.log";trace="artifacts/trace/138-390-$arm.trace.json"
             set +e
-            run_arm "$arm" INTERMEDIATE_TRACE="$trace" STYLE_INVALIDATION_TRACE=1 NARROW_TIMING=1 CAUSAL_TIMING=1 TOTAL=138 WIDTH=390 RUN=style-$arm node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
+            run_arm "$arm" INTERMEDIATE_TRACE="$trace" STYLE_INVALIDATION_TRACE=1 NARROW_TIMING=1 CAUSAL_TIMING=1 TOTAL=138 WIDTH=390 RUN=trace-$arm node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
             status=$?
             set -e
             printf '%s\t%s\n' "$log" "$status" >> artifacts/trace/status.tsv
             if [ "$status" -ne 0 ]; then fail=1; echo "::error::$log failed with exit $status"; fi
-            for mark in 'BOARD_TEAM_LAYOUT_MOUNT_PASS ' 'CAUSAL_RESULT_TIMELINE ' 'ACTUAL_BOARD_NOOP_SCREEN ' 'NARROW_TIMED_COMMITS ' 'INTERMEDIATE_TRACE_CAPTURED ' 'ALL_RPC_TIMELINE '; do
+            for mark in 'BOARD_TEAM_LAYOUT_MOUNT_PASS ' 'CAUSAL_RESULT_TIMELINE ' 'ACTUAL_BOARD_NOOP_SCREEN ' 'NARROW_TIMED_COMMITS ' 'INTERMEDIATE_TRACE_CAPTURED '; do
               if ! grep -q "^$mark" "$log"; then printf '%s#%s\t1\n' "$log" "$mark" >> artifacts/trace/status.tsv; fail=1; echo "::error::$log missing $mark"; fi
             done
           done
           test "$fail" = 0
-      - name: Exact trace ownership and scope report (not release acceptance)
+      - name: Exact cross-arm canonical parity and strict targeted gates
         if: always() && !cancelled() && steps.build.conclusion == 'success'
         working-directory: fixture
-        run: python3 scripts/cp-crm-02d10-style-summary.py artifacts
+        run: python3 scripts/cp-crm-02d11-heading-summary.py artifacts
       - name: Preserve all evidence including failed lanes
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: cp-crm-perf-02d10-style-invalidation
+          name: cp-crm-perf-02d11-heading-screen
           path: fixture/artifacts/
           if-no-files-found: warn
           retention-days: 7

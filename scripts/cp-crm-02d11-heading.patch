@@ -1,0 +1,431 @@
+--- a/frontend/app.js
++++ b/frontend/app.js
+@@ -253,7 +253,7 @@
+ import {isQaBoardRecoveryInterfaceAllowed,canStartB4QaRecoveryDeletion,BoardColumnRecoveryClient,BoardColumnOperationalRecoveryClient,renderBoardColumnRecoveryList,explainColumnDeleteError} from './board/columns/column-recovery.js';
+ import {planBoardColumnRemoval} from './board/columns/column-removal-plan.js';
+ import {cmp02CreationConfig} from './board/inline/typed-cmp02.js';
+-import {resetBoardWindows,mountBoardWindows,filterBoardWindows,visibleBoardWindowIds} from './board/presentation/window.js';
++import {resetBoardWindows,mountBoardWindows,filterBoardWindows,visibleBoardWindowIds,prepareSoleBoardWindowRetirement,BOARD_WINDOW_THRESHOLD} from './board/presentation/window.js';
+ import {mountBoardPagination,renderBoardPagination} from './board/presentation/pagination-ui.js?v=cp-board-import-sync-01-20261115';
+ import {canManuallyEditBoard,genericBoardColumns,cellColumn,expectedCellValue,createBoardCellValueIndex,visibleValue,editableCellButton,renderInlineCellEditor,renderGroupAddRow,groupColumnSummaries,groupColumnSummaryMarkup,parseCellForm,configuredStatus,statusColorClass,readInlineDraft,inlineComparableValue,inlineDraftValue,inlineValuesEqual,inlineEditorProps} from './board/inline/inline-items.js?v=cp-board-fullcell-01-cp-board-rows-01';
+ import {canBulkEditBoard,BoardBulkClient} from './board/bulk/bulk02-client.js';
+@@ -4554,6 +4554,7 @@
+  const preparedGrid=moduleKey&&state.tab==='items'?
+   prepareBoardGrid(state.board,{primaryTitle,columnLabels,allowCustom}):null;
+  const renderValues=!moduleKey&&state.tab==='items'?createBoardCellValueIndex(state.board):null;
++ captureOrdinarySearchNoop({board:b,detail:state.board,moduleKey,teamDesign,filtering,groupingActive,shownGroups,groupedItems,ungroupedItems,searchable,groupingIndex,filterGroupMap,groupRender:{columns,layout,primaryTitle,columnLabels,primaryEditable,queryText,renderValues}});
+ 
+  const boardToolbarIcon=(kind)=>({
+   plus:'<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 4.25v11.5M4.25 10h11.5"/></svg>',
+@@ -4574,7 +4575,7 @@
+  const toolbarMarkup=''+
+   (state.edit&&state.tab==='items'&&canManuallyEditBoard(b,true)?'<div class="board-toolbar-split board-toolbar-primary-split"><button class="primary board-toolbar-primary-main" data-action="new-item"><span>'+e(toolbarPrimaryLabel)+'</span></button><details class="board-tool-menu board-new-menu" name="mb-board-toolbar"><summary class="board-toolbar-primary-caret" aria-label="'+e(toolbarPrimaryLabel)+' options">'+boardToolbarIcon('chevron')+'</summary><div class="board-tool-menu-panel"><button type="button" data-action="new-group"'+(boardWideGrouping?' disabled title="Clear Group by to add a group"':'')+'>'+toolbar71Icon('group')+'<span>New group of '+e(plural)+'</span></button><button type="button" data-action="board-import">'+toolbar71Icon('import')+'<span>Import '+e(plural)+'</span></button></div></details></div>':'')+
+   (enhancedSearch?renderColumnSearch(searchable,boardSearchKeys??searchable.map(c=>c.key),state.boardItemSearch):'<label class="search-wrap board-toolbar-search" data-aps-search-native><span class="board-toolbar-search-icon">'+boardToolbarIcon('search')+'</span><input id="search-board-items" class="search-input" aria-label="Search board items" placeholder="Search" value="'+e(state.boardItemSearch)+'" /></label>')+
+-  (enhancedSearch?'<details class="board-tool-menu board-tool-menu-split mb90-filter'+(filtering?' mb90-active':'')+'" name="mb-board-toolbar"><summary data-aps-board-tip="Filter board by anything"><span class="board-tool-summary-split"><span class="split-main"><span class="board-tool-icon">'+boardToolbarIcon('filter')+'</span><span>Filter'+(filtering?' / '+filterCount(boardFilters):'')+'</span></span><span class="split-caret" role="button" tabindex="0" aria-label="Advanced filters">'+boardToolbarIcon('chevron')+'</span></span></summary>'+renderFilterPanel({columns:boardFilterColumns,all:items,visible:[...groupedItems.values()].flat().concat(ungroupedItems),index:groupingIndex,groups:filterGroupMap,cfg:boardFilters,noun,plural,partial:state.board.pagination?.has_more===true||state.board.pagination?.loaded!==true,mode:boardFilterMode})+'</details>':'<details class="board-tool-menu board-tool-menu-split" name="mb-board-toolbar"><summary data-aps-board-tip="Filter board by anything"><span class="board-tool-summary-split"><span class="split-main"><span class="board-tool-icon">'+boardToolbarIcon('filter')+'</span><span>Filter</span></span><span class="split-caret">'+boardToolbarIcon('chevron')+'</span></span></summary><div class="board-tool-menu-panel"><label for="board-status-filter">Status</label><select id="board-status-filter" name="board-status-filter"><option value="">All statuses</option>'+toolbarStatusOptions+'</select></div></details>')+
++  (enhancedSearch?'<details class="board-tool-menu board-tool-menu-split mb90-filter'+(filtering?' mb90-active':'')+'" name="mb-board-toolbar"><summary data-aps-board-tip="Filter board by anything"><span class="board-tool-summary-split"><span class="split-main"><span class="board-tool-icon">'+boardToolbarIcon('filter')+'</span><span>Filter'+(filtering?' / '+filterCount(boardFilters):'')+'</span></span><span class="split-caret" role="button" tabindex="0" aria-label="Advanced filters">'+boardToolbarIcon('chevron')+'</span></span></summary>'+rememberOrdinarySearchFilter({columns:boardFilterColumns,all:items,visible:[...groupedItems.values()].flat().concat(ungroupedItems),index:groupingIndex,groups:filterGroupMap,cfg:boardFilters,noun,plural,partial:state.board.pagination?.has_more===true||state.board.pagination?.loaded!==true,mode:boardFilterMode})+'</details>':'<details class="board-tool-menu board-tool-menu-split" name="mb-board-toolbar"><summary data-aps-board-tip="Filter board by anything"><span class="board-tool-summary-split"><span class="split-main"><span class="board-tool-icon">'+boardToolbarIcon('filter')+'</span><span>Filter</span></span><span class="split-caret">'+boardToolbarIcon('chevron')+'</span></span></summary><div class="board-tool-menu-panel"><label for="board-status-filter">Status</label><select id="board-status-filter" name="board-status-filter"><option value="">All statuses</option>'+toolbarStatusOptions+'</select></div></details>')+
+   '<details class="board-tool-menu'+(teamDesign&&boardSortKey?' bv-tool-active':'')+'" name="mb-board-toolbar"><summary data-aps-board-tip="Sort board by any column"><span class="board-tool-summary-inner"><span class="board-tool-icon">'+boardToolbarIcon('sort')+'</span><span>Sort'+(teamDesign&&boardSortKey?' / '+boardSortRules.filter(rule=>rule.key).length:'')+'</span></span></summary>'+(enhancedSearch?renderSortPanel(searchable,ensureBoardSortRules()):'<div class="board-tool-menu-panel"><label for="board-sort-mode">Sort displayed rows</label><select id="board-sort-mode" name="board-sort-mode">'+toolbarSortOptions+'</select></div>')+'</details>'+
+   '';
+  const toolbarLabel=(kind,fallback)=>teamDesign?teamBoardToolbarLabel(kind):fallback;
+@@ -4649,7 +4650,7 @@
+  ${projectedGroups!==null?(projectedGroups.length?projectedGroups.map(group=>
+    '<div class="group-heading bv-group-heading" data-board-reference-tone="'+teamGroupTone(group.id)+'"><h3>'+e(group.empty?'Blank':group.title)+'</h3><small>'+
+    e(boardGroupCountLabel({count:group.rows.length,label:primaryTitle}))+'</small></div>'+groupRows(group.rows,state.edit,layout,group.id,primaryTitle,
+-    state.board,columnLabels,false,queryText,renderValues)).join(''):'<p role="status">No loaded items match these filters.</p>'):` ${noSearchResults?'<p role="status">No loaded items match these filters.</p>':displayGroups.length?displayGroups.map(g=>`${groupHeading(g,groupedItems.get(g.id)?.length||0,{columns,layout,items:groupedItems.get(g.id)||[]})}
++    state.board,columnLabels,false,queryText,renderValues)).join(''):'<p role="status">No loaded items match these filters.</p>'):` ${noSearchResults?'<p role="status">No loaded items match these filters.</p>':displayGroups.length?displayGroups.map(g=>rememberOrdinarySearchGroup(g,`${groupHeading(g,groupedItems.get(g.id)?.length||0,{columns,layout,items:groupedItems.get(g.id)||[]})}
+  ${boardGroupCollapsed(g.id,groupedItems.get(g.id)?.length||0)?'':(moduleKey==='timetracker'&&String(g.title||'').trim().toLowerCase()==='main group'?
+   renderTimeTrackerMainGroup({groupId:g.id,groupItems:groupedItems.get(g.id)||[],
+    boardColumns:state.board.columns||[],boardValues:state.board.values||[],
+@@ -4660,7 +4661,7 @@
+   moduleByBoardName(b.name)?boardGrid(state.board,{groupId:g.id,groupItems:groupedItems.get(g.id)||[],layout,primaryTitle,columnLabels,allowCustom,prepared:preparedGrid,selection:{enabled:true,selected:itemSelection.ids},primaryEditable,footer:renderGroupAddRow({groupId:g.id,domain:true}),summaries:{record:Number.isSafeInteger(g.total_item_count)?
+     (groupedItems.get(g.id).length+' loaded / '+g.total_item_count+' total'+
+      (g.archived_item_count>0?' · '+g.active_item_count+' active · '+g.archived_item_count+' archived':'')):
+-    groupedItems.get(g.id).length+(state.board.pagination?.has_more?' loaded':' records')}}):groupRows(groupedItems.get(g.id)||[],state.edit,layout,g.id,primaryTitle,state.board,columnLabels,primaryEditable,queryText,renderValues))}`).join(''):
++    groupedItems.get(g.id).length+(state.board.pagination?.has_more?' loaded':' records')}}):groupRows(groupedItems.get(g.id)||[],state.edit,layout,g.id,primaryTitle,state.board,columnLabels,primaryEditable,queryText,renderValues))}`)).join(''):
+  `<div class="panel">${empty('Your board is ready','Create a group to start adding and organizing items.',state.edit?'<button class="primary" data-action="new-group">＋ Add your first group</button>':'')}</div>`}
+  ${ungroupedItems.length?`<div class="group-heading"><h3>Ungrouped</h3></div>${moduleByBoardName(b.name)?boardGrid({...state.board,items:ungroupedItems},{layout,primaryTitle,columnLabels,allowCustom,prepared:preparedGrid,selection:{enabled:true,selected:itemSelection.ids},primaryEditable}):groupRows(ungroupedItems,state.edit,layout,'ungrouped',primaryTitle,state.board,columnLabels,primaryEditable,queryText,renderValues)}`:''}`}${state.tab==='items'&&state.edit&&!boardWideGrouping?'<button type="button" class="secondary board-add-group-bottom" data-action="new-group">'+essentialIcon('plus',16)+'Add new group</button>':''}
+  `}
+@@ -5605,13 +5606,13 @@
+ // The number of subitems inside each item, for the badge beside its name.
+ let boardSubitemCounts={scope:'',version:'',counts:new Map()};
+ function boardSubitemCount(itemId){return boardSubitemCounts.scope===boardViewsScope()?boardSubitemCounts.counts.get(itemId)||0:0;}
+-function paintBoardSubitemCounts(){
+- for(const badge of root.querySelectorAll('[data-r135-count]')){
++function paintBoardSubitemCounts(target=root){
++ for(const badge of target.querySelectorAll('[data-r135-count]')){
+   const count=boardSubitemCount(badge.dataset.r135Count);
+   if(badge.textContent!==String(count))badge.textContent=String(count);
+   badge.hidden=!count;badge.setAttribute('aria-label',count+' subitem'+(count===1?'':'s'));
+  }
+- for(const label of root.querySelectorAll('[data-group-subitems]')){const text=groupSubitemsText(label.dataset.groupSubitems);if(label.textContent!==text)label.textContent=text;}
++ for(const label of target.querySelectorAll('[data-group-subitems]')){const text=groupSubitemsText(label.dataset.groupSubitems);if(label.textContent!==text)label.textContent=text;}
+ }
+ function groupSubitemsText(groupId){
+  const n=(state.board?.items||[]).reduce((sum,item)=>sum+(item.group_id===groupId&&!item.archived_at?boardSubitemCount(item.id):0),0);
+@@ -6026,6 +6027,280 @@
+ // retained row window. Let the input paint immediately and coalesce a burst
+ // of keystrokes into one projection of the latest signed board.
+ let boardSearchProjectionTimer=null;
++/** Ordinary-board search no-op only. Native Board rendering remains the
++ * fallback for changed projections, Clear, complex views, and unverified scope.
++ * No persisted cache, write, window registration or keyboard behavior changes. */
++let ordinarySearchNoopSnapshot=null;
++function ordinarySearchNoopViewSignature(){
++ return JSON.stringify([boardViewFilter,boardFilters,boardSortRules,boardGrouping,boardDisplay,
++  boardPinThrough,boardSearchKeys,[...itemSelection.ids],state.boardUi,activeBoardLayout()?.pref,BOARD_PHONE.matches]);
++}
++function ordinarySearchNoopDataSignature(detail){
++ const {items=[],values=[],groups=[],columns=[],members=[],pagination}=detail;
++ if(items.length>500||values.length>10000)return null;
++ return JSON.stringify([detail.board,items,values,groups,columns,members,pagination]);
++}
++function ordinarySearchNoopShape(groups,buckets,ungrouped,query){
++ const searching=!!String(query).trim(),visible=searching?groups.filter(g=>buckets.get(g.id)?.length):groups;
++ return JSON.stringify([visible.map(g=>{
++  const rows=buckets.get(g.id)||[];
++  return [g.id,boardGroupCollapsed(g.id,rows.length),rows.map(item=>item.id)];
++ }),ungrouped.map(item=>item.id),searching&&!visible.length&&!ungrouped.length]);
++}
++function captureOrdinarySearchNoop({board,detail,moduleKey,teamDesign,filtering,groupingActive,shownGroups,groupedItems,ungroupedItems,searchable,groupingIndex,filterGroupMap,groupRender}){
++ ordinarySearchNoopSnapshot=null;
++ try{
++ if(moduleKey||!teamDesign||isProtectedBoard(board)||state.tab!=='items'||filtering||groupingActive||
++  boardSortKey||boardSortRules.some(rule=>rule.key)||boardViewFilter.person||boardViewFilter.status||boardViewFilter.sort!=='board'||
++  !auth.isSignedIn||state.context?.user_id!==auth.userId||state.workspaceTransitionPending||!state.context?.workspace_id||
++  detail?.board?.id!==board.id||detail?.board?.workspace_id!==state.context.workspace_id||
++  shownGroups.length!==detail.groups?.length||shownGroups.some((g,i)=>g.id!==detail.groups[i].id))return;
++ const dataSignature=ordinarySearchNoopDataSignature(detail);if(dataSignature===null)return;
++ const query=String(state.boardItemSearch||''),keys=boardSearchKeys??searchable.map(c=>c.key);
++ ordinarySearchNoopSnapshot={detail,actor:auth.userId,workspace:state.context.workspace_id,boardId:board.id,route:routeSerial,
++  edit:state.edit,manage:state.boardManage,roleVerified:state.roleVerified,adminVerified:state.adminVerified,
++  dataSignature,viewSignature:ordinarySearchNoopViewSignature(),groups:shownGroups,keys:[...keys],searchable,
++  index:groupingIndex,filterCols:boardFilterColumns,filterGroupMap,query,groupRender,groupMarkup:new Map(),filterMarkup:null,
++  shape:ordinarySearchNoopShape(shownGroups,groupedItems,ungroupedItems,query)};
++ }catch{ordinarySearchNoopSnapshot=null;}
++}
++// Capture existing native markup, never a second render at initial entry.
++function rememberOrdinarySearchGroup(group,markup){
++ ordinarySearchNoopSnapshot?.groupMarkup.set(group.id,markup);
++ return markup;
++}
++function rememberOrdinarySearchFilter(args){
++ const markup=renderFilterPanel(args);
++ if(ordinarySearchNoopSnapshot)ordinarySearchNoopSnapshot.filterMarkup={args,markup};
++ return markup;
++}
++function replaceExactBoardMarkup(body,previous,next){
++ const at=body.indexOf(previous);
++ return at>=0&&body.indexOf(previous,at+previous.length)<0?
++  body.slice(0,at)+next+body.slice(at+previous.length):null;
++}
++// Narrowing changes the rendered count and sometimes the Select all/visible
++// label, not the expanded group's identity. A heading replacement can
++// invalidate the adjacent panel (including its entire descendant style tree).
++function prepareOrdinaryNarrowingHeading(live,oldNative,nextNative){
++ const parts=node=>{
++  if(!node?.matches('.group-heading[data-group-collapsed="false"]')||
++     node.querySelector('details[open],:popover-open,textarea,select,[contenteditable="true"],form'))return null;
++  const small=node.querySelectorAll(':scope > small'),menus=node.querySelectorAll(':scope > details.mb123-group-menu');
++  if(small.length!==1||menus.length!==1||small[0].childNodes.length!==2||
++     small[0].firstChild?.nodeType!==3||!small[0].lastChild?.matches?.('span[data-group-subitems]'))return null;
++  const menu=menus[0],trigger=menu.querySelector(':scope > summary'),list=menu.querySelector(':scope > .board-group-actions-list');
++  const selection=list?.querySelectorAll(':scope > button[data-action="group-select-visible"]');
++  const label=selection?.length===1?selection[0].querySelector(':scope > span'):null;
++  if(!trigger||!list||!label||label.childNodes.length!==1||label.firstChild?.nodeType!==3)return null;
++  return {count:small[0].firstChild,label:label.firstChild,menu,trigger,list,select:selection[0]};
++ };
++ const a=parts(oldNative),b=parts(nextNative),l=parts(live);
++ if(!a||!b||!l||!live.isConnected||a.count.nodeValue!==l.count.nodeValue||a.label.nodeValue!==l.label.nodeValue)return null;
++ // Check exact detached renderer output except the only two permitted text
++ // nodes. Never preserve stale action attributes, permission, title or state.
++ const changed=oldNative.cloneNode(true),c=parts(changed);
++ c.count.nodeValue=b.count.nodeValue;c.label.nodeValue=b.label.nodeValue;
++ if(!changed.isEqualNode(nextNative))return null;
++ const stripEnhancement=node=>{
++  const p=parts(node);
++  if(!p)return false;
++  // Only reverse the deterministic, closed action-menu enhancement on a
++  // detached clone. Each expected value is checked; unusual states fall back.
++  const {menu,trigger,list}=p;
++  if(!menu.classList.contains('aps-action-surface')||!list.classList.contains('aps-action-popover')||
++     !trigger.classList.contains('aps-ellipsis-trigger')||!trigger.querySelector('.aps-ellipsis-icon')||
++     !/^aps-action-menu-\d+$/.test(list.id)||trigger.id!==list.id+'-trigger'||
++     trigger.getAttribute('role')!=='button'||trigger.getAttribute('aria-expanded')!=='false'||
++     trigger.getAttribute('aria-haspopup')!=='menu'||trigger.getAttribute('aria-controls')!==list.id||
++     list.getAttribute('role')!=='menu'||list.getAttribute('aria-labelledby')!==trigger.id)return false;
++  menu.classList.remove('aps-action-surface');list.classList.remove('aps-action-popover');
++  trigger.classList.remove('aps-ellipsis-trigger');if(!trigger.getAttribute('class'))trigger.removeAttribute('class');
++  for(const key of ['id','role','aria-expanded','aria-haspopup','aria-controls'])trigger.removeAttribute(key);
++  for(const key of ['id','role','aria-labelledby'])list.removeAttribute(key);
++  const liveButtons=[...list.children].filter(x=>x.matches('button[data-action],a[href]'));
++  const canonicalButtons=[...a.list.children].filter(x=>x.matches('button[data-action],a[href]'));
++  if(liveButtons.length!==canonicalButtons.length)return false;
++  for(let i=0;i<liveButtons.length;i++){
++   const button=liveButtons[i],original=canonicalButtons[i];
++   if(button.getAttribute('role')!=='menuitem'||button.getAttribute('tabindex')!=='-1'||
++      button.disabled!==original.disabled||button.getAttribute('aria-disabled')!==original.getAttribute('aria-disabled'))return false;
++   button.removeAttribute('role');button.removeAttribute('tabindex');
++  }
++  return true;
++ };
++ const current=()=>{
++  if(!live.isConnected||!l.count.isConnected||!l.label.isConnected||
++     parts(live)?.count!==l.count||parts(live)?.label!==l.label||
++     l.count.nodeValue!==a.count.nodeValue||l.label.nodeValue!==a.label.nodeValue)return false;
++  const controls=node=>[...node.querySelectorAll('button,input,textarea,select,option')];
++  const real=controls(live),expected=controls(oldNative);
++  if(real.length!==expected.length||real.some((el,i)=>['value','checked','disabled','readOnly','selected','indeterminate'].some(key=>el[key]!==expected[i][key])))return false;
++  const clone=live.cloneNode(true);
++  return stripEnhancement(clone)&&clone.isEqualNode(oldNative);
++ };
++ if(!current())return null;
++ return {current,commit(){
++  if(l.count.nodeValue!==b.count.nodeValue)l.count.nodeValue=b.count.nodeValue;
++  if(l.label.nodeValue!==b.label.nodeValue)l.label.nodeValue=b.label.nodeValue;
++ }};
++}
++
++function prepareOneOrdinaryNarrowing(snapshot,buckets,nextShape,nextShell,input){
++ const query=String(state.boardItemSearch||'');
++ // Only one changed, same-order group below the current native window threshold.
++ // No expansion, grouping, removed groups, selected rows, partially loaded data,
++ // open Updates surface, or new global window registration.
++ if(itemSelection.size||state.board.pagination?.loaded!==true||state.board.pagination?.has_more||
++    boardUpdatesOpenItem||!snapshot.groupRender||!snapshot.filterMarkup||snapshot.filterMarkup.args.mode!==boardFilterMode)return null;
++ const countRecord=boardUpdateCounts.get(snapshot.detail);
++ if(!countRecord||countRecord.identity!==boardUpdatesIdentity(snapshot.detail)||
++    (snapshot.detail.items||[]).some(item=>!item.archived_at&&!countRecord.requested.has(item.id)))return null;
++ const [before,oldUngrouped,oldEmpty]=JSON.parse(snapshot.shape),[after,newUngrouped,newEmpty]=JSON.parse(nextShape);
++ if(oldUngrouped.length||newUngrouped.length||oldEmpty||newEmpty||before.length!==after.length)return null;
++ const changes=[];
++ for(let i=0;i<before.length;i++){
++  const [id,collapsed,oldIds]=before[i],[nextId,newCollapsed,newIds]=after[i];
++  if(id!==nextId||collapsed||newCollapsed||!newIds.length||newIds.length>oldIds.length||
++     new Set(oldIds).size!==oldIds.length||new Set(newIds).size!==newIds.length)return null;
++  let cursor=0;
++  for(const itemId of newIds){const at=oldIds.indexOf(itemId,cursor);if(at<0)return null;cursor=at+1;}
++  if(oldIds.length!==newIds.length)changes.push({id,oldIds,newIds});
++ }
++ if(changes.length!==1)return null;
++ const {id,oldIds,newIds}=changes[0];
++ if(newIds.length>=BOARD_WINDOW_THRESHOLD)return null;
++ const group=snapshot.groups.find(g=>g.id===id),rows=buckets.get(id),previous=snapshot.groupMarkup.get(id);
++ if(!group||!rows||!previous||rows.length!==newIds.length)return null;
++ const {columns,layout,primaryTitle,columnLabels,primaryEditable,queryText,renderValues}=snapshot.groupRender;
++ // Identical group markup and whitespace as boardPage; target <60 so native
++ // boardTable does not mutate the active window registry during preparation.
++ const fresh=groupHeading(group,rows.length,{columns,layout,items:rows})+"\n "+
++  groupRows(rows,state.edit,layout,id,primaryTitle,state.board,columnLabels,primaryEditable,queryText,renderValues);
++ const html=markup=>{const t=document.createElement('template');t.innerHTML=markup;return t.content;};
++ const oldNative=html(previous),nextNative=html(fresh);
++ const current=root.querySelectorAll('table[data-group-id="'+CSS.escape(id)+'"]');
++ if(oldNative.children.length!==2||nextNative.children.length!==2||current.length!==1)return null;
++ const table=current[0],panel=table.closest('.board-group-panel'),heading=panel?.previousElementSibling;
++ const oldTable=oldNative.querySelector('table'),nextTable=nextNative.querySelector('table'),nextHeading=nextNative.firstElementChild;
++ if(!heading?.matches('.group-heading[data-group-id="'+CSS.escape(id)+'"]')||!oldTable||!nextTable||
++    nextHeading?.dataset.groupId!==id||nextNative.lastElementChild?.querySelector('table')!==nextTable||
++    nextTable.hasAttribute('data-board-virtual')||nextTable.tBodies.length!==1||table.tBodies.length!==1)return null;
++ const equal=(a,b)=>!!a&&!!b&&a.outerHTML===b.outerHTML;
++ const oldAttrs=[...oldTable.attributes].filter(a=>!['data-board-virtual','aria-rowcount'].includes(a.name)).map(a=>[a.name,a.value]);
++ const nextAttrs=[...nextTable.attributes].map(a=>[a.name,a.value]);
++ if(JSON.stringify(oldAttrs)!==JSON.stringify(nextAttrs)||
++    table.getAttribute('width')!==oldTable.getAttribute('width')||
++    !equal(oldTable.tHead,nextTable.tHead)||!equal(oldTable.querySelector('colgroup'),nextTable.querySelector('colgroup'))||
++    !equal(oldTable.querySelector('.board-add-item-row'),nextTable.querySelector('.board-add-item-row')))return null;
++ const oldSummary=table.querySelector('.board-column-summaries'),nextSummary=nextTable.querySelector('.board-column-summaries');
++ if(!!oldSummary!==!!nextSummary)return null;
++ const ids=tb=>[...tb.querySelectorAll('tr[data-bulk-row]')].map(r=>r.dataset.bulkRow);
++ if(JSON.stringify(ids(nextTable.tBodies[0]))!==JSON.stringify(newIds))return null;
++ const virtual=table.hasAttribute('data-board-virtual');
++ if(virtual!==oldTable.hasAttribute('data-board-virtual'))return null;
++ const retire=virtual?prepareSoleBoardWindowRetirement(table,oldIds):null;
++ if(virtual&&!retire||!virtual&&(visibleBoardWindowIds(id)!==null||JSON.stringify(ids(table.tBodies[0]))!==JSON.stringify(oldIds)))return null;
++ // The native header and add-row remain mounted, preserving their enhancement
++ // and draft state. Use only scoped existing presentation paints on new nodes.
++ paintBoardSubitemCounts(nextNative);
++ paintStatusIndicators(statusIndicatorScope()?statusIndicators?.flags||null:null,nextTable.tBodies[0]);
++ const filterArgs={...snapshot.filterMarkup.args,visible:[...buckets.values()].flat()};
++ const filterMarkup=renderFilterPanel(filterArgs),oldFilter=html(snapshot.filterMarkup.markup),newFilter=html(filterMarkup);
++ const filter=root.querySelector('.mb90-filter'),oldFilterNode=oldFilter.firstElementChild,newFilterNode=newFilter.firstElementChild;
++ const currentFilter=filter?.querySelector('.mb90-panel');
++ if(oldFilter.children.length!==1||newFilter.children.length!==1||
++    !oldFilterNode?.matches('.mb90-panel')||!newFilterNode?.matches('.mb90-panel')||!currentFilter||filter.open)return null;
++ const groupShell=replaceExactBoardMarkup(nextShell,previous,fresh);
++ const resultShell=groupShell===null?null:replaceExactBoardMarkup(groupShell,snapshot.filterMarkup.markup,filterMarkup);
++ if(resultShell===null)return null;
++ const nextBody=nextTable.tBodies[0],oldBody=table.tBodies[0];
++ // Subitem counts arrive through the existing signed batch after initial markup;
++ // canonicalize only the detached old heading with the same native painter.
++ paintBoardSubitemCounts(oldNative.firstElementChild);
++ const headingPlan=prepareOrdinaryNarrowingHeading(heading,oldNative.firstElementChild,nextHeading);
++ return {shell:resultShell,commit(){
++  // Preparation and commit are synchronous in the same guarded debounce task.
++  // A new query, route, receipt or editor must never race this mutation.
++  if(ordinarySearchNoopSnapshot!==snapshot||!table.isConnected||table.tBodies[0]!==oldBody||
++     !heading.isConnected||!currentFilter.isConnected||state.board!==snapshot.detail||
++     document.activeElement!==input||!input?.isConnected||input.value!==query||state.boardItemSearch!==query||
++     !auth.isSignedIn||state.workspaceTransitionPending||auth.userId!==snapshot.actor||state.context?.user_id!==snapshot.actor||
++     state.context?.workspace_id!==snapshot.workspace||state.boardId!==snapshot.boardId||routeSerial!==snapshot.route||state.view!=='board'||state.tab!=='items'||state.inlineCell||state.inlineCellBusy||modal?.isConnected)return false;
++  const retainHeading=headingPlan?.current();
++  if(retire&&!retire())return false;
++  if(virtual){table.removeAttribute('data-board-virtual');table.removeAttribute('aria-rowcount');}
++  if(retainHeading)headingPlan.commit();else heading.replaceWith(nextHeading);
++  oldBody.replaceWith(nextBody);
++  if(oldSummary&&nextSummary)oldSummary.replaceWith(nextSummary);
++  currentFilter.replaceWith(newFilterNode);
++  snapshot.groupMarkup.set(id,fresh);snapshot.filterMarkup={args:filterArgs,markup:filterMarkup};
++  return true;
++ }};
++}
++
++
++function ordinarySearchNoopAncillaryReady(snapshot){
++ const receipt=ordinarySearchWidthReceipt;
++ if(!snapshot||!receipt||sharedWidthsRead!==snapshot.detail||!sharedWidths.known(snapshot.boardId)||
++  receipt.detail!==snapshot.detail||receipt.actor!==snapshot.actor||receipt.workspace!==snapshot.workspace||
++  receipt.boardId!==snapshot.boardId||receipt.route!==snapshot.route)return false;
++ const scope=statusIndicatorScope();
++ return !scope||statusIndicators?.scope===scope&&statusIndicatorsPending?.scope!==scope;
++}
++function skipOrdinarySearchNoop(input){
++ try{
++ const snapshot=ordinarySearchNoopSnapshot,query=String(state.boardItemSearch||'');
++ if(!query.trim()||input.value!==query||!input.isConnected||!snapshot||!ordinarySearchNoopAncillaryReady(snapshot)||
++    snapshot.detail!==state.board||snapshot.actor!==auth.userId||snapshot.actor!==state.context?.user_id||
++    snapshot.workspace!==state.context?.workspace_id||snapshot.boardId!==state.boardId||snapshot.route!==routeSerial||
++    snapshot.workspace!==state.board?.board?.workspace_id||snapshot.boardId!==state.board?.board?.id||
++    snapshot.edit!==state.edit||snapshot.manage!==state.boardManage||snapshot.roleVerified!==state.roleVerified||snapshot.adminVerified!==state.adminVerified||
++    !auth.isSignedIn||state.workspaceTransitionPending||state.view!=='board'||state.tab!=='items'||state.loading||
++    state.boardItemSearchBoard!==snapshot.boardId||boardViewFilterScope!==[snapshot.actor,snapshot.workspace,snapshot.boardId].join('|')||
++    pendingBoardContent||state.inlineCell||state.inlineCellBusy||modal?.isConnected||boardNewRows.busy()||
++    teamSubitemPanels.size||boardViewRenaming||teamGroupSaves||state.groupEditId||state.groupEditBusy||
++    statusEditorPicker||statusPolicySaving||boardResize||boardDrag||boardTouch||
++    root.querySelector('[data-board-live-content] details[open],[data-board-live-content] :popover-open,details[name="mb-board-toolbar"][open]')||
++    document.activeElement!==input||ordinarySearchNoopViewSignature()!==snapshot.viewSignature||
++    ordinarySearchNoopDataSignature(state.board)!==snapshot.dataSignature)return false;
++ // Reuse the native render's exact search index and the same native predicates.
++ // Changed queries pay only this bounded cheap check before the unchanged render.
++ const buckets=new Map(snapshot.groups.map(g=>[g.id,[]])),ungrouped=[];
++ for(const item of state.board.items||[]){
++  if(matchesBoardColumns(snapshot.index,item.id,snapshot.keys,query)&&
++     matchesFilters(item,boardFilters,snapshot.filterCols,snapshot.index,snapshot.filterGroupMap))
++   (buckets.get(item.group_id)||ungrouped).push(item);
++ }
++ const nextShape=ordinarySearchNoopShape(snapshot.groups,buckets,ungrouped,query);
++ const changed=nextShape!==snapshot.shape;
++ const host=input.closest('.mb71-search'),clear=host?.querySelector('[data-mb71-clear]'),
++  panel=host?.querySelector('.mb71-search-panel'),options=host?.querySelector('[data-mb71-options]');
++ if(!host||!clear||!panel?.hidden||options?.getAttribute('aria-expanded')!=='false'||
++    host.classList.contains('options-open')||input.placeholder!=='Search this board'||typeof shellBodyMarkup!=='string')return false;
++ // Keep the canonical shell's toolbar HTML in sync with the visible native
++ // control. Require an unambiguous exact old markup match, never parser guesses.
++ const oldMarkup=renderColumnSearch(snapshot.searchable,snapshot.keys,snapshot.query);
++ const position=shellBodyMarkup.indexOf(oldMarkup);
++ if(position<0||shellBodyMarkup.indexOf(oldMarkup,position+oldMarkup.length)>=0)return false;
++ const nextMarkup=renderColumnSearch(snapshot.searchable,snapshot.keys,query);
++ let nextShell=shellBodyMarkup.slice(0,position)+nextMarkup+shellBodyMarkup.slice(position+oldMarkup.length);
++ if(changed){
++  const staged=prepareOneOrdinaryNarrowing(snapshot,buckets,nextShape,nextShell,input);
++  if(!staged||!staged.commit())return false;
++  nextShell=staged.shell;
++ }
++ const start=input.selectionStart,end=input.selectionEnd,direction=input.selectionDirection;
++ if(input.defaultValue!==query)input.defaultValue=query;
++ if(input.selectionStart!==start||input.selectionEnd!==end||input.selectionDirection!==direction)
++  input.setSelectionRange(start,end,direction);
++ if(!host.classList.contains('has-query'))host.classList.add('has-query');
++ if(clear.hidden)clear.hidden=false;
++ shellBodyMarkup=nextShell;snapshot.query=query;snapshot.shape=nextShape;
++ return true;
++ }catch{return false;}
++}
++
+ function scheduleBoardSearchProjection(input,{composing=false}={}){
+  clearTimeout(boardSearchProjectionTimer);boardSearchProjectionTimer=null;
+  if(composing)return;
+@@ -6042,6 +6317,7 @@
+   if(document.activeElement!==input||modal?.isConnected||state.inlineCell||state.inlineCellBusy){
+    deferVisibleBoardContent();return;
+   }
++  if(skipOrdinarySearchNoop(input))return;
+   const caret=input.selectionStart;
+   render();restoreBoardSearch({caret});
+  },120);
+@@ -14221,12 +14497,18 @@
+ function canResizeBoardColumns(){
+  return !usesTeamBoardDesign(state.board?.board,state.tab)||!sharedWidths.known(state.boardId)||state.edit===true;
+ }
+-let sharedWidthsRead=null;
++let sharedWidthsRead=null,ordinarySearchWidthReceipt=null;
+ async function loadSharedWidths(){
+  const detail=state.board,boardId=state.boardId;
+  // Once for every signed board read, so a resize elsewhere arrives with the board's live refresh.
+  if(!auth.isSignedIn||state.view!=='board'||detail?.board?.id!==boardId||sharedWidthsRead===detail||!usesTeamBoardDesign(detail.board,state.tab))return;
+- sharedWidthsRead=detail;
++ sharedWidthsRead=detail;ordinarySearchWidthReceipt=null;
++ const receipt={detail,actor:auth.userId,workspace:state.context?.workspace_id,boardId,route:routeSerial};
++ const rememberVerifiedReceipt=()=>{
++  if(state.board===detail&&auth.isSignedIn&&auth.userId===receipt.actor&&state.context?.user_id===receipt.actor&&
++     state.context?.workspace_id===receipt.workspace&&state.boardId===receipt.boardId&&routeSerial===receipt.route&&!state.workspaceTransitionPending)
++   ordinarySearchWidthReceipt=receipt;
++ };
+  const current=()=>state.view==='board'&&state.boardId===boardId&&state.tab==='items'&&!!state.board&&!boardResize;
+  try{
+   const next=await sharedWidths.read(boardId);
+@@ -14236,10 +14518,11 @@
+    // The board has no shared widths yet: it starts from what its creator sees.
+    if(next.canSet&&detail.board.created_by===auth.userId&&boardPreferences.getItem?.(preferenceKey(state.context,boardId)))
+     await sharedWidths.save(boardId,changedWidths({},own.widths),{first:true});
++   else rememberVerifiedReceipt();
+    return;
+   }
+   const stale=Object.entries(next.widths).filter(([key,width])=>Object.hasOwn(own.widths,key)&&own.widths[key]!==columnWidth(width)&&collapsedColumnWidth(key)===null);
+-  if(!stale.length)return;
++  if(!stale.length){rememberVerifiedReceipt();return;}
+   const saved=loadBoardLayout(state.context,boardId,activeBoardLayout().tabs,activeBoardLayout().columns,boardPreferences);
+   for(const [key,width] of stale)saved.widths[key]=columnWidth(width);
+   saveBoardLayout(state.context,boardId,saved,boardPreferences);
+@@ -23032,13 +23315,13 @@
+  !canManuallyEditBoard(b,true)||!(state.board.columns||[]).some(c=>isColumnAccessTarget(c)||c.data_type==='status'&&!c.system_key&&!c.required))return null;
+  return [auth.userId,state.context.workspace_id,b.id,b.updated_at,routeSerial].join('|');
+ }
+-function paintStatusIndicators(flags){
+- for(const btn of root.querySelectorAll('[data-action="inline-cell-start"][data-column-key^="col:"]')){
++function paintStatusIndicators(flags,target=root){
++ for(const btn of target.querySelectorAll('[data-action="inline-cell-start"][data-column-key^="col:"]')){
+   const locked=flags?.get(btn.dataset.columnKey.slice(4))?.editing_allowed===false;
+   if(locked&&!btn.disabled){btn.disabled=true;btn.dataset.columnPolicyDisabled='true';}
+   else if(!locked&&btn.dataset.columnPolicyDisabled==='true'){btn.disabled=false;delete btn.dataset.columnPolicyDisabled;}
+  }
+- for(const header of root.querySelectorAll('th[data-column-key^="col:"]')){
++ for(const header of target.querySelectorAll('th[data-column-key^="col:"]')){
+   const key=header.dataset.columnKey,policy=flags?.get(key.slice(4)),mark=statusHeaderIndicators(policy,key,state.boardManage);
+   const previous=header.querySelector('.aps-status-header-marks'),fingerprint=policy?[policy.required,policy.editing_restricted,policy.view_restricted,state.boardManage].join('|'):'';
+   if(previous&&mark&&previous.dataset.statusFingerprint===fingerprint)continue;
+--- a/frontend/board/presentation/window.js
++++ b/frontend/board/presentation/window.js
+@@ -41,6 +41,25 @@
+  model.start=start;model.end=end;
+  return spacer(above,model.colspan)+model.renderRows(model.filtered.slice(start,end),start)+
+   spacer(below,model.colspan);
++}
++/** Prepare retirement of the sole mounted virtual group during an ordinary
++ * narrowing transition to a nonvirtual table. No changes before commit. */
++export function prepareSoleBoardWindowRetirement(table,expectedIds){
++ const groupId=table?.dataset?.groupId,model=models.get(groupId);
++ const current=()=>table?.isConnected===true&&models.size===1&&mounted.length===1&&
++  mounted[0].table===table&&mounted[0].model===model&&models.get(groupId)===model&&
++  model?.groupId===groupId&&model.filtered.length===expectedIds.length&&
++  model.filtered.every((row,index)=>row.itemId===expectedIds[index]);
++ if(!model||!Array.isArray(expectedIds)||!current())return null;
++ // Retire only if the exact owner/map/mount/rows still match at atomic commit.
++ // In this restricted case there is no other virtual window to refresh.
++ return ()=>{
++  if(!current())return false;
++  dispose?.();dispose=null;
++  cancelPending?.();cancelPending=null;
++  mounted=[];models.delete(groupId);
++  return true;
++ };
+ }
+ export function resetBoardWindows(){
+  dispose?.();dispose=null;
