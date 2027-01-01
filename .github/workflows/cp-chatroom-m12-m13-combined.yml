@@ -43,7 +43,7 @@ jobs:
       PGDATABASE: chatroom_identity_albums_disposable
       PGPASSWORD: disposable_only
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - name: Replay M1–M11 exact registered foundations
@@ -83,8 +83,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
       - run: node --experimental-strip-types --test frontend/tests/chatroom-group-identity.test.mjs frontend/tests/chatroom-albums.test.mjs frontend/tests/platform-sync.test.mjs frontend/tests/chatroom-customization.test.mjs frontend/tests/chatroom-polls.test.mjs frontend/tests/chatroom-reactions.test.mjs
@@ -94,10 +94,10 @@ jobs:
     env:
       SUPABASE_TELEMETRY_DISABLED: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13

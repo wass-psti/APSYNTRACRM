@@ -36,7 +36,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - name: Verify source manifest
@@ -58,7 +58,7 @@ jobs:
             -f sql/tests/cp-urm-scoped02c-live-ranks.sql \
             -f supabase/migrations/20261118063000_cp_urm_scoped02c_charter_timetracker.sql \
             -f sql/tests/cp-urm-scoped02c-acceptance.sql
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
       - name: Charter role UI regression

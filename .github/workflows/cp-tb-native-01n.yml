@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Check read-only provider source and byte tools syntax
         run: |
           python3 -m py_compile scripts/talkbox-provider-evidence.py scripts/talkbox-provider-byte-recovery.py scripts/talkbox-recovery-readiness.py

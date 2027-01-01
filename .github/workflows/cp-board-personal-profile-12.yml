@@ -39,7 +39,7 @@ jobs:
           browser="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           test -n "$browser"
           CHROMIUM_EXECUTABLE="$browser" PROFILE_ARTIFACT_DIR=profile-acceptance node scripts/cp-board-personal-profile-12-browser.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: boards-personal-profile-visuals

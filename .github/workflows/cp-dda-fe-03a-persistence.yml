@@ -77,7 +77,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Verify registered task-management migration equals qualified candidate
         run: cmp supabase/migration-candidates/dda-task-management.sql supabase/migrations/20261210075059_cp_wt_cert_01a_task_management.sql
       - name: Verify registered multiple-owner migration equals qualified candidate
