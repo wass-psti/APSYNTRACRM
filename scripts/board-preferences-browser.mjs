@@ -84,10 +84,18 @@ async function run(){
   const portNumber=Number(readFileSync(active,'utf8').split('\n')[0]);
   const base='http://127.0.0.1:'+portNumber;
   const href='http://127.0.0.1:'+port+'/frontend/tests/fixtures/board-preferences-browser.html';
-  const target=await (await fetch(base+'/json/new?'+encodeURIComponent(href),{
-   method:'PUT',signal:AbortSignal.timeout(5000)})).json();
+  // DevToolsActivePort can appear before Chromium's HTTP target discovery is ready.
+  // Reuse the initial blank page instead of issuing a target-creation request during startup.
+  const target=await until(async()=>{
+   const response=await fetch(base+'/json/list',{signal:AbortSignal.timeout(2000)});
+   if(!response.ok)return null;
+   const targets=await response.json();
+   return targets.find(t=>t.type==='page'&&t.url==='about:blank'&&t.webSocketDebuggerUrl);
+  },{attempts:30,delay:250});
   page=new Page(target.webSocketDebuggerUrl);await page.ready;
   await page.call('Runtime.enable');
+  await page.call('Page.enable');
+  await page.call('Page.navigate',{url:href});
   // about:blank can report complete before the requested test page commits.
   // Wait for the exact loopback fixture document, not a stale initial target.
   await until(()=>page.evaluate("location.pathname==='/frontend/tests/fixtures/board-preferences-browser.html'&&document.readyState==='complete'"));

@@ -377,7 +377,7 @@ import {TT_BOARD_GPS_PROJECTION_ENABLED,loadTimeTrackerBoardGps,renderTimeTracke
 import {renderTimeTrackerMainGroup} from './time-tracker-main-group.js';
 import {findTimeTrackerAttendanceBoard,TIMETRACKER_APPLICATION_ROUTE} from './time-tracker-application.js';
 import {projectTimeTrackerNotifications} from './time-tracker-notifications.js?v=cp-crm-notifications-01a6-20261211';
-import {startNotificationHost} from './notification-host.js?v=cp-board-profile-notifications-18';
+import {startNotificationHost} from './notification-host.js?v=cp-board-profile-notifications-19';
 import {canViewTimeTrackerEmployees} from './time-tracker-application.js';
 import {FUELTRANS_APPLICATION_ROUTE,FUELTRANS_BOARD_ID,fuelTransApplicationHref,parseFuelTransApplicationRoute} from './fueltrans-application-route.js';
 import {openTimeTrackerAddDepartmentModal} from './apps/TimeTracker/time-tracker-add-department-modal.js?v=cp-form-dismissal-01a';
@@ -19040,7 +19040,7 @@ async function action(name,button){
    state.board.board.created_by===creatorId;
   if(!current()||await db.allowed(boardId,'view')!==true||!current())break;
   const {creatorProfileModel}=await import('./board/presentation/creator-profile.js');
-  const {mountBoardPersonalProfile}=await import('./board/presentation/board-personal-profile.js?v=18');
+  const {mountBoardPersonalProfile}=await import('./board/presentation/board-personal-profile.js?v=19');
   if(!current())break;
   const people=normalizeBoardPeople(state.board,{boardId,workspaceId,context:state.context,actorId:userId});
   const profile=creatorProfileModel(state.board,people,state.context);if(!profile)break;
@@ -19079,8 +19079,8 @@ async function action(name,button){
       read:()=>call('apsyntra_own_board_desktop_preferences_v1',{p_workspace_id:workspaceId},true),
       save:(revision,enabled)=>call('apsyntra_own_board_desktop_preferences_set_v1',{p_workspace_id:workspaceId,p_expected_revision:revision,p_enabled:enabled})
      },
-     activity:{save:(revision,values)=>call('apsyntra_own_board_activity_preferences_set_v1',{p_workspace_id:workspaceId,p_expected_revision:revision,p_own_reply:values.own_reply,p_thread_reply:values.thread_reply,p_reactions:values.reactions})},
-     bulk:(mentionRevision,activityRevision,enabled)=>call('apsyntra_own_board_notification_bulk_v1',{p_workspace_id:workspaceId,p_mention_revision:mentionRevision,p_activity_revision:activityRevision,p_enabled:enabled}),
+     activity:{save:(revision,values)=>{const extended=Object.hasOwn(values,'owned');return call(extended?'apsyntra_own_board_activity_preferences_set_v2':'apsyntra_own_board_activity_preferences_set_v1',{p_workspace_id:workspaceId,p_expected_revision:revision,p_own_reply:values.own_reply,p_thread_reply:values.thread_reply,p_reactions:values.reactions,...(extended?{p_owned:values.owned,p_subscribed:values.subscribed,p_assigned:values.assigned}:{})});}},
+     bulk:(mentionRevision,activityRevision,enabled,extended)=>call(extended?'apsyntra_own_board_notification_bulk_v2':'apsyntra_own_board_notification_bulk_v1',{p_workspace_id:workspaceId,p_mention_revision:mentionRevision,p_activity_revision:activityRevision,p_enabled:enabled}),
      afterSave:()=>{if(authorized())void notificationHost.refresh({queueCurrent:true});}
     },
     region:{
