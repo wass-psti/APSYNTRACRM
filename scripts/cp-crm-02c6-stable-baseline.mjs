@@ -42,7 +42,7 @@ function instrument(s){
    const start=s.indexOf('function scheduleBoardSearchProjection('),end=s.indexOf("root.addEventListener('compositionend'",start);
    let b=s.slice(start,end);
    const once=(a,c)=>{assert.equal(b.split(a).length,2,a);b=b.replace(a,c);};
-   const record=(kind)=>"(globalThis.__qaNarrowEvents??=[]).push({kind:"+JSON.stringify(kind)+",at:performance.now(),query:input.value,route:location.hash,inline:!!state.inlineCell});";
+   const record=(kind)=>"(globalThis.__qaNarrowEvents??=[]).push({kind:"+JSON.stringify(kind)+",at:performance.now(),query:input.value,route:location.hash,inline:!!state.inlineCell,activeTag:document.activeElement?.tagName,activeId:document.activeElement?.id,menuOpen:!!root.querySelector('[data-board-live-content] details[open].mb123-group-menu')});";
    once('boardSearchProjectionTimer=setTimeout(()=>{',record('schedule')+'boardSearchProjectionTimer=setTimeout(()=>{'+record('fire'));
    once('auth.userId!==scope.actor||state.context?.user_id!==scope.actor||routeSerial!==scope.route)return;', 'auth.userId!==scope.actor||state.context?.user_id!==scope.actor||routeSerial!==scope.route){'+record('scope-reject')+'return;}');
    once('deferVisibleBoardContent();return;',record('defer')+'deferVisibleBoardContent();return;');
@@ -124,7 +124,9 @@ function instrument(s){
   once('if(retire&&!retire())return false;',mark('before-retire')+'if(retire&&!retire())return false;'+mark('after-retire'));
   once("if(virtual){table.removeAttribute('data-board-virtual');table.removeAttribute('aria-rowcount');}",mark('before-table-attrs')+"if(virtual){table.removeAttribute('data-board-virtual');table.removeAttribute('aria-rowcount');}"+mark('after-table-attrs'));
   const heading='heading.replaceWith(nextHeading);',body='oldBody.replaceWith(nextBody);';
-  if(process.env.HEADING_CANDIDATE==='1'){
+  if(process.env.COMBINED_CANDIDATE==='1'){
+   once('if(retainHeading)headingPlan.commit();else '+heading+'\n  if(applyRows)applyRows();else '+body,mark('before-heading')+'if(retainHeading)headingPlan.commit();else '+heading+mark('after-heading')+'\n  '+mark('before-row-transaction')+'if(applyRows)applyRows();else '+body+mark('after-row-transaction'));
+  }else if(process.env.HEADING_CANDIDATE==='1'){
    once('if(retainHeading)headingPlan.commit();else '+heading+'\n  '+body,mark('before-heading')+'if(retainHeading)headingPlan.commit();else '+heading+mark('after-heading')+'\n  '+mark('before-body')+body+mark('after-body'));
   }else once(heading+body,mark('before-heading')+heading+mark('after-heading')+mark('before-body')+body+mark('after-body'));
   once('if(oldSummary&&nextSummary)oldSummary.replaceWith(nextSummary);',mark('before-summary')+'if(oldSummary&&nextSummary)oldSummary.replaceWith(nextSummary);'+mark('after-summary'));
@@ -369,13 +371,29 @@ try{
   await selected.press('Space');assert.equal(await selected.isChecked(),false);console.log('HEADING_MENU_PASS '+JSON.stringify({selection:'visible only',count:1,keyboard:true,restored:true}));
   await clear();await page.evaluate(()=>window.scrollTo(0,0));await settle();await input.focus();
   const menuRect=await summary.boundingBox();assert.ok(menuRect&&menuRect.y>=0&&menuRect.y+menuRect.height<=860,'visible menu trigger');
-  const beforeMenu=await page.evaluate(()=>({n:(window.__qaNarrowEvents||[]).length,commits:(window.__qaNarrowCommits||[]).length,headingCommits:(window.__qaHeadingCommits||[]).length}));
+  const beforeMenu=await page.evaluate(()=>({n:(window.__qaNarrowEvents||[]).length,commits:(window.__qaNarrowCommits||[]).length,headingCommits:(window.__qaHeadingCommits||[]).length,rowCommits:(window.__qaRowReuseCommits||[]).length,ids:[...document.querySelectorAll('table.board-table-custom tbody tr[data-bulk-row]')].map(r=>r.dataset.bulkRow)}));
   await page.evaluate(id=>{window.__qaOpenClicks=[];document.addEventListener('click',e=>{if(e.isTrusted&&e.target.closest('.group-heading[data-group-id="'+id+'"] summary'))window.__qaOpenClicks.push({at:performance.now(),target:'summary'});},true);},groups[0].id);
   await page.keyboard.insertText('Synthetic item 1');await page.mouse.click(menuRect.x+menuRect.width/2,menuRect.y+menuRect.height/2);
+  // Native search deliberately defers while focus/open menu owns the Board.
+  // Assert the exact protected state first; do not expect a result behind it.
+  await page.waitForFunction(n=>(window.__qaNarrowEvents||[]).slice(n).some(e=>e.kind==='defer'),beforeMenu.n,{timeout:3000});
+  const menuProof=await page.evaluate(({n,id})=>({events:(window.__qaNarrowEvents||[]).slice(n),clicks:window.__qaOpenClicks,commits:(window.__qaNarrowCommits||[]).length,headingCommits:(window.__qaHeadingCommits||[]).length,rowCommits:(window.__qaRowReuseCommits||[]).length,open:!!document.querySelector('.group-heading[data-group-id="'+id+'"] details.mb123-group-menu[open]'),ids:[...document.querySelectorAll('table.board-table-custom tbody tr[data-bulk-row]')].map(r=>r.dataset.bulkRow)}),{n:beforeMenu.n,id:groups[0].id});
+  console.log('HEADING_OPEN_DEFER_OBSERVED '+JSON.stringify(menuProof));
+  assert.equal(menuProof.clicks.length,1);const fire=menuProof.events.find(x=>x.kind==='fire'),defer=menuProof.events.find(x=>x.kind==='defer');
+  assert.ok(fire&&defer&&menuProof.clicks[0].at<fire.at&&defer.at>=fire.at,'trusted menu click preceded search callback and actual defer');
+  assert.equal(defer.menuOpen,true);assert.equal(defer.activeTag,'SUMMARY');assert.equal(menuProof.open,true);
+  assert.deepEqual(menuProof.ids,beforeMenu.ids,'open menu preserves exact prior row IDs/order');
+  assert.equal(menuProof.commits,beforeMenu.commits);assert.equal(menuProof.headingCommits,beforeMenu.headingCommits);assert.equal(menuProof.rowCommits,beforeMenu.rowCommits);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(id=>!document.querySelector('.group-heading[data-group-id="'+id+'"] details.mb123-group-menu[open]'),groups[0].id,{timeout:3000});
+  // The native action-menu Escape handler stops propagation and restores focus
+  // to its summary. A real Tab leaves that trigger, exercising the existing
+  // document focusout flush without changing application behavior.
+  await page.keyboard.press('Tab');
   await page.waitForFunction(({ids})=>JSON.stringify([...document.querySelectorAll('table.board-table-custom tbody tr[data-bulk-row]')].map(r=>r.dataset.bulkRow))===JSON.stringify(ids),{ids:expected('Synthetic item 1')},{timeout:15000});await settle();
-  const menuProof=await page.evaluate(n=>({events:(window.__qaNarrowEvents||[]).slice(n),clicks:window.__qaOpenClicks,commits:(window.__qaNarrowCommits||[]).length,headingCommits:(window.__qaHeadingCommits||[]).length}),beforeMenu.n);
-  assert.equal(menuProof.clicks.length,1);if(candidate){const fire=menuProof.events.find(x=>x.kind==='fire');assert.ok(fire&&menuProof.clicks[0].at<fire.at,'trusted menu click preceded search callback');}
-  assert.equal(menuProof.commits,beforeMenu.commits);assert.equal(menuProof.headingCommits,beforeMenu.headingCommits);console.log('HEADING_OPEN_FALLBACK_PASS '+JSON.stringify(menuProof));
+  const resumed=await page.evaluate(()=>({ids:[...document.querySelectorAll('table.board-table-custom tbody tr[data-bulk-row]')].map(r=>r.dataset.bulkRow),commits:(window.__qaNarrowCommits||[]).length,headingCommits:(window.__qaHeadingCommits||[]).length,rowCommits:(window.__qaRowReuseCommits||[]).length}));
+  assert.deepEqual(resumed.ids,expected('Synthetic item 1'));assert.equal(resumed.commits,beforeMenu.commits);assert.equal(resumed.headingCommits,beforeMenu.headingCommits);assert.equal(resumed.rowCommits,beforeMenu.rowCommits);
+  console.log('HEADING_OPEN_FALLBACK_PASS '+JSON.stringify({deferred:menuProof,resumed,escape:true}));
   await page.evaluate(()=>window.__narrowClear=document.querySelector('#search-board-items'));await clear();assert.equal(await page.evaluate(()=>window.__narrowClear.isConnected),false);assert.deepEqual(await page.evaluate(()=>window.__qaWindowState?.().models),[groups[0].id]);
   // Newly materialized off-window row, actual native keyboard edit, then discard.
   await query('Synthetic item 1');const newRow=items[100],trigger=page.locator('[data-action="inline-cell-start"][data-column-key="record"][data-item-id="'+newRow.id+'"]');
