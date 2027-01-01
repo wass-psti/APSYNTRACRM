@@ -14,7 +14,22 @@ try{
   await page.locator('tr[data-bulk-row]').first().waitFor({timeout:30000});await page.locator('.bv-add').waitFor();
   const shot=name=>shots?page.screenshot({path:shots+'/views13-'+name+'-'+width+'-'+theme+'.png'}):null;
   const title=n=>page.locator('[data-group-title][data-id="'+app.groups[n].id+'"]'),box=page.locator('[data-mb124-inline-rename] input'),sent=rpc=>app.calls.filter(c=>c[0]===rpc).length;
-  const blank=()=>width===390?page.touchscreen.tap(200,790):page.mouse.click(1250,60),tabs=()=>page.locator('.board-draggable-tabs .tab').allTextContents();
+  const blank=async()=>{
+   // Use a real pointer gesture on the visible, non-interactive toolbar
+   // surface rather than screen coordinates that may land on another row.
+   const point=await page.locator('.board-customize-toolbar').evaluate(toolbar=>{
+    const rect=toolbar.getBoundingClientRect(),margin=3;
+    for(let y=Math.ceil(Math.max(0,rect.top))+margin;y<Math.min(innerHeight,rect.bottom)-margin;y+=margin){
+     for(let x=Math.ceil(Math.max(0,rect.left))+margin;x<Math.min(innerWidth,rect.right)-margin;x+=margin){
+      if([[0,0],[-2,0],[2,0],[0,-2],[0,2]].every(([dx,dy])=>document.elementFromPoint(x+dx,y+dy)===toolbar))return {x,y};
+     }
+    }
+    return null;
+   });
+   assert.ok(point,'A visible inert toolbar surface is required to test pointer blur');
+   if(width===390)await page.touchscreen.tap(point.x,point.y);
+   else await page.mouse.click(point.x,point.y);
+  },tabs=()=>page.locator('.board-draggable-tabs .tab').allTextContents();
 
   // Rename: click the name, type, Enter. No buttons and no color question.
   await page.getByRole('heading',{name:'Group Title',exact:true}).waitFor(); // the heading keeps its own name for screen readers
@@ -27,7 +42,13 @@ try{
   // Two groups in a row, the first saved by going to the second.
   await title(0).click();await page.keyboard.type('By leaving');await title(1).click();await until(()=>app.groups[0].title==='By leaving','leaving saves');
   assert.equal(await box.inputValue(),'Second group','and the same click opens the second');
-  await box.fill('Second renamed');await blank();await until(()=>app.groups[1].title==='Second renamed','clicking elsewhere saves');
+  await box.fill('Second renamed');
+  const beforeBlur=sent('wm_board_group_cas');
+  await blank();await until(()=>app.groups[1].title==='Second renamed','clicking elsewhere saves');
+  await box.waitFor({state:'detached'});
+  assert.equal(await title(1).textContent(),'Second renamed');
+  assert.equal(sent('wm_board_group_cas'),beforeBlur+1,'Pointer blur saves the renamed group exactly once');
+  assert.equal(await page.locator('.board-updates-drawer').count(),0,'Clicking inert toolbar space never opens an item');
   // Escape, no change and an emptied name send nothing.
   const before=sent('wm_board_group_cas');
   await title(0).click();await page.keyboard.type('Never');await page.keyboard.press('Escape');assert.equal(await title(0).textContent(),'By leaving');

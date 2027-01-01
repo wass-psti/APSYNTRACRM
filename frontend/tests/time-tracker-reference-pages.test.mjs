@@ -32,8 +32,14 @@ test('reference monitor presents only existing signed diagnostics and controls',
 test('settings retains the existing signed password update contract',()=>{
  const source=readFileSync('frontend/session.js','utf8');
  const app=readFileSync('frontend/app.js','utf8');
- assert.match(app,/auth\.changePassword\(password\)/);
- assert.doesNotMatch(source,/changePasswordWithCurrent/);
+ // The standalone account Settings form keeps its original password contract.
+ // The Boards Profile has a separate current-credential verification path.
+ const legacy=source.slice(source.indexOf('  async changePassword(newPassword){'),source.indexOf('  // Verify current credentials'));
+ const handler=app.slice(app.indexOf(" if(event.target.id==='settings-change-password-form'){"),app.indexOf(" if(event.target.matches('[data-tradelink-draft-form]'))"));
+ assert.match(legacy,/body:\{password:newPassword\}/);
+ assert.match(handler,/auth\.changePassword\(password\)/);
+ assert.doesNotMatch(handler,/changePasswordWithCurrent/);
+ assert.doesNotMatch(legacy,/current_password/);
 });
 
 test('custom report dates and exact owner filters use the same report filtering as CSV',async()=>{

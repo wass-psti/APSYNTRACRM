@@ -55,7 +55,31 @@ export function verifiedCreatorPresence(raw,subject,workspace){
  if(raw.online===true||raw.online===false)result.online=raw.online;
  return result;
 }
-const displayDate=d=>new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(d+'T00:00:00Z'));
+export const regionDefaults=Object.freeze({language:'en',timezone:'Asia/Manila',hourCycle:'12',dateOrder:'mdy',firstDay:'monday'});
+const languages=[['en','English'],['de','Deutsch'],['es','Español'],['fr','Français'],['it','Italiano'],['nl','Nederlands'],['pl','Polski'],['pt','Português'],['ru','Русский'],['ja','日本語'],['ko','한국어'],['zh-CN','简体中文'],['zh-TW','繁體中文'],['tr','Türkçe'],['sv','Svenska'],['id','Bahasa Indonesia']];
+const validZone=z=>{try{return typeof z==='string'&&z.length<=100&&!!new Intl.DateTimeFormat('en',{timeZone:z}).format();}catch{return false;}};
+export const validRegion=(r,actor,workspace)=>r?.contract==='apsyntra-own-profile-region-v1'&&r.actorId===actor&&r.workspaceId===workspace&&Number.isSafeInteger(r.revision)&&r.revision>=0&&languages.some(l=>l[0]===r.language)&&validZone(r.timezone)&&['12','24'].includes(r.hourCycle)&&['mdy','dmy'].includes(r.dateOrder)&&['sunday','monday'].includes(r.firstDay);
+const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+export const validSessions=(r,actor,workspace)=>r?.contract==='apsyntra-own-profile-sessions-v1'&&r.actorId===actor&&r.workspaceId===workspace&&uuid(r.currentSessionId)&&Number.isSafeInteger(r.total)&&r.total>=1&&Array.isArray(r.sessions)&&r.sessions.length===Math.min(r.total,100)&&new Set(r.sessions.map(s=>s.id)).size===r.sessions.length&&r.sessions.filter(s=>s.current).length===1&&r.sessions.every(s=>uuid(s.id)&&s.current===(s.id===r.currentSessionId)&&(s.userAgent===null||typeof s.userAgent==='string'&&s.userAgent.length<=512)&&(s.ip===null||typeof s.ip==='string'&&s.ip.length<=64)&&(s.lastUsage===null||typeof s.lastUsage==='string'&&Number.isFinite(Date.parse(s.lastUsage))));
+export function sessionDevice(ua=''){
+ const u=String(ua||'');const mobile=/Android|iPhone|iPad|Mobile/i.test(u);
+ const os=/iPad/i.test(u)?'iPad':/iPhone/i.test(u)?'iPhone':/Android/i.test(u)?'Android':/Windows/i.test(u)?'Windows':/Macintosh|Mac OS/i.test(u)?'Mac':/Linux/i.test(u)?'Linux':mobile?'Mobile':'Unknown device';
+ const browser=/Edg(?:A|iOS)?[\/ ]/i.test(u)?'Edge':/OPR[\/ ]|Opera/i.test(u)?'Opera':/Firefox|FxiOS/i.test(u)?'Firefox':/Chrome|CriOS|Chromium/i.test(u)?'Chrome':/Safari/i.test(u)?'Safari':'';
+ return {label:browser?os+' · '+browser:os,mobile};
+}
+export function regionDate(value,p=regionDefaults,timeZone='UTC'){
+ const d=new Date(value);if(!Number.isFinite(d.valueOf()))return 'Unavailable';
+ const parts=new Intl.DateTimeFormat(p.language,{timeZone,year:'numeric',month:'short',day:'2-digit'}).formatToParts(d);
+ const get=k=>parts.find(v=>v.type===k)?.value||'';
+ return p.dateOrder==='dmy'?get('day')+' '+get('month')+' '+get('year'):get('month')+' '+get('day')+', '+get('year');
+}
+const regionTime=(value,p=regionDefaults,timeZone=p.timezone,hourCycle=p.hourCycle)=>new Intl.DateTimeFormat(p.language,{timeZone,hour:'numeric',minute:'2-digit',hourCycle:hourCycle==='12'?'h12':'h23'}).format(new Date(value));
+const relativeUsage=(value,p)=>{if(!value)return 'Unavailable';const secs=Math.max(0,(Date.now()-Date.parse(value))/1000),fmt=new Intl.RelativeTimeFormat(p.language,{numeric:'auto'});for(const [unit,div] of [['year',31536000],['month',2592000],['day',86400],['hour',3600],['minute',60]])if(secs>=div)return fmt.format(-Math.floor(secs/div),unit);return fmt.format(0,'second');};
+function timezoneOptions(selected){
+ const zones=new Set(['UTC','Asia/Manila','Asia/Shanghai',...(Intl.supportedValuesOf?.('timeZone')||['America/New_York','America/Los_Angeles','Europe/London','Europe/Paris','Asia/Tokyo','Asia/Singapore','Australia/Sydney']),selected]);
+ return [...zones].filter(validZone).map(zone=>{const offset=new Intl.DateTimeFormat('en-US',{timeZone:zone,timeZoneName:'longOffset'}).formatToParts(Date.now()).find(p=>p.type==='timeZoneName')?.value||'GMT';const match=offset.match(/GMT([+-])(\d{2}):(\d{2})/);const sort=match?(match[1]==='-'?-1:1)*(Number(match[2])*60+Number(match[3])):0;return {value:zone,label:'('+offset+') '+zone.replace(/_/g,' ').replace(/\//g,' / '),sort};}).sort((a,b)=>a.sort-b.sort||a.label.localeCompare(b.label));
+}
+
 const textInput=(label,key,value,placeholder,type='text')=>`<label class="bp-field"><span>${label}</span><input name="${key}" type="${type}" value="${esc(value)}" placeholder="${placeholder}" maxlength="160" autocomplete="off"></label>`;
 const button=(label,action,extra='')=>`<button type="button" data-bp-action="${action}" ${extra}>${label}</button>`;
 
@@ -67,7 +91,7 @@ function ensureProfileStyles(){
  if(profileStylesReady)return profileStylesReady;
  const link=document.createElement('link');
  link.rel='stylesheet';
- link.href=new URL('./board-personal-profile.css?v=16',import.meta.url).href;
+ link.href=new URL('./board-personal-profile.css?v=17',import.meta.url).href;
  link.dataset.bpStyles='true';
  profileStylesReady=new Promise((resolve,reject)=>{
   link.addEventListener('load',()=>resolve(),{once:true});
@@ -85,6 +109,14 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  let details=null,availability=null,presence=null,year=new Date().getFullYear(),tab='personal',busy=false,disposed=false,menu='',nested='',requestId=null;
  let editing='',editingWeek=false, photo=profile.avatarPath||null,detailError='',availabilityError='',notice='',error=false;
  let displayName=profile.name,loaded=false,pointerOutside=false,calendar=null;
+ let recoveryMessage='',region=null,regionError='',regionSaved='',sessions=null,sessionsError='',sessionRead=0,combo='',comboIndex=-1,zoneOptions=null;
+ const formatting=()=>region||regionDefaults;
+ const displayDate=d=>regionDate(d+'T00:00:00Z',formatting());
+ const displayWeekTime=t=>regionTime('2000-01-01T'+t+':00Z',formatting(),'UTC');
+ const checkRegion=r=>{if(!validRegion(r,actor,workspace))throw Error('The signed regional settings could not be verified.');return r;};
+ const checkSessions=r=>{if(!validSessions(r,actor,workspace))throw Error('The signed session history could not be verified.');return r;};
+ const passwordValid=f=>{const a=f.elements.current.value,b=f.elements.newPassword.value,c=f.elements.confirmation.value;return !!a&&a.length<=72&&b.length>=12&&b.length<=72&&a!==b&&b===c&&/[A-Za-z]/.test(b)&&/[0-9]/.test(b);};
+
  const initial=()=>displayName.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase();
  const current=()=>!disposed&&host.isConnected&&authorized();
  const shell=document.createElement('section');shell.className='bp-dialog';shell.setAttribute('role','dialog');shell.setAttribute('aria-modal','true');shell.setAttribute('aria-labelledby','bp-title');
@@ -131,7 +163,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  const canEdit=key=>own&&loaded&&(key==='name'?typeof api.rename==='function':key==='headline'?typeof api.headline==='function'&&Number.isSafeInteger(presence?.headlineRevision):!!details);
  function inlineField(key){
   const f=personalFields[key],value=fieldValue(key);
-  const shown=value?(key==='birthday'?new Intl.DateTimeFormat(undefined,{month:'long',day:'numeric',timeZone:'UTC'}).format(new Date(value+'T00:00:00Z')):key==='anniversary'?displayDate(value):value):f.placeholder;
+  const shown=value?(key==='birthday'?new Intl.DateTimeFormat(formatting().language,{month:'long',day:'numeric',timeZone:'UTC'}).format(new Date(value+'T00:00:00Z')):key==='anniversary'?displayDate(value):value):f.placeholder;
   if(!canEdit(key))return esc(value);
   const date=f.type==='date';
   if(editing===key)return `<form data-bp-form="detail" data-key="${key}" class="bp-inline-editor ${date?'bp-date-editor':''}"><input id="bp-edit-${key}" name="value" aria-label="${f.label}" type="${f.type}" value="${esc(value)}" placeholder="${f.placeholder}" ${date?'min="1900-01-01" max="9999-12-31" data-aps-input-native':'maxlength="'+f.max+'" autocomplete="off"'}></form>`;
@@ -168,18 +200,19 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   const cap=weekCapacity(availability.week);
   return `<div class="bp-section-head bp-schedule-intro"><div><h3>Schedule</h3><p>Personal planning hours and time off. These do not submit HR leave or change attendance or payroll.</p></div>${button(icon('plus')+' Add time off','pto','class="bp-primary"')}</div>
   <div class="bp-section-head"><h4>${icon('clock')} Working days and hours</h4><span>Weekly capacity: ${availability.week.some(Boolean)?Math.floor(cap/60)+'h '+cap%60+'m':'Not set'}</span></div>
-  ${editingWeek?`<form data-bp-form="week"><div class="bp-week">${days.map((d,i)=>`<fieldset><legend>${d}</legend><label><input type="checkbox" name="day${i}" ${availability.week[i]?'checked':''}> Working day</label><label>From<input type="time" name="start${i}" value="${availability.week[i]?.start||''}" ${availability.week[i]?'':'disabled'}></label><label>To<input type="time" name="end${i}" value="${availability.week[i]?.end||''}" ${availability.week[i]?'':'disabled'}></label></fieldset>`).join('')}</div><button class="bp-secondary" type="submit">Save working hours</button>${button('Cancel','cancel-week')}</form>`:`<div class="bp-week-summary">${days.map((d,i)=>`<div><strong>${d}</strong><span>${availability.week[i]?esc(availability.week[i].start+' – '+availability.week[i].end):'Not set'}</span></div>`).join('')}</div>${button(icon('pencil',14)+' Edit working hours','edit-week','class="bp-secondary"')}`}
+  ${editingWeek?`<form data-bp-form="week"><div class="bp-week">${days.map((d,i)=>`<fieldset><legend>${d}</legend><label><input type="checkbox" name="day${i}" ${availability.week[i]?'checked':''}> Working day</label><label>From<input type="time" name="start${i}" value="${availability.week[i]?.start||''}" ${availability.week[i]?'':'disabled'}></label><label>To<input type="time" name="end${i}" value="${availability.week[i]?.end||''}" ${availability.week[i]?'':'disabled'}></label></fieldset>`).join('')}</div><button class="bp-secondary" type="submit">Save working hours</button>${button('Cancel','cancel-week')}</form>`:`<div class="bp-week-summary">${days.map((d,i)=>`<div><strong>${d}</strong><span>${availability.week[i]?esc(displayWeekTime(availability.week[i].start)+' – '+displayWeekTime(availability.week[i].end)):'Not set'}</span></div>`).join('')}</div>${button(icon('pencil',14)+' Edit working hours','edit-week','class="bp-secondary"')}`}
   <div class="bp-section-head bp-year"><h4>${icon('calendar',18)} Time off · ${year}</h4><div>${button(icon('chevron-left'),'year','data-value="-1" aria-label="Previous year" data-bp-tip="Previous year" '+(year===1900?'disabled':''))}${button(icon('chevron-right'),'year','data-value="1" aria-label="Next year" data-bp-tip="Next year" '+(year===9999?'disabled':''))}</div></div>
   <div class="bp-table-scroll"><table><thead><tr><th>Name</th><th>Dates</th><th>Days</th><th>Type</th><th><span class="bp-sr">Actions</span></th></tr></thead><tbody>${availability.pto.length?availability.pto.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(displayDate(p.start))} – ${esc(displayDate(p.end))}</td><td>${p.days}</td><td>Personal time off</td><td>${button('Remove','remove-pto',`data-id="${esc(p.id)}" class="bp-secondary" aria-label="Remove ${esc(p.name)}"`)}</td></tr>`).join(''):'<tr><td colspan="5">There is no time off for this year.</td></tr>'}</tbody></table></div><small>Days are inclusive calendar days.</small>`;
  }
- const months=Array.from({length:12},(_,i)=>new Intl.DateTimeFormat(undefined,{month:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2027,i,1))));
+
  function calendarMarkup(){
   if(!calendar)return '';
-  const {y,m,anchor,hover}=calendar,first=new Date(Date.UTC(y,m,1)),offset=first.getUTCDay();
+  const {y,m,anchor,hover}=calendar,first=new Date(Date.UTC(y,m,1)),startDay=formatting().firstDay==='monday'?1:0,offset=(first.getUTCDay()-startDay+7)%7;
+  const months=Array.from({length:12},(_,i)=>new Intl.DateTimeFormat(formatting().language,{month:'short',timeZone:'UTC'}).format(new Date(Date.UTC(y,i,1))));
   const [lo,hi]=anchor?orderedRange(anchor,hover||anchor):[availability.statusStart,availability.statusEnd];
   const dates=Array.from({length:42},(_,i)=>new Date(Date.UTC(y,m,1-offset+i)));
   return `<section class="bp-range-calendar" aria-label="Choose status date range"><div class="bp-calendar-head"><label class="bp-sr" for="bp-range-month">Month</label><select id="bp-range-month" data-bp-calendar="month">${months.map((name,i)=>`<option value="${i}" ${i===m?'selected':''}>${esc(name)}</option>`).join('')}</select><label class="bp-sr" for="bp-range-year">Year</label><input id="bp-range-year" data-bp-calendar="year" type="number" min="1900" max="9999" value="${y}" aria-label="Year">${button(icon('chevron-left'),'range-month','data-value="-1" aria-label="Previous month" '+(y===1900&&m===0?'disabled':''))}${button(icon('chevron-right'),'range-month','data-value="1" aria-label="Next month" '+(y===9999&&m===11?'disabled':''))}</div>
-  <div class="bp-calendar-days">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<span class="bp-calendar-weekday">${d}</span>`).join('')}${dates.map(d=>{
+  <div class="bp-calendar-days">${Array.from({length:7},(_,i)=>new Intl.DateTimeFormat(formatting().language,{weekday:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2027,0,3+((i+startDay)%7))))).map(d=>`<span class="bp-calendar-weekday">${d}</span>`).join('')}${dates.map(d=>{
    const iso=d.toISOString().slice(0,10),valid=validDate(iso),inRange=lo&&hi&&iso>=lo&&iso<=hi,edge=iso===lo||iso===hi;
    return button(String(d.getUTCDate()),'range-day',`data-value="${iso}" class="bp-day ${d.getUTCMonth()!==m?'bp-other-month':''} ${inRange?'bp-in-range':''} ${edge?'bp-range-edge':''}" aria-label="${valid?esc(displayDate(iso)):'Unavailable'}" aria-pressed="${Boolean(inRange)}" ${iso===manilaToday()?'aria-current="date"':''} ${valid?'':'disabled'}`);
   }).join('')}</div><div class="bp-calendar-footer"><span aria-live="polite">${anchor?'Choose an end date':'Choose a start date'}</span>${button('Cancel','range-cancel')}${availability.statusStart?button('Clear dates','range-clear'):''}</div></section>`;
@@ -205,6 +238,51 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
    <label class="bp-status-checkbox bp-unavailable"><input type="checkbox" disabled> Disable email and mobile notifications while not in the office</label><small class="bp-status-help">Boards does not currently provide an email or mobile notification delivery service. In-app notifications are unchanged.</small>
    <div class="bp-activity-settings"><h4>User activity indication</h4><label class="bp-status-checkbox"><input type="checkbox" data-bp-hide-online ${availability.hideOnline?'checked':''} ${supported?'':'disabled'}> Hide my Boards activity (also hides other users’ activity from me)</label><small class="bp-status-help">Applies to recent Boards activity, not working status or attendance.</small></div></div></section>`;
  }
+ // Region and session reads are separately signed, never inferred from creator data.
+ const optionsFor=key=>key==='language'?languages.map(([value,label])=>({value,label,search:new Intl.DisplayNames(['en'],{type:'language'}).of(value)})):(zoneOptions??=timezoneOptions(formatting().timezone));
+ const comboField=(key,label)=>{const selected=optionsFor(key).find(o=>o.value===region[key]);return `<div class="bp-region-field"><label for="bp-region-${key}">${label}</label><div class="bp-combo"><div class="bp-combo-control"><input id="bp-region-${key}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="bp-region-list-${key}" data-bp-combo="${key}" type="text" autocomplete="off" value="${esc(selected?.label||region[key])}"><button type="button" data-bp-action="combo-toggle" data-value="${key}" aria-label="Show ${label.toLowerCase()} options">${icon('chevron-down')}</button></div><div hidden class="bp-combo-list" role="listbox" id="bp-region-list-${key}" aria-label="${label}"></div></div></div>`;};
+ const radioGroup=(key,label,choices)=>`<fieldset class="bp-region-field bp-region-radio"><legend>${label}${regionSaved===key?'<span class="bp-saved" role="status">Change saved</span>':''}</legend>${choices.map(([value,label])=>`<label><input type="radio" name="bp-region-${key}" data-bp-region="${key}" value="${value}" ${region[key]===value?'checked':''}><span>${esc(label)}</span></label>`).join('')}</fieldset>`;
+ function regionPanel(){
+  if(!region)return `<h3>Language &amp; region</h3><p class="bp-muted">${esc(regionError||'Loading regional preferences…')}</p>${regionError?button('Retry','region-retry','class="bp-secondary"'):''}`;
+  const now=Date.now();return `<section class="bp-preferences-panel"><h3>Language &amp; region</h3><p class="bp-muted">Choose how dates and times are displayed in your Boards profile. Other CRM workflows retain their configured language and business timezone.</p><div class="bp-region-controls">${comboField('language','Language')}${comboField('timezone','Timezone')}${radioGroup('hourCycle','Time format',[['12','12 hours · '+regionTime(now,region,region.timezone,'12')],['24','24 hours · '+regionTime(now,region,region.timezone,'24')]])}${radioGroup('dateOrder','Date format',[['mdy',regionDate(now,{...region,dateOrder:'mdy'},region.timezone)],['dmy',regionDate(now,{...region,dateOrder:'dmy'},region.timezone)]])}${radioGroup('firstDay','First day displayed on your calendars',[['sunday','Sunday'],['monday','Monday']])}</div></section>`;
+ }
+ function passwordPanel(){
+  return `<section class="bp-preferences-panel"><h3>Password</h3><p class="bp-muted">Update your account password securely, or request a recovery email.</p><form class="bp-password-form" data-bp-form="password"><label class="bp-field"><span>Current password</span><input name="current" type="password" required maxlength="72" autocomplete="current-password"></label><div class="bp-password-recovery"><span>Forgot your password?</span>${button('Reset password via email','password-recovery','class="bp-link"')}</div><label class="bp-field"><span>New password</span><input name="newPassword" type="password" required minlength="12" maxlength="72" autocomplete="new-password" aria-describedby="bp-password-rules"></label><small id="bp-password-rules">12–72 characters, including a letter and a number.</small><label class="bp-field"><span>Confirm new password</span><input name="confirmation" type="password" required maxlength="72" autocomplete="new-password"></label><div class="bp-password-validation" role="status"></div><button type="submit" class="bp-primary" disabled>Save password</button></form></section>`;
+ }
+ function sessionPanel(){
+  if(!sessions)return `<h3>Session history</h3><p class="bp-muted">${esc(sessionsError||'Loading your sessions…')}</p>${sessionsError?button('Retry','sessions-refresh','class="bp-secondary"'):''}`;
+  const p=formatting();return `<section class="bp-sessions"><h3>Session history</h3><div class="bp-session-heading"><div><strong>${sessions.total} ${sessions.total===1?'session':'sessions'}</strong>${sessions.total>sessions.sessions.length?' · Latest '+sessions.sessions.length:''}</div>${button(icon('refresh-cw',15)+' Refresh','sessions-refresh','class="bp-secondary"')}</div><p class="bp-muted">These are retained sign-in sessions. Last usage reflects the last recorded authentication activity; locations are not recorded by the authentication service.</p><div class="bp-session-scroll" tabindex="0" aria-label="Your signed sessions"><table><thead><tr><th scope="col">Device</th><th scope="col">Location</th><th scope="col">IP address</th><th scope="col">Last usage</th><th scope="col">Time</th><th scope="col">Action</th></tr></thead><tbody>${sessions.sessions.map(row=>{const device=sessionDevice(row.userAgent),tip=row.current?'Sign out this browser and return to the login screen.':'End this device’s refresh session; it will need to sign in again. Issued access tokens may remain valid until expiry.';return `<tr><td><span class="bp-device" title="${esc(device.label)}">${icon(device.mobile?'smartphone':'monitor',17)}<span>${esc(device.label)}</span></span>${row.current?'<span class="bp-current-device">This device</span>':''}</td><td>Unavailable</td><td><span title="${esc(row.ip||'Unavailable')}">${esc(row.ip||'Unavailable')}</span></td><td>${row.lastUsage?esc(regionDate(row.lastUsage,p,p.timezone)): 'Unavailable'}</td><td>${esc(relativeUsage(row.lastUsage,p))}</td><td>${button('Log out','session-revoke',`class="bp-secondary bp-session-logout" data-value="${row.id}" title="${esc(tip)}" aria-label="Log out ${esc(device.label)}${row.current?' (this device)':''}" aria-description="${esc(tip)}"`)}</td></tr>`;}).join('')}</tbody></table></div></section>`;
+ }
+ async function readRegion(){
+  try{if(!api.region?.read)throw Error();const r=checkRegion(await api.region.read());if(current()){region=r;regionError='';zoneOptions=null;}}
+  catch{if(current())regionError='Regional preferences could not be loaded from the signed service.';}
+ }
+ async function readSessions(){
+  const seq=++sessionRead;sessions=null;sessionsError='';render();
+  try{const r=checkSessions(await api.sessions.read());if(current()&&seq===sessionRead)sessions=r;}
+  catch{if(current()&&seq===sessionRead)sessionsError='Session history could not be loaded from the signed service.';}
+  if(current()&&seq===sessionRead&&tab==='sessions')render('[data-bp-action="tab"][data-value="sessions"]');
+ }
+ function closeCombo(){
+  if(!combo)return;const key=combo,input=shell.querySelector('[data-bp-combo="'+key+'"]'),list=shell.querySelector('#bp-region-list-'+key);
+  if(input){input.value=optionsFor(key).find(o=>o.value===region[key])?.label||region[key];input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');}
+  if(list)list.hidden=true;combo='';comboIndex=-1;
+ }
+ function filterCombo(key,query=''){
+  const input=shell.querySelector('[data-bp-combo="'+key+'"]'),list=shell.querySelector('#bp-region-list-'+key);if(!input||!list)return;
+  const filtered=optionsFor(key).filter(o=>(o.label+' '+o.value+' '+(o.search||'')).toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+  list.innerHTML=filtered.length?filtered.map((o,i)=>`<button type="button" role="option" tabindex="-1" id="bp-option-${key}-${i}" data-bp-action="combo-select" data-value="${esc(o.value)}" aria-selected="${region[key]===o.value}">${esc(o.label)}</button>`).join(''):'<p>No results</p>';
+  list.hidden=false;input.setAttribute('aria-expanded','true');comboIndex=-1;input.removeAttribute('aria-activedescendant');
+ }
+ function openCombo(key){
+  if(combo===key)return;closeCombo();combo=key;const input=shell.querySelector('[data-bp-combo="'+key+'"]');input.focus();input.select();filterCombo(key);
+ }
+ function saveRegion(key,value){
+  if(!region||!Object.hasOwn(regionDefaults,key)||region[key]===value){closeCombo();return;}
+  closeCombo();const next={...region,...{[key]:value}};if(!validRegion(next,actor,workspace))return;
+  regionSaved='';
+  void act(async()=>{region=checkRegion(await api.region.save(region.revision,next));regionSaved=key;},'Change saved.',key==='language'||key==='timezone'?'#bp-region-'+key:'[data-bp-region="'+key+'"][value="'+value+'"]').then(ok=>{if(!ok&&current())render();});
+ }
  function popup(){
   if(menu==='photo')return `<div class="bp-popup"><section class="bp-photo-popup" role="dialog" aria-modal="true" aria-labelledby="bp-photo-title">${button(icon('x',18),'cancel-popup','class="bp-photo-close" aria-label="Close" data-bp-tip="Close"')}<div class="bp-photo-content"><header><h3 id="bp-photo-title">Change profile picture</h3></header><p>Help your team members identify you easily.</p><div class="bp-photo-preview">${avatarMarkup()}</div><input class="bp-photo-file" hidden name="image" type="file" accept="image/jpeg,image/png,image/webp">${button(icon('upload')+' Upload image','choose-photo','class="bp-primary"')}</div></section></div>`;
   if(menu==='pto')return `<div class="bp-popup"><section role="dialog" aria-modal="true" aria-labelledby="bp-pto-title"><header><h3 id="bp-pto-title">Add PTO</h3>${button(icon('x',20),'cancel-popup','aria-label="Close" data-bp-tip="Close"')}</header><p>Select dates for your personal time off.</p><form data-bp-form="pto">${textInput('Name','name','Personal time off','Name')}<label class="bp-field"><span>Start date</span><input required name="start" type="date" min="1900-01-01" max="9999-12-31" data-aps-input-native></label><label class="bp-field"><span>End date</span><input required name="end" type="date" min="1900-01-01" max="9999-12-31" data-aps-input-native></label><p class="bp-muted">Recorded for availability only, not a leave approval.</p><footer>${button('Cancel','cancel-popup')}<button class="bp-primary" type="submit">Add</button></footer></form></section></div>`;
@@ -212,11 +290,11 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  }
  function render(focus){
   if(!current())return;
-  const tabs=[['personal','Personal info','user'],['schedule','Schedule','calendar'],['working','Working status','briefcase']];
+  const tabs=[['personal','Personal info','user'],['schedule','Schedule','calendar'],['working','Working status','briefcase'],['notifications','Notifications','bell'],['region','Language &amp; region','globe'],['password','Password','lock'],['sessions','Session history','history']];
   shell.innerHTML=`<header class="bp-header"><h2 id="bp-title">Profile</h2>${button(icon('x',20),'close','class="bp-close" aria-label="Close" data-bp-tip="Close"')}</header>
   <div class="bp-layout ${own?'':'bp-readonly'}">${own?`<nav class="bp-tabs" aria-label="Profile sections">${tabs.map(([key,label,symbol])=>button(icon(symbol)+label,'tab',`data-value="${key}" aria-current="${tab===key?'page':'false'}"`)).join('')}
-  ${button(icon('bell')+' Notifications','notifications')}${button(icon('settings')+' Account settings','account')}${button(icon('lock')+' Password','password')}</nav>`:''}
-  <div class="bp-body">${tab==='schedule'?schedule():tab==='working'?working():personal()}</div></div><div class="bp-notice ${error?'bp-error':''}" role="status" aria-live="polite">${esc(notice)}</div>${popup()}`;
+  </nav>`:''}
+  <div class="bp-body">${tab==='schedule'?schedule():tab==='working'?working():tab==='region'?regionPanel():tab==='password'?passwordPanel():tab==='sessions'?sessionPanel():personal()}</div></div><div class="bp-notice ${error?'bp-error':''}" role="status" aria-live="polite">${esc(notice)}</div>${popup()}`;
   if(menu==='photo'||menu==='pto'){const pop=shell.querySelector('.bp-popup');for(const child of shell.children)if(child!==pop&&child!==shell.querySelector('.bp-notice'))child.inert=true;}
   void mountAvatarImages(shell,avatarClient,own?photo:null,own?actor:null);
   if(focus)shell.querySelector(focus)?.focus({preventScroll:true});
@@ -233,10 +311,10 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   if(!current())return;
   const readPresence=async()=>{try{const r=await api.presence();if(current())presence=verifiedCreatorPresence(r,profile.id,workspace);}catch{/* No authorized presence; omit it. */}};
   if(own){
-   await Promise.all([readPresence(),api.details.read().then(r=>{if(current()){details=verifyDetails(r);detailError='';}}).catch(()=>{detailError='Personal details could not be loaded from the signed service.';}),
+   await Promise.all([readRegion(),readPresence(),api.details.read().then(r=>{if(current()){details=verifyDetails(r);detailError='';}}).catch(()=>{detailError='Personal details could not be loaded from the signed service.';}),
     api.read(year).then(r=>{if(current()){availability=verify(r);availabilityError='';}}).catch(()=>{availabilityError='Availability could not be loaded from the signed service.';})]);
   }else await readPresence();
-  if(current()){loaded=true;render('[data-bp-action="close"]');}
+  if(current()){loaded=true;if(tab!=='password'&&(tab!=='sessions'||sessions))render('[data-bp-action="close"]');}
  }
  function savePrefs(values){
   if(!availability){note('Availability is not loaded.',true);return;}
@@ -323,6 +401,8 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   }
   if(e.target===host){close();return;}
   if(calendar&&!e.target.closest('.bp-date-range')){calendar=null;shell.querySelector('.bp-range-calendar')?.remove();shell.querySelector('.bp-range-trigger')?.setAttribute('aria-expanded','false');}
+  if(combo&&!e.target.closest('.bp-combo'))closeCombo();
+  if(tab==='region'&&e.target.matches('[data-bp-combo]')){openCombo(e.target.dataset.bpCombo);return;}
   const b=e.target.closest('[data-bp-action]');if(!b||!host.contains(b)){if((menu==='avatar'||menu==='status')&&!e.target.closest('.bp-menu')){const trigger=menu==='status'?'status-badge':'avatar';menu=nested='';redrawMenu(true,trigger);}return;}
   const a=b.dataset.bpAction,v=b.dataset.value;if(a==='close'){close();return;}
   if(!own)return;
@@ -331,7 +411,16 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
    if(!Object.hasOwn(personalFields,v)||!canEdit(v))return;
    editing=v;menu=nested='';note('');render('#bp-edit-'+v);
   }
-  else if(a==='tab'){editingWeek=false;tab=v;menu=nested='';note('');render(`[data-bp-action="tab"][data-value="${v}"]`);}
+  else if(a==='tab'){if(v==='notifications'){accountSettings('notifications');return;}if(!['personal','schedule','working','region','password','sessions'].includes(v))return;closeCombo();editingWeek=false;editing='';calendar=null;tab=v;menu=nested='';note('');render(`[data-bp-action="tab"][data-value="${v}"]`);if(v==='sessions')void readSessions();}
+  else if(a==='combo-toggle'){if(combo===v)closeCombo();else openCombo(v);}
+  else if(a==='combo-select'&&combo){saveRegion(combo,v);}
+  else if(a==='region-retry')void act(readRegion,'','[data-bp-action="tab"][data-value="region"]');
+  else if(a==='sessions-refresh')void readSessions();
+  else if(a==='password-recovery'&&confirm('Send password recovery instructions to your verified account email?')){void act(async()=>{const message=await api.password.recover();if(current())recoveryMessage=message;},'','[data-bp-action="password-recovery"]').then(ok=>{if(ok&&current())note(recoveryMessage);recoveryMessage='';});}
+  else if(a==='session-revoke'&&sessions){const row=sessions.sessions.find(s=>s.id===v);if(!row)return;if(!confirm(row.current?'Log out of this device?':'Log out this other device? It will need to sign in again.'))return;
+   if(row.current){void act(()=>api.sessions.logoutCurrent(),'','');return;}
+   void act(async()=>{sessions=checkSessions(await api.sessions.revoke(row.id));},'Session revoked.','[data-bp-action="sessions-refresh"]');
+  }
   else if(a==='avatar'){menu=menu==='avatar'?'':'avatar';nested='';redrawMenu();}
   else if(a==='status-badge'&&availability&&activeStatusOf(availability.status)){
    menu=menu==='status'?'':'status';nested='';redrawMenu(true,'status-badge');
@@ -356,7 +445,6 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   else if(a==='remove-photo'&&photo&&confirm('Remove your profile picture?'))void act(async()=>{avatarBusy(true);try{const r=await avatarClient.remove(actor,photo);if(current()){photo=r.path;avatarSaved(r);}}finally{avatarBusy(false);}},'Profile picture removed.','[data-bp-action="avatar"]');
   else if(a==='cancel-popup'){menu=nested='';render(tab==='schedule'?'[data-bp-action="pto"]':'[data-bp-action="avatar"]');}
   else if(a==='teams')exploreTeams();
-  else if(a==='account'||a==='notifications'||a==='password')accountSettings(a==='account'?'profile':a);
   else if(a==='retry')void act(load,'','[data-bp-action="close"]');
   else if(a==='edit-week'){editingWeek=true;render('[name=day0]');}
   else if(a==='cancel-week'){editingWeek=false;render('[data-bp-action=edit-week]');}
@@ -366,6 +454,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  });
  on('change',e=>{
   if(!own||!current()||busy)return;const el=e.target;
+  if(el.matches('[data-bp-region]')){saveRegion(el.dataset.bpRegion,el.value);return;}
   if(el.matches('[data-bp-hide-online]')){const checked=el.checked;el.checked=availability.hideOnline;saveStatus({hideOnline:checked},'[data-bp-hide-online]');return;}
   if(calendar&&el.matches('[data-bp-calendar]')){
    const value=Number(el.value);if(el.dataset.bpCalendar==='month'&&Number.isInteger(value)&&value>=0&&value<12)calendar.m=value;
@@ -379,9 +468,19 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   if(el.matches('[name^="day"]')){const i=el.name.slice(3),form=el.form;for(const key of ['start','end']){const input=form.elements[key+i];input.disabled=!el.checked;input.required=el.checked;}}
   if(el.name==='start'&&el.form?.dataset.bpForm==='pto'){const end=el.form.elements.end;if(!end.value||end.value<el.value)end.value=el.value;end.min=el.value||'1900-01-01';}
  });
+ on('input',e=>{
+  if(!own||!current()||busy)return;
+  if(e.target.matches('[data-bp-combo]')){const k=e.target.dataset.bpCombo;const query=e.target.value;if(combo!==k){closeCombo();combo=k;}filterCombo(k,query);}
+  const f=e.target.closest('[data-bp-form="password"]');if(f){f.querySelector('[type=submit]').disabled=!passwordValid(f);const b=f.elements.newPassword.value,c=f.elements.confirmation.value;f.querySelector('.bp-password-validation').textContent=c&&b!==c?'Passwords do not match.':'';}
+ });
  on('submit',e=>{
   const f=e.target;if(!f.matches('[data-bp-form]'))return;e.preventDefault();if(!current()||!own||busy)return;
   const form=new FormData(f);
+  if(f.dataset.bpForm==='password'){
+   if(!passwordValid(f))return;
+   const previous=f.elements.current.value,next=f.elements.newPassword.value;f.reset();
+   void act(()=>api.password.change(previous,next),'Password updated successfully.','[name="current"]').then(ok=>{if(!ok&&current())render('[name="current"]');});return;
+  }
   if(f.dataset.bpForm==='detail'&&f.dataset.key===editing){void commitEdit(null,'#bp-edit-'+editing);}
   else if(f.dataset.bpForm==='week'&&availability){const week=days.map((_,i)=>form.has('day'+i)?{start:form.get('start'+i),end:form.get('end'+i)}:null);if(!validWeek(week)){note('Each working day needs a start time before the end time.',true);return;}void act(async()=>{availability=verify(await api.preferences(availability.revision,{status:availability.status,theme:availability.theme,week},year));editingWeek=false;},'Working hours saved.','[data-bp-action=edit-week]');}
   else if(f.dataset.bpForm==='pto'&&availability){const start=form.get('start'),end=form.get('end'),name=String(form.get('name')||'').trim();if(!validPtoRange(start,end)||!name||name.length>80){note('Enter a name (up to 80 characters) and valid start/end dates, up to 366 days.',true);return;}const selectedYear=Number(start.slice(0,4));void act(async()=>{const r=verify(await api.add(requestId,start,end,name,selectedYear),selectedYear);availability=r;year=selectedYear;},'Personal time off saved.','[data-bp-action="pto"]');}
@@ -389,6 +488,14 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  });
  on('focusin',e=>{if(calendar&&e.target.matches('.bp-day'))paintRange(e.target.dataset.value);});
  on('keydown',e=>{
+  if(e.target.matches('[data-bp-combo]')&&!busy){
+   const key=e.target.dataset.bpCombo;if(e.key==='Escape'&&combo){e.preventDefault();e.stopPropagation();closeCombo();return;}
+   if(e.key==='Tab'){closeCombo();return;}
+   if(['ArrowDown','ArrowUp','Enter'].includes(e.key)){e.preventDefault();if(combo!==key){openCombo(key);return;}const opts=[...shell.querySelectorAll('#bp-region-list-'+key+' [role="option"]')];if(e.key==='Enter'){if(comboIndex>=0&&opts[comboIndex])saveRegion(key,opts[comboIndex].dataset.value);return;}
+    if(opts.length){comboIndex=comboIndex<0?(e.key==='ArrowDown'?0:opts.length-1):(comboIndex+(e.key==='ArrowDown'?1:opts.length-1))%opts.length;opts.forEach((el,i)=>el.classList.toggle('bp-option-active',i===comboIndex));e.target.setAttribute('aria-activedescendant',opts[comboIndex].id);opts[comboIndex].scrollIntoView({block:'nearest'});}return;
+   }
+  }
+
   if(!busy&&e.target.matches('.bp-working [role=radio]')&&['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].includes(e.key)){e.preventDefault();const i=statuses.findIndex(s=>s[0]===e.target.dataset.value);const v=statuses[(i+(e.key==='ArrowRight'||e.key==='ArrowDown'?1:7))%8][0];saveStatus({status:v,statusStart:null,statusEnd:null});return;}
   if(e.key==='Enter'&&editing&&e.target.closest('[data-bp-form="detail"]')&&e.target.type!=='date'){e.preventDefault();void commitEdit(null,'#bp-edit-'+editing);return;}
   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(busy)return;if(calendar){calendar=null;render('[data-bp-action="range-toggle"]');}else if(editing){const key=editing;editing='';note('');render('#bp-edit-'+key);}else if(editingWeek){editingWeek=false;note('');render('[data-bp-action=edit-week]');}else if(nested){nested='';redrawMenu();}else if(menu==='avatar'||menu==='status'){const trigger=menu==='status'?'status-badge':'avatar';menu=nested='';redrawMenu(true,trigger);}else if(menu){menu='';render(tab==='schedule'?'[data-bp-action="pto"]':'[data-bp-action="avatar"]');}else close();}
