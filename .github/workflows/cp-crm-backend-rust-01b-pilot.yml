@@ -1,4 +1,4 @@
-name: Disposable Board Import Rust lossless XLSX pilot
+name: Disposable Board Import Rust runtime certification
 on:
   push:
     branches: ['experiment/cp-crm-backend-rust-01b-xlsx']
@@ -14,7 +14,7 @@ jobs:
   benchmark:
     if: github.ref == 'refs/heads/experiment/cp-crm-backend-rust-01b-xlsx'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: experiments/board-import-rust
@@ -32,7 +32,7 @@ jobs:
           node --version
           google-chrome --version
       - name: Generate expanded synthetic fixtures
-        run: python3 fixtures.py
+        run: python3 cert-fixtures.py
       - name: Build and test native lossless extractor
         run: |
           cargo generate-lockfile
@@ -40,12 +40,7 @@ jobs:
           cargo test --locked
           cargo build --release --locked
       - name: Install pinned browser harness
-        run: npm install --no-save --ignore-scripts --no-audit --no-fund --prefix . playwright@1.56.1
-      - name: Enforce native parity and processing latency gate
-        run: |
-          export CHROME_BIN="$(command -v google-chrome)"
-          node benchmark.mjs
-          /usr/bin/time -v target/release/apsyntra-xlsx-pilot fixtures/dense-8000x30.xlsx >/dev/null
+        run: npm install --no-save --no-audit --no-fund --prefix . playwright@1.56.1 wrangler@4.166.0
       - name: Compile same Rust library to WebAssembly
         run: |
           rustup target add wasm32-unknown-unknown
@@ -54,15 +49,42 @@ jobs:
           wasm-bindgen --target web --out-dir wasm-pkg target/wasm32-unknown-unknown/release/apsyntra_xlsx_pilot.wasm
           sha256sum wasm-pkg/apsyntra_xlsx_pilot_bg.wasm
           wc -c wasm-pkg/apsyntra_xlsx_pilot_bg.wasm
-      - name: Start disposable local Workers runtime and compare browser and edge
+      - name: Certify fresh local worker startup and repeated request output
+        run: |
+          set -euo pipefail
+          export WRANGLER_SEND_METRICS=false
+          unset CLOUDFLARE_API_TOKEN CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL CLOUDFLARE_ACCOUNT_ID
+          expected=""
+          for attempt in 1 2 3; do
+            start=$(date +%s%3N)
+            setsid ./node_modules/.bin/wrangler dev --config wrangler.pilot.jsonc --local --ip 127.0.0.1 --port 8799 >"$RUNNER_TEMP/cold-$attempt.log" 2>&1 &
+            pid=$!
+            trap 'kill -- -"$pid" 2>/dev/null || true; tail -40 "$RUNNER_TEMP/cold-$attempt.log"' EXIT
+            ok=false
+            for i in $(seq 1 150); do
+              if curl --silent --fail --max-time 30 --data-binary @fixtures/dense-1000x10.xlsx http://127.0.0.1:8799/ -o "$RUNNER_TEMP/cold-$attempt.json"; then ok=true; break; fi
+              if ! kill -0 "$pid" 2>/dev/null; then break; fi
+              sleep 0.2
+            done
+            test "$ok" = true
+            elapsed=$(( $(date +%s%3N) - start ))
+            node -e 'const x=require(process.argv[1]);if(!x.sheets||x.error)process.exit(1)' "$RUNNER_TEMP/cold-$attempt.json"
+            hash=$(sha256sum "$RUNNER_TEMP/cold-$attempt.json" | cut -d' ' -f1)
+            if test -z "$expected"; then expected="$hash"; else test "$expected" = "$hash"; fi
+            echo "CERT COLD EDGE attempt=$attempt startupFirstImportMs=$elapsed sha256=$hash"
+            kill -- -"$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            trap - EXIT
+          done
+      - name: Run full runtime certification on disposable local Workers and Chromium
         run: |
           set -euo pipefail
           export CHROME_BIN="$(command -v google-chrome)"
           export WRANGLER_SEND_METRICS=false
           unset CLOUDFLARE_API_TOKEN CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL CLOUDFLARE_ACCOUNT_ID
-          npx --yes wrangler@4.166.0 dev --config wrangler.pilot.jsonc --local --ip 127.0.0.1 --port 8799 >"$RUNNER_TEMP/xlsx-worker.log" 2>&1 &
+          setsid ./node_modules/.bin/wrangler dev --config wrangler.pilot.jsonc --local --ip 127.0.0.1 --port 8799 >"$RUNNER_TEMP/xlsx-worker.log" 2>&1 &
           pid=$!
-          trap 'kill "$pid" 2>/dev/null || true; tail -80 "$RUNNER_TEMP/xlsx-worker.log"' EXIT
+          trap 'kill -- -"$pid" 2>/dev/null || true; tail -80 "$RUNNER_TEMP/xlsx-worker.log"' EXIT
           for i in $(seq 1 90); do if curl -fsS http://127.0.0.1:8799/ >/dev/null; then break; fi; sleep 1; done
           curl -fsS http://127.0.0.1:8799/
-          PILOT_WASM=1 PILOT_EDGE_URL=http://127.0.0.1:8799/ node benchmark.mjs
+          PILOT_EDGE_URL=http://127.0.0.1:8799/ node certify.mjs
