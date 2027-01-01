@@ -1,12 +1,13 @@
 /** New-board spreadsheet preparation is read-only until explicit commit. */
 import {validateImportSheet} from './import-parse.js';
-import {buildImportPlan,inferImportType,valueAsType,MAX_IMPORT_DESTINATION_COLUMNS} from './import-core.js?v=cp-board-import-parity-01d1';
-import {executeBoardImportBatched} from './import-batches.js?v=cp-board-import-parity-01d1';
-import {importDigest} from './import-durable.js?v=cp-board-import-parity-01d1';
+import {buildImportPlan,inferImportType,valueAsType,MAX_IMPORT_DESTINATION_COLUMNS} from './import-core.js?v=cp-board-import-parity-01d2';
+import {executeBoardImportBatched} from './import-batches.js?v=cp-board-import-parity-01d2';
+import {importDigest} from './import-durable.js?v=cp-board-import-parity-01d2';
 import {validUuid} from '../../data.js';
+import {createImportDropdownConfig,buildImportPeopleIndex,resolveImportPeople,verifyImportPeopleDirectory} from './import-native-identities.js?v=cp-board-import-parity-01d2';
 import {detectMondayCheckboxMarkers} from '../../monday-import-compat.js';
 
-export const spreadsheetBoardTypes=['text','long_text','number','status','email','date','checkbox','url','timeline'];
+export const spreadsheetBoardTypes=['text','long_text','number','status','email','date','checkbox','url','timeline','dropdown','people'];
 const fail=message=>{throw new Error(message);};
 const clean=value=>String(value??'').trim();
 const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
@@ -93,7 +94,7 @@ function planFor(sheet,detail,types,extendedReferences){
  const group={action:'existing',groupId:detail.groups[0].id};
  return {mappings,group,plan:buildImportPlan({sheet,detail,mappings,group,matches,extendedReferences})};
 }
-export function reviewSpreadsheetBoard({sheet,types,name,description='',workspaceId,formulaConfirmed=false,extendedReferences=false,dateModes={}}){
+export function reviewSpreadsheetBoard({sheet,types,name,description='',workspaceId,formulaConfirmed=false,extendedReferences=false,dateModes={},peopleDirectory=null,peopleMappings=new Map(),dropdownLimits={},peopleLimits={}}){
  name=clean(name);
  if(!name||name.length>120)fail('Enter a Board name of 1–120 characters.');
  if(typeof description!=='string'||description.length>1200)fail('Board description must not exceed 1,200 characters.');
@@ -108,6 +109,8 @@ export function reviewSpreadsheetBoard({sheet,types,name,description='',workspac
   const values=sheet.rows.map(row=>row[i]).filter(v=>clean(v)!=='<NULL>');
   let config={};
   if(type==='status')config={labels:statusLabels(values)};
+  if(type==='dropdown')config=createImportDropdownConfig(values.some(v=>clean(v))?values:['Option 1','Option 2'],{limitOne:dropdownLimits[i]===true});
+  if(type==='people'){const max=peopleLimits[i]??null;if(max!==null&&(!Number.isInteger(max)||max<1||max>50))fail('Invalid People selection limit.');config={max};}
   if(type==='date'){
    const mode=dateModes[i];
    if(mode!==undefined&&!['date-only','date-time'].includes(mode))fail('Choose a valid date format for '+source+'.');
@@ -116,14 +119,27 @@ export function reviewSpreadsheetBoard({sheet,types,name,description='',workspac
   }
   return [{name:source,data_type:type,config}];
  });
- const reviewedSheet={...sheet,formulaWarningsConfirmed:formulaConfirmed};
+ const nativeIdentityImport=types.some(t=>t==='dropdown'||t==='people');
+ let reviewedSheet={...sheet,formulaWarningsConfirmed:formulaConfirmed};
+ if(nativeIdentityImport){
+  const hasPeople=types.includes('people');
+  if(hasPeople&&(!peopleDirectory||peopleDirectory.workspaceId!==workspaceId||!validUuid(peopleDirectory.actorId)))fail('Load the signed workspace People directory before reviewing.');
+  const index=hasPeople?buildImportPeopleIndex(peopleDirectory.people):null;
+  const rows=sheet.rows.map((row,r)=>row.map((value,i)=>{
+   if(types[i]!=='people'||!clean(value)||clean(value)==='<NULL>')return value;
+   try{return resolveImportPeople(value,index,{approvedMappings:peopleMappings,max:peopleLimits[i]??null});}
+   catch(error){fail('Row '+(sheet.rowNumbers?.[r]??r+2)+' · '+sheet.headers[i]+': '+error.message);}
+  }));
+  reviewedSheet={...reviewedSheet,rows,nativeIdentityImport:true};
+ }
  const detail={board:{id:uuid(1),workspace_id:workspaceId,name,description,status:'active',updated_at:'2026-01-01T00:00:00.000Z'},
   groups:[{id:uuid(2),title:'Main group'}],items:[],values:[],
   columns:columns.map((c,i)=>({...c,id:uuid(i+3),column_key:'col_'+i,visible:true,position:i,system_key:null}))};
  // The real existing importer validates every title and typed cell before any write.
  const draft=planFor(reviewedSheet,detail,types,extendedReferences);
  return {name,description,sheet:reviewedSheet,types:[...types],columns,workspaceId,
-  primaryLabel:sheet.headers[types.indexOf('item')],extendedReferences,preview:draft.plan.preview};
+  primaryLabel:sheet.headers[types.indexOf('item')],extendedReferences,preview:draft.plan.preview,
+  ...(nativeIdentityImport?{identityReview:{source:sheet.rows,columns,actorId:types.includes('people')?peopleDirectory.actorId:null}}:{})};
 }
 function same(a,b){
  if(Object.is(a,b))return true;
@@ -139,6 +155,8 @@ function normalizedSpreadsheetColumnConfig(column){
   case 'number':shape={unit:{symbol:'',position:'right'},decimals:'auto',thousands:true,separator:'comma_period',function:'sum'};break;
   case 'date':shape={include_time:c.include_time===true,first_day:'sunday'};break;
   case 'status':shape={labels:c.labels.map((label,position)=>({...label,position})),default_label_id:c.labels[0].id};break;
+  case 'dropdown':shape={options:c.options,limit_one:c.limit_one===true};break;
+  case 'people':shape={max:c.max??null};break;
   case 'timeline':shape={show_as_milestone:false,include_weekends:true,deadline:false,duration_column_id:null,reminder_days:null};break;
  }
  // Revision 141 applies default validation to every native column shape.
@@ -189,9 +207,23 @@ export async function createSpreadsheetBoard({api,auth,review,folderId=null,stor
  const actor=await auth.getVerifiedUser(),ctx=await api.context();
  if(!validUuid(actor?.id)||auth.userId!==actor.id||ctx.user_id!==actor.id||
    ctx.workspace_id!==review.workspaceId||ctx.profile?.status!=='active')fail('Signed workspace changed. Review again.');
+ if(review.identityReview?.actorId&&review.identityReview.actorId!==actor.id)fail('The reviewed People directory belongs to a different signed user.');
  if(!storage||!crypto?.randomUUID)fail('Secure recovery storage is unavailable. No Board was created.');
+ if(review.types.includes('people'))try{
+  const fresh=verifyImportPeopleDirectory(await api.rpc('apsyntra_teams_v2',{p_workspace_id:review.workspaceId},{freshRead:true}),
+   {actorId:actor.id,workspaceId:review.workspaceId});
+  if(auth.userId!==actor.id)fail('Signed People identity changed before import.');
+  const allowed=new Set(fresh.people.map(p=>p.id));
+  for(const row of review.sheet.rows)for(const [i,type] of review.types.entries())if(type==='people'&&clean(row[i])&&clean(row[i])!=='<NULL>'){
+   if(!Array.isArray(row[i])||row[i].some(id=>!allowed.has(id)))fail('A reviewed person is no longer an active workspace member. Review again before creating the Board.');
+  }
+ }catch(error){
+  if(storage.getItem(markerKey(actor.id,review.workspaceId))===null){const editable=Error(error.message,{cause:error});editable.canEditReview=true;editable.peopleReviewStale=true;throw editable;}
+  throw error;
+ }
  const digest=await importDigest({name:review.name,description:review.description,types:review.types,
   sheet:review.sheet,folderId,extendedReferences:review.extendedReferences,
+  ...(review.identityReview?{identityReview:review.identityReview}:{}),
   ...(review.columns.some(c=>c.data_type==='date'&&c.config.include_time===true)?{dateTimeColumns:review.columns.filter(c=>c.data_type==='date'&&c.config.include_time===true).map(c=>c.name)}:{})},crypto);
  const storageKey=markerKey(actor.id,review.workspaceId);
  const run=async()=>{

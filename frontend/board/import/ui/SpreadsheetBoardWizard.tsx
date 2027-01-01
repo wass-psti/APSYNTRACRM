@@ -1,14 +1,15 @@
 import React,{useMemo,useState,useRef,useEffect} from "react";
 import {Check,ChevronLeft,ChevronRight,FileUp,FileSpreadsheet,X} from "lucide-react";
+import {buildImportPeopleIndex,importPeopleCandidates} from "../import-native-identities.js";
 
 type Props={
  workspaceLabel:string;folderLabel?:string;workspaceId:string;
  parse:(file:File)=>Promise<any>;headers:(sheet:any)=>{row:number;headers:string[]}[];
  selectHeader:(sheet:any,row:number)=>any;suggest:(sheet:any,index:number)=>string[];
- review:(data:any)=>any;commit:(review:any,progress:(p:any)=>void)=>Promise<any>;
+ loadPeople?:()=>Promise<any>;review:(data:any)=>any;commit:(review:any,progress:(p:any)=>void)=>Promise<any>;
  onClose:()=>void;onComplete:(result:any)=>Promise<void>;
 };
-const options=[["text","Text"],["long_text","Long Text"],["number","Number"],["status","Status"],["email","Email"],["date","Date"],["checkbox","Checkbox"],["url","Link"],["timeline","Timeline"],["skip","Don't import"]];
+const options=[["text","Text"],["long_text","Long Text"],["number","Number"],["status","Status"],["email","Email"],["date","Date"],["checkbox","Checkbox"],["url","Link"],["timeline","Timeline"],["dropdown","Dropdown"],["people","People"],["skip","Don't import"]];
 function columnLetter(index:number){
  let letter="";
  for(let n=index+1;n>0;n=Math.floor((n-1)/26))letter=String.fromCharCode(65+(n-1)%26)+letter;
@@ -21,6 +22,10 @@ export function SpreadsheetBoardWizard(props:Props){
  const [rowPage,setRowPage]=useState(0);
  const [header,setHeader]=useState(0),[item,setItem]=useState(0),[types,setTypes]=useState<string[]>([]);
  const [dateModes,setDateModes]=useState<Record<number,string>>({});
+ const [dropdownLimits,setDropdownLimits]=useState<Record<number,boolean>>({});
+ const [peopleLimits,setPeopleLimits]=useState<Record<number,number|null>>({});
+ const [directory,setDirectory]=useState<any>(null),[directoryBusy,setDirectoryBusy]=useState(false),[directoryError,setDirectoryError]=useState("");
+ const [approvedPeople,setApprovedPeople]=useState(""),[peoplePage,setPeoplePage]=useState(0);
  const [name,setName]=useState(""),[description,setDescription]=useState("");
  const [step,setStep]=useState(1),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const [formula,setFormula]=useState(false),[locked,setLocked]=useState(false),[progress,setProgress]=useState<any>(null);
@@ -42,10 +47,34 @@ export function SpreadsheetBoardWizard(props:Props){
  const rawEntries=raw?.entries||[];
  const visibleEntries=rawEntries.slice(rowPage*20,rowPage*20+20);
  const previewColumns=Math.min(100,visibleEntries.reduce((n:number,entry:any)=>Math.max(n,entry.values.length),0));
- const pickItem=(i:number)=>{setItem(i);setTypes(props.suggest(sheet,i));setDateModes({});setError("");};
+ const pickItem=(i:number)=>{setItem(i);setTypes(props.suggest(sheet,i));setDateModes({});setDropdownLimits({});setPeopleLimits({});setApprovedPeople("");setError("");};
  const sheet=useMemo(()=>{if(!raw||!header)return null;try{return props.selectHeader(raw,header);}catch{return null;}},[raw,header]);
+ const hasPeople=types.includes("people");
+ const loadDirectory=async()=>{
+  if(directoryBusy||directory)return;
+  if(!props.loadPeople){setDirectoryError("Signed People directory unavailable.");return;}
+  setDirectoryBusy(true);setDirectoryError("");
+  try{const result=await props.loadPeople();buildImportPeopleIndex(result.people);setDirectory(result);}
+  catch(e:any){setDirectoryError(e.message||"Signed People directory unavailable.");}
+  finally{setDirectoryBusy(false);}
+ };
+ useEffect(()=>{if(step===4&&hasPeople&&!directory&&!directoryBusy&&!directoryError)void loadDirectory();},[step,hasPeople,directory,directoryBusy,directoryError]);
+ const identityReview=useMemo(()=>{
+  if(!sheet||!hasPeople||!directory)return [];
+  const idx=buildImportPeopleIndex(directory.people),tokens=new Set<string>();
+  for(const row of sheet.rows)for(let c=0;c<types.length;c++)if(types[c]==="people"){
+   const token=String(row[c]??"").trim();if(token&&token!=="<NULL>")tokens.add(token);
+  }
+  return [...tokens].map(token=>{
+   const candidates=importPeopleCandidates(token,idx),person=candidates.length===1?idx.ids.get(candidates[0]):null;
+   return {token,candidates,person,needsApproval:person!==null&&person!==undefined&&token.toLowerCase()!==person.id};
+  });
+ },[sheet,types,hasPeople,directory]);
+ const pendingIdentities=identityReview.filter(x=>x.needsApproval),invalidIdentities=identityReview.filter(x=>x.candidates.length!==1);
+ const identityKey=JSON.stringify(pendingIdentities.map(x=>[x.token,x.person?.id]));
+ useEffect(()=>{setPeoplePage(0);},[identityKey]);
  const pickHeader=(source:any,row:number)=>{
-  setHeader(row);setItem(0);setTypes([]);setDateModes({});setFormula(false);setError("");
+  setHeader(row);setItem(0);setTypes([]);setDateModes({});setDropdownLimits({});setPeopleLimits({});setApprovedPeople("");setFormula(false);setError("");
   if(!row){setError("No valid header rows in this worksheet. Choose another worksheet.");return;}
   try{
    const selected=props.selectHeader(source,row);
@@ -73,14 +102,14 @@ export function SpreadsheetBoardWizard(props:Props){
   try{
    if(step===2){if(!sheet)throw Error("Select a valid header row.");setStep(3);return;}
    if(step===3){setStep(4);setError("");return;}
-   if(step===4){const verified=props.review({sheet,types,name,description,workspaceId:props.workspaceId,formulaConfirmed:formula,dateModes});setReview(verified);setStep(5);setError("");}
+   if(step===4){if(hasPeople&&(!directory||invalidIdentities.length||pendingIdentities.length&&approvedPeople!==identityKey))throw Error("Resolve and approve the People identities before reviewing.");const peopleMappings=new Map(pendingIdentities.map(x=>[x.token,x.person!.id]));const verified=props.review({sheet,types,name,description,workspaceId:props.workspaceId,formulaConfirmed:formula,dateModes,peopleDirectory:directory,peopleMappings,dropdownLimits,peopleLimits});setReview(verified);setStep(5);setError("");}
   }catch(e:any){setError(e.message);}
  };
  const commit=async()=>{
   setBusy(true);setLocked(true);setError("");
   try{const result=await props.commit(review,setProgress);await props.onComplete(result);}
   catch(e:any){
-   if(e.canEditReview){setLocked(false);setProgress(null);setStep(4);setError((e.message||"Board creation was rejected.")+" Review your configuration and try again.");}
+   if(e.canEditReview){setLocked(false);setProgress(null);if(e.peopleReviewStale){setDirectory(null);setDirectoryError("");setApprovedPeople("");}setStep(4);setError((e.message||"Board creation was rejected.")+" Review your configuration and try again.");}
    else setError((e.message||"Import could not be verified.")+" Reselect the same file and mapping to resume without duplicate records.");
   }
   finally{setBusy(false);}
@@ -117,14 +146,25 @@ export function SpreadsheetBoardWizard(props:Props){
    <label>Description (optional)<textarea value={description} maxLength={1200} onChange={e=>setDescription(e.target.value)}/></label>
    <p>Review the suggested types, change them or exclude unneeded columns. Date and time stores the supplied wall-clock minute (no timezone conversion); seconds, fractions and offset timestamps need Text or source repair. Timeline uses start..end.</p>
    <p>Spreadsheet formulas are not recalculated; available saved results are imported. Choose Text for numbers that cannot be preserved without rounding.</p>
-   <div className="spreadsheet-table-wrap spreadsheet-grid" tabIndex={0} aria-label="Column type preview"><table><thead><tr><th scope="col">Row</th>{sheet.headers.map((h:string,i:number)=><th key={i} scope="col" data-selected={i===item}>{columnLetter(i)} · {h}</th>)}</tr><tr><th scope="row">Type</th>{sheet.headers.map((h:string,i:number)=><td key={i} data-selected={i===item}>{i===item?<strong>Item name</strong>:<><select aria-label={"Type for "+h} value={types[i]} onChange={e=>{setTypes(types.map((t,j)=>j===i?e.target.value:t));setDateModes(prev=>{const next={...prev};delete next[i];return next;});}}>{options.map(([value,label])=><option value={value} key={value}>{label}</option>)}</select>{types[i]==="date"&&<select aria-label={"Date format for "+h} value={dateModes[i]??(sheet.rows.some((r:any[])=>/\d{2}:\d{2}/.test(String(r[i]??"")))?"":"date-only")} onChange={e=>setDateModes(prev=>({...prev,[i]:e.target.value}))}><option value="" disabled>Choose date format</option><option value="date-only">Date only (discard time)</option><option value="date-time">Date and time (minute)</option></select>}</>}</td>)}</tr></thead><tbody>{sheet.rows.slice(0,8).map((row:any[],i:number)=><tr key={i}><th scope="row">{sheet.rowNumbers[i]}</th>{row.map((v,j)=><td key={j} data-selected={j===item} data-excluded={types[j]==="skip"}>{previewCell(v)}</td>)}</tr>)}</tbody></table></div>
+   <div className="spreadsheet-table-wrap spreadsheet-grid" tabIndex={0} aria-label="Column type preview"><table><thead><tr><th scope="col">Row</th>{sheet.headers.map((h:string,i:number)=><th key={i} scope="col" data-selected={i===item}>{columnLetter(i)} · {h}</th>)}</tr><tr><th scope="row">Type</th>{sheet.headers.map((h:string,i:number)=><td key={i} data-selected={i===item}>{i===item?<strong>Item name</strong>:<><select aria-label={"Type for "+h} value={types[i]} onChange={e=>{setTypes(types.map((t,j)=>j===i?e.target.value:t));setDateModes(prev=>{const next={...prev};delete next[i];return next;});}}>{options.map(([value,label])=><option value={value} key={value}>{label}</option>)}</select>{types[i]==="date"&&<select aria-label={"Date format for "+h} value={dateModes[i]??(sheet.rows.some((r:any[])=>/\d{2}:\d{2}/.test(String(r[i]??"")))?"":"date-only")} onChange={e=>setDateModes(prev=>({...prev,[i]:e.target.value}))}><option value="" disabled>Choose date format</option><option value="date-only">Date only (discard time)</option><option value="date-time">Date and time (minute)</option></select>}{types[i]==="dropdown"&&<label><input type="checkbox" checked={dropdownLimits[i]===true} onChange={e=>setDropdownLimits(prev=>({...prev,[i]:e.target.checked}))}/> Single selection</label>}{types[i]==="people"&&<select aria-label={"People limit for "+h} value={peopleLimits[i]??""} onChange={e=>setPeopleLimits(prev=>({...prev,[i]:e.target.value?Number(e.target.value):null}))}><option value="">Default limit</option>{Array.from({length:50},(_,n)=><option key={n} value={n+1}>{n+1} people</option>)}</select>}</>}</td>)}</tr></thead><tbody>{sheet.rows.slice(0,8).map((row:any[],i:number)=><tr key={i}><th scope="row">{sheet.rowNumbers[i]}</th>{row.map((v,j)=><td key={j} data-selected={j===item} data-excluded={types[j]==="skip"}>{previewCell(v)}</td>)}</tr>)}</tbody></table></div>
+   {hasPeople&&<section aria-label="Review People identities">
+    <h3>Review People identities</h3><p>Each cell is one literal person identity. Names or email addresses require approval of their unique exact match. Commas and semicolons are not separators.</p>
+    {directoryBusy&&<p role="status">Loading signed workspace People directory…</p>}
+    {directoryError&&<p role="alert">{directoryError} <button className="secondary" onClick={()=>void loadDirectory()}>Retry People directory</button></p>}
+    {directory&&<><p>{identityReview.length} distinct identities · {invalidIdentities.length} unresolved or ambiguous · {pendingIdentities.length} require approval</p>
+     <div className="spreadsheet-table-wrap spreadsheet-grid"><table><thead><tr><th>Source value</th><th>Matched person</th></tr></thead><tbody>{identityReview.slice(peoplePage*20,peoplePage*20+20).map(x=><tr key={x.token}><td>{x.token}</td><td>{x.person?x.person.name+" · "+(x.person.email||x.person.id):x.candidates.length?"Ambiguous — use exact UUID":"Not in workspace — correct source"}</td></tr>)}</tbody></table></div>
+     {identityReview.length>20&&<div className="spreadsheet-grid-pages"><button className="secondary" disabled={!peoplePage} onClick={()=>setPeoplePage(peoplePage-1)}>Previous identities</button><span>{peoplePage*20+1}–{Math.min((peoplePage+1)*20,identityReview.length)} of {identityReview.length}</span><button className="secondary" disabled={(peoplePage+1)*20>=identityReview.length} onClick={()=>setPeoplePage(peoplePage+1)}>Next identities</button></div>}
+     {pendingIdentities.length>0&&<label><input type="checkbox" checked={approvedPeople===identityKey} disabled={invalidIdentities.length>0} onChange={e=>setApprovedPeople(e.target.checked?identityKey:"")}/> Approve all {pendingIdentities.length} unique People mappings</label>}
+    </>}
+   </section>}
+   {types.includes("dropdown")&&<p>Dropdown cells use their whole literal value as one option. Commas and semicolons are preserved, not split.</p>}
    {sheet.formulaWarnings.length>0&&<label><input type="checkbox" checked={formula} onChange={e=>setFormula(e.target.checked)}/> Import {sheet.formulaWarnings.length} uncached formula cells as blank</label>}
   </section>}
   {step===5&&review&&<section className="aps-import-config">
    <h2>Review before creating the Board</h2><p>Board: <strong>{review.name}</strong></p>
    <p>{review.preview.newItems} items · {review.columns.length} columns · {review.types.filter((t:string)=>t==="skip").length} excluded columns</p>
    <p>Item names from {review.primaryLabel}. No Board is created until you confirm.</p>
-   {review.columns.map((c:any)=><p key={c.name}>{c.name} — {c.data_type}{c.data_type==="status"?" ("+c.config.labels.length+" labels)":c.data_type==="date"?(c.config.include_time?" (wall-clock minute)":" (calendar date only)"): ""}</p>)}
+   {review.columns.map((c:any)=><p key={c.name}>{c.name} — {c.data_type}{c.data_type==="status"?" ("+c.config.labels.length+" labels)":c.data_type==="date"?(c.config.include_time?" (wall-clock minute)":" (calendar date only)"):c.data_type==="dropdown"?" ("+c.config.options.length+" options)":c.data_type==="people"?" (reviewed identity mapping)": ""}</p>)}
    {progress&&<div role="status"><progress max={progress.rows} value={progress.completed}/>{progress.completed} / {progress.rows} verified</div>}
    {locked&&!busy&&<p role="status">Resume uses the same reviewed creation request. Existing verified rows are checked before remaining ones are imported.</p>}
   </section>}

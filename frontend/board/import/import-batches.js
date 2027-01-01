@@ -1,7 +1,7 @@
 /** BIMP-13: bounded, sequential, readback-verified ordinary-board import.
  * Every batch continues to use m143-v1, never per-item mutations.
  */
-import {buildImportPlan,executeBoardImport,isBoardWideImport} from './import-core.js?v=cp-board-import-parity-01d1';
+import {buildImportPlan,executeBoardImport,isBoardWideImport} from './import-core.js?v=cp-board-import-parity-01d2';
 import {ApiError} from '../../session.js';
 
 // Keep ordinary import transactions small enough for the existing signed

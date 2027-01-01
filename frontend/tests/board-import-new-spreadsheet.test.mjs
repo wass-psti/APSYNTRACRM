@@ -41,6 +41,8 @@ function normalizeConfigFixture(c){
  if(c.data_type==='number')return {unit:{symbol:'',position:'right'},decimals:'auto',thousands:true,separator:'comma_period',function:'sum',validation};
  if(c.data_type==='date')return {include_time:c.config.include_time===true,first_day:'sunday',validation};
  if(c.data_type==='status')return {labels:c.config.labels.map((l,position)=>({...l,position})),default_label_id:c.config.labels[0].id,validation};
+ if(c.data_type==='dropdown')return {...c.config,validation};
+ if(c.data_type==='people')return {max:c.config.max??null,validation};
  if(c.data_type==='timeline')return {show_as_milestone:false,include_weekends:true,deadline:false,duration_column_id:null,reminder_days:null,validation};
  return {validation};
 }
@@ -50,6 +52,7 @@ function service({loseCreate=false,loseBatch=false,stopAt=0,rejectCreate=[],reje
  const storage={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)};
  const api={context:async()=>context,allowed:async()=>true,board:async()=>structuredClone(detail),
   rpc:async(name,args)=>{
+   if(name==='apsyntra_teams_v2')return {contract:'apsyntra-teams-v2',actorId:actor,workspaceId:ws,people:[{id:actor,name:'Person One'}]};
    if(name==='wm_board_ui_read')return {board_id:bid};
    if(name==='wm_spreadsheet_board_progress')return [...receipts.values()].reduce((n,r)=>n+r.created,0);
    if(name==='wm_spreadsheet_board_create_once'){
@@ -190,7 +193,7 @@ const coreTypeSheet=()=>({headers:['Name','Text','Description','Amount','Status'
 const coreTypes=['item','text','long_text','number','status','email','date','checkbox','url','timeline'];
 test('all nine native core types review, normalize and persist exact values after duplicate transport retries',async()=>{
  const sheet=coreTypeSheet();
- assert.equal(spreadsheetBoardTypes.length,9);
+ assert.equal(spreadsheetBoardTypes.length,11);
  const suggested=suggestSpreadsheetTypes(sheet,0);
  assert.deepEqual(suggested.slice(2),coreTypes.slice(2));
  assert.throws(()=>reviewSpreadsheetBoard({sheet,types:coreTypes,name:'Nine types',workspaceId:ws}),/Select Date only or Date and time explicitly/);
@@ -291,4 +294,51 @@ test('legacy lost create acknowledgement with colliding Status IDs retains marke
  const marker=[...f.memory.values()][0];assert.ok(marker);
  await assert.rejects(()=>run(review),/cannot be replayed exactly/);
  assert.equal([...f.memory.values()][0],marker);assert.equal(f.creates,1);assert.equal(f.writes,0);
+});
+
+test('eleven native types including literal Dropdown and reviewed People persist exact arrays after lost replies',async()=>{
+ const sheet=coreTypeSheet();
+ sheet.headers.push('Department','Assignee');
+ sheet.rows[0].push('Finance, AP','Person One');
+ sheet.rows[1].push('HR; Admin',actor);
+ const types=[...coreTypes,'dropdown','people'];
+ const peopleDirectory={actorId:actor,workspaceId:ws,people:[{id:actor,name:'Person One',email:'person@example.test'}]};
+ const input={sheet,types,name:'QA eleven',workspaceId:ws,dateModes:{6:'date-time'},peopleDirectory,dropdownLimits:{10:true},peopleLimits:{11:1}};
+ assert.throws(()=>reviewSpreadsheetBoard(input),/explicitly map/);
+ assert.throws(()=>reviewSpreadsheetBoard({...input,peopleDirectory:{...peopleDirectory,workspaceId:bid}}),/signed workspace/);
+ const review=reviewSpreadsheetBoard({...input,peopleMappings:new Map([['Person One',actor]])});
+ const f=service({loseCreate:true,loseBatch:true});
+ assert.deepEqual(await createSpreadsheetBoard({api:f.api,auth,review,folderId:folder,storage:f.storage}),{boardId:bid,rows:2,columns:11});
+ assert.equal(f.creates,1);assert.equal(f.writes,1);assert.equal(f.createAttempts,2);assert.equal(f.batchAttempts,2);
+ const dropdown=f.detail.columns.find(c=>c.data_type==='dropdown'),people=f.detail.columns.find(c=>c.data_type==='people');
+ assert.deepEqual(dropdown.config.options.map(o=>o.label),['Finance, AP','HR; Admin']);
+ assert.deepEqual(f.detail.values.filter(v=>v.column_id===dropdown.id).map(v=>v.value),[['import_dd_1'],['import_dd_2']]);
+ assert.deepEqual(f.detail.values.filter(v=>v.column_id===people.id).map(v=>v.value),[[actor],[actor]]);
+ assert.equal(f.memory.size,0);
+});
+test('People review rejects unresolved and ambiguous names and foreign UUID; blank remains blank',()=>{
+ const sheet={headers:['Name','People'],rows:[['First','Same']],rowNumbers:[2],formulaWarnings:[]};
+ const input={sheet,types:['item','people'],name:'QA',workspaceId:ws,peopleDirectory:{actorId:actor,workspaceId:ws,people:[{id:actor,name:'Same'},{id:bid,name:'SAME'}]}};
+ assert.throws(()=>reviewSpreadsheetBoard(input),/Ambiguous/);
+ sheet.rows[0][1]=uid(999);assert.throws(()=>reviewSpreadsheetBoard(input),/not in the verified/);
+ sheet.rows[0][1]='';assert.equal(reviewSpreadsheetBoard(input).preview.newItems,1);
+});
+
+test('departed reviewed person aborts before Board creation or recovery marker',async()=>{
+ const sheet={headers:['Name','People'],rows:[['First',actor]],rowNumbers:[2],formulaWarnings:[]};
+ const review=reviewSpreadsheetBoard({sheet,types:['item','people'],name:'QA',workspaceId:ws,peopleDirectory:{actorId:actor,workspaceId:ws,people:[{id:actor,name:'Person One'}]}});
+ const f=service(),rpc=f.api.rpc;
+ f.api.rpc=(name,args)=>name==='apsyntra_teams_v2'?Promise.resolve({contract:'apsyntra-teams-v2',actorId:actor,workspaceId:ws,people:[]}):rpc(name,args);
+ await assert.rejects(()=>createSpreadsheetBoard({api:f.api,auth,review,folderId:folder,storage:f.storage}),/no longer an active workspace member/);
+ assert.equal(f.creates,0);assert.equal(f.writes,0);assert.equal(f.memory.size,0);
+});
+test('partial eleven-identity import detects changed canonical array and preserves recovery marker',async()=>{
+ const sheet={headers:['Name','Dropdown','People'],rows:Array.from({length:420},(_,i)=>['Item '+i,i%2?'HR; Admin':'Finance, AP',actor]),rowNumbers:Array.from({length:420},(_,i)=>i+2),formulaWarnings:[]};
+ const review=reviewSpreadsheetBoard({sheet,types:['item','dropdown','people'],name:'QA choice prefix',workspaceId:ws,peopleDirectory:{actorId:actor,workspaceId:ws,people:[{id:actor,name:'Person One'}]}});
+ const f=service({stopAt:1}),run=()=>createSpreadsheetBoard({api:f.api,auth,review,folderId:folder,storage:f.storage});
+ await assert.rejects(run,/Cancelled by fixture/);
+ const dropdown=f.detail.columns[0];
+ f.detail.values.find(v=>v.column_id===dropdown.id).value=['import_dd_2'];
+ await assert.rejects(run,/contains changed values/);
+ assert.equal(f.creates,1);assert.equal(f.writes,1);assert.equal(f.memory.size,1);
 });
