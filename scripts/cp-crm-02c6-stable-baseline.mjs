@@ -294,6 +294,8 @@ try{
  assert.equal(actual.mounts,1,'Matching signed group defaults must not remount the populated Board');
  assert.equal(actual.themeAtMount,4,'All Board-only styles must be ready at the first populated render');
  assert.equal(actual.rows,MOUNTED);
+ const initialIds=await page.locator('table.board-table-custom tbody tr[data-bulk-row]').evaluateAll(rows=>rows.map(r=>r.dataset.bulkRow));
+ assert.deepEqual(initialIds,[...items.slice(0,Math.min(FIRST,48)),...items.slice(FIRST)].map(i=>i.id),'exact initial window IDs/order');
  assert.ok(Math.abs(actual.rail-actual.widest)<=1,'Rail must still cover the widest table');
  assert.equal(actual.narrow,actual.nameWidth>actual.groupWidth-120,'Exact pin-fit rule for the measured viewport');
  if(width===390){assert.equal(actual.rowHeight,44,'Latest phone row height');assert.ok(actual.nameWidth<=216,'Latest on-screen phone name width');assert.equal(actual.narrow,false,'Phone name column fits and remains pinned');}
@@ -575,6 +577,7 @@ try{
  const queryStyles=await styles();
  await page.keyboard.press('Tab');
  assert.equal(await page.evaluate(()=>document.activeElement?.hasAttribute('data-mb71-clear')),true,'nonempty Clear must be focusable');
+ if(process.env.CAUSAL_TIMING==='1')await page.evaluate(()=>document.addEventListener('click',event=>{if(event.isTrusted&&event.target.closest('[data-mb71-clear]'))window.__qaClearClick={stamp:event.timeStamp,receive:performance.now()};},{capture:true}));
  const clearStarted=Date.now();await page.locator('[data-mb71-clear]').click();
  await page.waitForFunction(mounted=>document.querySelectorAll('table.board-table-custom tbody tr[aria-rowindex]').length===mounted,MOUNTED,{timeout:35000});
  const clearLatency=Date.now()-clearStarted;
@@ -582,6 +585,11 @@ try{
  assert.deepEqual(restoredIds,[...items.slice(0,Math.min(FIRST,48)),...items.slice(FIRST)].map(i=>i.id),'exact restored window IDs/order');
  const totalLogical=await page.evaluate(()=>[...document.querySelectorAll('table.board-table-custom')].reduce((n,table)=>n+(table.hasAttribute('aria-rowcount')?Number(table.getAttribute('aria-rowcount'))-1:table.querySelectorAll('tbody tr[data-bulk-row]').length),0));
  assert.equal(totalLogical,TOTAL);
+ if(process.env.CAUSAL_TIMING==='1'){
+  const clearPaint=await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r({click:window.__qaClearClick,paintAt:performance.now(),query:document.querySelector('#search-board-items')?.value})))));
+  assert.ok(clearPaint.click&&clearPaint.paintAt>=clearPaint.click.receive&&clearPaint.query==='');
+  console.log('NATIVE_CLEAR_PAINT '+JSON.stringify(clearPaint));
+ }
  const retainedAfterClear=process.env.STAGED_BOARD==='1'?await page.evaluate(()=>({input:window.__burstOriginal===document.querySelector('#search-board-items'),rows:window.__queryRows.filter(r=>r.isConnected).length,stagedHits:window.__stagedHits})):null;
  if(retainedAfterClear){assert.equal(retainedAfterClear.input,true);assert.equal(retainedAfterClear.rows,MATCH,'unchanged matching row nodes retained through clear');assert.ok(retainedAfterClear.stagedHits>=2);}
 
@@ -590,16 +598,17 @@ try{
  const clearedStyles=await styles();
  assert.deepEqual(clearedStyles,emptyStyles,'Clear must reproduce empty focused native control styling');
  await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>document.activeElement?.hasAttribute('data-mb71-options')),true,'cleared search Tab skips Clear');
- const verticalScroll=[];
+ const verticalScroll=[],verticalGeometry=[];
  for(const offset of (TOTAL===138?[110,90,50,0]:[20,15,5,0])){
   const begin=await page.evaluate(({offset,groupId})=>{const body=document.querySelector('table[data-group-id="'+groupId+'"] tbody'),top=body.getBoundingClientRect().top+window.scrollY;
    const rowHeight=body.querySelector('tr[aria-rowindex]')?.getBoundingClientRect().height||36;const t=performance.now();window.scrollTo(0,offset===0?0:top+offset*rowHeight);return t;},{offset,groupId:groups[0].id});
   await page.waitForFunction(({offset,groupId})=>!!document.querySelector('table[data-group-id="'+groupId+'"] tbody tr[aria-rowindex="'+(offset+2)+'"]'),{offset,groupId:groups[0].id},{timeout:20000});
   const reachedId=await page.locator('table[data-group-id="'+groups[0].id+'"] tbody tr[aria-rowindex="'+(offset+2)+'"]').getAttribute('data-bulk-row');assert.equal(reachedId,items[offset].id);
   const end=await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(performance.now())))));verticalScroll.push(end-begin);
+  verticalGeometry.push(await page.evaluate(({offset,id})=>({offset,id,scrollY,maxScrollY:document.documentElement.scrollHeight-innerHeight}),{offset,id:reachedId}));
  }
  const p95=values=>values.sort((a,b)=>a-b)[Math.ceil(values.length*0.95)-1];
- console.log('ACTUAL_BOARD_NOOP_SCREEN '+JSON.stringify({mode:process.env.KEY_GUARD==='1'?'key-guard':process.env.LOCAL_QUERY==='1'?'local-query':process.env.STAGED_BOARD==='1'?'staged':process.env.PERF_APP_SOURCE?'candidate':'baseline',width,total:TOTAL,revision:process.env.REVISION,run:process.env.RUN,cpuBefore,cpuAfter:cpuSnapshot(),queueP95:p95(samples.map(e=>e.inputQueue)),eventToTwoFramesP95:p95(samples.map(e=>e.inputToPaint)),elapsedMs:Date.now()-started,entryMs:entryEnd-entryStart,resultLatency,clearLatency,verticalScroll,totalLogical,retainedAfterClear,emptyStyles,queryStyles,clearedStyles,...stats,samples,dispatchCadence}));
+ console.log('ACTUAL_BOARD_NOOP_SCREEN '+JSON.stringify({mode:process.env.KEY_GUARD==='1'?'key-guard':process.env.LOCAL_QUERY==='1'?'local-query':process.env.STAGED_BOARD==='1'?'staged':process.env.PERF_APP_SOURCE?'candidate':'baseline',width,total:TOTAL,revision:process.env.REVISION,run:process.env.RUN,cpuBefore,cpuAfter:cpuSnapshot(),queueP95:p95(samples.map(e=>e.inputQueue)),eventToTwoFramesP95:p95(samples.map(e=>e.inputToPaint)),elapsedMs:Date.now()-started,entryMs:entryEnd-entryStart,resultLatency,clearLatency,verticalScroll,verticalGeometry,totalLogical,retainedAfterClear,emptyStyles,queryStyles,clearedStyles,...stats,samples,dispatchCadence}));
  }else{
   await page.locator('#search-board-items').focus();await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>document.activeElement?.hasAttribute('data-mb71-options')),true);
  }

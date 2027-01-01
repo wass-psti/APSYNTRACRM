@@ -1,8 +1,8 @@
-name: CP-CRM-PERF-02D.12 combined heading and row retention full-app screen
+name: CP-CRM-PERF-02D.13 trusted-clock baseline calibration
 on:
   push:
     branches: [diagnostic/cp-crm-perf-02c7-aa-20270101]
-    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02c6-stable-baseline.mjs', 'scripts/cp-crm-02d12-combined.patch', 'scripts/cp-crm-02d12-combined-summary.py']
+    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02c6-stable-baseline.mjs', 'scripts/cp-crm-02d13-calibration.py']
 permissions:
   contents: read
 jobs:
@@ -24,164 +24,83 @@ jobs:
         with:
           node-version: '22'
       - name: Restore pinned baseline and browser
+        id: setup
         working-directory: fixture
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npx --no-install playwright install --with-deps --only-shell chromium
           test "$(git rev-parse HEAD)" = 96770ac4e085be629144c8465fe48bf8b6333f8b
-          cp ../diagnostic/scripts/cp-crm-02c6-stable-baseline.mjs ../diagnostic/scripts/cp-crm-02d12-combined-summary.py scripts/
+          test "$(sha256sum frontend/app.js | cut -d' ' -f1)" = 3aed8db6949f4f345ae9e7aa5bb785c865c92afe0c575c74960e6b6ccb20793b
+          cp ../diagnostic/scripts/cp-crm-02c6-stable-baseline.mjs ../diagnostic/scripts/cp-crm-02d13-calibration.py scripts/
           node --check scripts/cp-crm-02c6-stable-baseline.mjs
-      - name: Build exact heading-only and combined candidates in disposable fixture
-        id: build
+      - name: Baseline fresh-context functional acceptance and explicit invalid-first retry
         working-directory: fixture
         run: |
           set -euo pipefail
-          mkdir -p artifacts
-          test "$(sha256sum frontend/app.js | cut -d' ' -f1)" = 3aed8db6949f4f345ae9e7aa5bb785c865c92afe0c575c74960e6b6ccb20793b
-          test "$(sha256sum frontend/board/presentation/window.js | cut -d' ' -f1)" = eeed7b36db5c52dfee3015a388212167a98ce19ffc5b74aa233a24c7e1e11fbb
-          test "$(sha256sum ../diagnostic/scripts/cp-crm-02d11-heading.patch | cut -d' ' -f1)" = d6e0dda9de954a3f7e4e4af9f80e140bcfe7e152ee67c5159207211e89c44d01
-          test "$(sha256sum ../diagnostic/scripts/cp-crm-02d12-combined.patch | cut -d' ' -f1)" = f454f88f377f6b8f0a24ce4c9e0f71d36c9d7dcf3c8c1b43d8476514f391d854
-          git apply --check ../diagnostic/scripts/cp-crm-02d11-heading.patch
-          git apply ../diagnostic/scripts/cp-crm-02d11-heading.patch
-          cp frontend/app.js "$RUNNER_TEMP/board-heading-candidate.mjs"
-          cp frontend/board/presentation/window.js "$RUNNER_TEMP/board-narrow-window.mjs"
-          test "$(sha256sum "$RUNNER_TEMP/board-heading-candidate.mjs" | cut -d' ' -f1)" = e60afe7e94fa66ef9f2ae6cd09e30c77d34d0ebf50b1eac473ed8bdb3023b35e
-          test "$(sha256sum "$RUNNER_TEMP/board-narrow-window.mjs" | cut -d' ' -f1)" = fc05a0fe1608528b94ee2a37f0ef48fd4e57a35513d9edd46d86ab8ec408fcb7
-          git restore --source=HEAD -- frontend/app.js frontend/board/presentation/window.js
-          git apply --check ../diagnostic/scripts/cp-crm-02d12-combined.patch
-          git apply ../diagnostic/scripts/cp-crm-02d12-combined.patch
-          cp frontend/app.js "$RUNNER_TEMP/board-combined-candidate.mjs"
-          cmp frontend/board/presentation/window.js "$RUNNER_TEMP/board-narrow-window.mjs"
-          test "$(sha256sum "$RUNNER_TEMP/board-combined-candidate.mjs" | cut -d' ' -f1)" = fd61d9372c6be39e113ed295a05b71e102def17dbb8677a875bc6f7e9991fd89
-          node --check "$RUNNER_TEMP/board-heading-candidate.mjs"
-          node --check "$RUNNER_TEMP/board-combined-candidate.mjs"
-          node --check "$RUNNER_TEMP/board-narrow-window.mjs"
-          git restore --source=HEAD -- frontend/app.js frontend/board/presentation/window.js
-          test "$(sha256sum frontend/app.js | cut -d' ' -f1)" = 3aed8db6949f4f345ae9e7aa5bb785c865c92afe0c575c74960e6b6ccb20793b
-          test "$(sha256sum frontend/board/presentation/window.js | cut -d' ' -f1)" = eeed7b36db5c52dfee3015a388212167a98ce19ffc5b74aa233a24c7e1e11fbb
-          sha256sum frontend/app.js frontend/board/presentation/window.js "$RUNNER_TEMP/board-heading-candidate.mjs" "$RUNNER_TEMP/board-combined-candidate.mjs" "$RUNNER_TEMP/board-narrow-window.mjs" ../diagnostic/scripts/cp-crm-02d11-heading.patch ../diagnostic/scripts/cp-crm-02d12-combined.patch > artifacts/source-hashes.txt
-          cat > "$RUNNER_TEMP/run-arm.sh" <<'EOF'
-          run_arm() {
-            local arm="$1"; shift
-            case "$arm" in
-              combined) env PERF_APP_SOURCE="$RUNNER_TEMP/board-combined-candidate.mjs" PERF_WINDOW_SOURCE="$RUNNER_TEMP/board-narrow-window.mjs" HEADING_CANDIDATE=1 ROW_REUSE_CANDIDATE=1 COMBINED_CANDIDATE=1 "$@";;
-              heading) env -u ROW_REUSE_CANDIDATE -u COMBINED_CANDIDATE PERF_APP_SOURCE="$RUNNER_TEMP/board-heading-candidate.mjs" PERF_WINDOW_SOURCE="$RUNNER_TEMP/board-narrow-window.mjs" HEADING_CANDIDATE=1 "$@";;
-              baseline) env -u HEADING_CANDIDATE -u ROW_REUSE_CANDIDATE -u COMBINED_CANDIDATE -u PERF_APP_SOURCE -u PERF_WINDOW_SOURCE "$@";;
-              *) return 2;;
-            esac
-          }
-          EOF
-      - name: Actual heading identity and canonical native controls (independent contexts)
-        id: functional
-        working-directory: fixture
-        run: |
-          set -euo pipefail
-          source "$RUNNER_TEMP/run-arm.sh"
           mkdir -p artifacts/functional
           export REVISION=$(git rev-parse HEAD)
-          fail=0
-          record() {
-            local log="$1"; shift
-            set +e
-            "$@" > "$log" 2>&1
-            local status=$?
-            set -e
-            printf '%s\t%s\n' "$log" "$status" >> artifacts/functional/status.tsv
-            if [ "$status" -ne 0 ]; then fail=1; echo "::error::$log failed with exit $status"; fi
-          }
-          marker() {
-            local log="$1"; shift
-            for mark in "$@"; do
-              if ! grep -q "^$mark" "$log"; then
-                printf '%s#%s\t1\n' "$log" "$mark" >> artifacts/functional/status.tsv
-                fail=1; echo "::error::$log missing $mark"
-              fi
-            done
-          }
-          for width in 1440 390; do
-            if [ "$width" = 1440 ]; then arms='baseline heading combined'; else arms='combined heading baseline'; fi
-            for arm in $arms; do
-              log="artifacts/functional/138-$width-$arm-narrow.log"
-              record "$log" run_arm "$arm" NARROW_QUALIFY=1 TOTAL=138 WIDTH=$width RUN=narrow node scripts/cp-crm-02c6-stable-baseline.mjs
-              marker "$log" 'NARROW_STAGE ' 'NARROW_CANONICAL ' 'HEADING_REUSE_STAGE ' 'NARROW_EDITOR_PASS ' 'NARROW_FALLBACK_PASS ' 'NARROW_ROUTE_PASS ' 'HEADING_MENU_PASS ' 'HEADING_OPEN_DEFER_OBSERVED ' 'HEADING_OPEN_FALLBACK_PASS ' 'HEADING_VIEWER_SCOPE_PASS ' 'HEADING_INITIAL ' 'BOARD_TEAM_LAYOUT_MOUNT_PASS '
-              if [ "$arm" != baseline ]; then marker "$log" 'HEADING_REUSE_EXACT_PASS '; fi
-              if [ "$arm" = combined ]; then marker "$log" 'ROW_REUSE_EXACT_PASS ' 'ROW_REUSE_STAGE '; fi
-              rail="artifacts/functional/138-$width-$arm-rail.log"
-              record "$rail" run_arm "$arm" PREFLIGHT=1 TOTAL=138 WIDTH=$width RUN=rail node scripts/cp-crm-02c6-stable-baseline.mjs
-              marker "$rail" 'COUNT_SELECTION_ACCEPTANCE ' 'TRUSTED_RAIL_ACCEPTANCE ' 'BOARD_TEAM_LAYOUT_MOUNT_PASS '
-            done
-          done
-          for arm in baseline heading combined; do
-            log="artifacts/functional/$arm-invalid-first.log"
-            record "$log" run_arm "$arm" RECEIPTS=malformed-first TOTAL=138 WIDTH=1440 RUN=retry node scripts/cp-crm-02c6-stable-baseline.mjs
-            marker "$log" FAILED_RECEIPT_LEGACY_RETRY_PASS 'BOARD_TEAM_LAYOUT_MOUNT_PASS '
-          done
-          test "$fail" = 0
-      - name: Targeted three-arm 138-row trusted timing screens
-        id: timing
-        if: always() && !cancelled() && steps.build.conclusion == 'success'
-        working-directory: fixture
-        run: |
-          set -euo pipefail
-          source "$RUNNER_TEMP/run-arm.sh"
-          mkdir -p artifacts/timing
-          export REVISION=$(git rev-parse HEAD)
-          fail=0
-          for width in 1440 390; do
-            if [ "$width" = 1440 ]; then arms='baseline heading combined'; else arms='combined heading baseline'; fi
-            for arm in $arms; do
-              log="artifacts/timing/138-$width-$arm.log"
-              { date -u +%FT%TZ; cat /proc/loadavg /proc/stat /proc/pressure/cpu; } > "$log.host-before"
-              set +e
-              run_arm "$arm" NARROW_TIMING=1 CAUSAL_TIMING=1 TOTAL=138 WIDTH=$width RUN=timing-$arm node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
-              status=$?
-              set -e
-              { date -u +%FT%TZ; cat /proc/loadavg /proc/stat /proc/pressure/cpu; } > "$log.host-after"
-              printf '%s\t%s\n' "$log" "$status" >> artifacts/timing/status.tsv
-              if [ "$status" -ne 0 ]; then fail=1; echo "::error::$log failed with exit $status"; fi
-              for mark in 'BOARD_TEAM_LAYOUT_MOUNT_PASS ' 'CAUSAL_RESULT_TIMELINE ' 'ACTUAL_BOARD_NOOP_SCREEN ' 'NARROW_TIMED_COMMITS '; do
-                if ! grep -q "^$mark" "$log"; then printf '%s#%s\t1\n' "$log" "$mark" >> artifacts/timing/status.tsv; fail=1; echo "::error::$log missing $mark"; fi
+          node scripts/board-team-layout-mount-browser.mjs > artifacts/functional/original-rail-max.log 2>&1
+          node scripts/board-inline-autosave-browser.mjs > artifacts/functional/autosave.log 2>&1
+          for total in 31 138; do
+            for width in 1440 390; do
+              for repeat in 1 2; do
+                log="artifacts/functional/rail-${total}-${width}-${repeat}.log"
+                PREFLIGHT=1 TOTAL=$total WIDTH=$width RUN="preflight-$repeat" node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
+                grep -q '^COUNT_SELECTION_ACCEPTANCE ' "$log"
+                grep -q '^TRUSTED_RAIL_ACCEPTANCE ' "$log"
+                grep -q '^BOARD_TEAM_LAYOUT_MOUNT_PASS ' "$log"
               done
-              sleep 2
             done
           done
-          test "$fail" = 0
-      - name: Paired phone style traces only if actual canonical heading retention verified
-        id: trace
-        if: always() && !cancelled() && steps.build.conclusion == 'success'
+          RECEIPTS=malformed-first TOTAL=138 WIDTH=1440 RUN=retry node scripts/cp-crm-02c6-stable-baseline.mjs > artifacts/functional/invalid-first.log 2>&1
+          grep -q '^FAILED_RECEIPT_LEGACY_RETRY_PASS' artifacts/functional/invalid-first.log
+          grep -q '^BOARD_TEAM_LAYOUT_MOUNT_PASS ' artifacts/functional/invalid-first.log
+      - name: Observe host and serial identical-source A/A
+        if: always() && steps.setup.outcome == 'success'
         working-directory: fixture
         run: |
           set -euo pipefail
-          source "$RUNNER_TEMP/run-arm.sh"
-          mkdir -p artifacts/trace
+          mkdir -p artifacts/board-aa
           export REVISION=$(git rev-parse HEAD)
-          if ! grep -q '^HEADING_REUSE_EXACT_PASS ' artifacts/functional/138-390-combined-narrow.log || ! grep -q '^ROW_REUSE_EXACT_PASS ' artifacts/functional/138-390-combined-narrow.log || ! grep -q '^HEADING_REUSE_EXACT_PASS ' artifacts/functional/138-390-heading-narrow.log; then
-            echo 'No proven phone-sized canonical combined heading/row retention; trace intentionally held, no style claim.' | tee artifacts/trace/skipped.txt
-            exit 0
-          fi
-          fail=0
-          for arm in heading combined; do
-            log="artifacts/trace/138-390-$arm.log";trace="artifacts/trace/138-390-$arm.trace.json"
-            set +e
-            run_arm "$arm" INTERMEDIATE_TRACE="$trace" STYLE_INVALIDATION_TRACE=1 NARROW_TIMING=1 CAUSAL_TIMING=1 TOTAL=138 WIDTH=390 RUN=trace-$arm node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
-            status=$?
-            set -e
-            printf '%s\t%s\n' "$log" "$status" >> artifacts/trace/status.tsv
-            if [ "$status" -ne 0 ]; then fail=1; echo "::error::$log failed with exit $status"; fi
-            for mark in 'BOARD_TEAM_LAYOUT_MOUNT_PASS ' 'CAUSAL_RESULT_TIMELINE ' 'ACTUAL_BOARD_NOOP_SCREEN ' 'NARROW_TIMED_COMMITS ' 'INTERMEDIATE_TRACE_CAPTURED '; do
-              if ! grep -q "^$mark" "$log"; then printf '%s#%s\t1\n' "$log" "$mark" >> artifacts/trace/status.tsv; fail=1; echo "::error::$log missing $mark"; fi
+          failed=0
+          host(){ date -u +%FT%TZ; for f in /proc/loadavg /proc/stat /proc/schedstat /proc/vmstat /proc/pressure/cpu /sys/fs/cgroup/cpu.max /sys/fs/cgroup/cpu.stat; do echo "$f"; if test -r "$f"; then cat "$f"; else echo unavailable; fi; done; }
+          {
+            node --version
+            npm --version
+            npx --no-install playwright --version
+            uname -r
+            nproc
+            taskset -cp $$
+            lscpu | grep -E '^(Architecture|CPU\(s\)|Model name|Hypervisor vendor):' || true
+            sha256sum frontend/app.js scripts/cp-crm-02c6-stable-baseline.mjs
+            host
+          } > artifacts/board-aa/environment.txt
+          for total in 138 31; do
+            for width in 1440 390; do
+              for pair in 1 2 3; do
+                if [ "$pair" = 2 ]; then arms='B A'; else arms='A B'; fi
+                for arm in $arms; do
+                  log="artifacts/board-aa/02c6-aa-$total-$width-$pair-$arm.log"
+                  host > "$log.host-before"
+                  set +e
+                  CAUSAL_TIMING=1 TOTAL=$total WIDTH=$width RUN="$pair-$arm" node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
+                  status=$?
+                  set -e
+                  host > "$log.host-after"
+                  printf '%s\t%s\n' "$log" "$status" >> artifacts/board-aa/status.tsv
+                  if [ "$status" != 0 ]; then failed=1; fi
+                  sleep 2
+                done
+              done
             done
           done
-          test "$fail" = 0
-      - name: Exact cross-arm canonical parity and strict targeted gates
-        if: always() && !cancelled() && steps.build.conclusion == 'success'
-        working-directory: fixture
-        run: python3 scripts/cp-crm-02d12-combined-summary.py artifacts
-      - name: Preserve all evidence including failed lanes
+          python3 scripts/cp-crm-02d13-calibration.py artifacts/board-aa || failed=1
+          test "$failed" = 0
+      - name: Preserve all diagnostic evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: cp-crm-perf-02d12-combined-screen
+          name: cp-crm-perf-02d13-calibration
           path: fixture/artifacts/
           if-no-files-found: warn
           retention-days: 7
