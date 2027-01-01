@@ -1,0 +1,88 @@
+# Disposable logging preflight only. Never merge to main.
+name: CP-BOARD-MATCH-INDEX-01 isolated retry-log preflight
+on:
+  push:
+    branches: [kelly/board-retry-log-preflight]
+    paths:
+      - '.github/diagnostics/board-retry-preflight/**'
+      - '.github/workflows/board-retry-log-preflight.yml'
+permissions:
+  contents: read
+concurrency:
+  group: board-retry-log-preflight
+  cancel-in-progress: false
+jobs:
+  log-preflight:
+    if: github.repository == 'wass-psti/APSYNTRACRM' && github.event_name == 'push' && github.ref == 'refs/heads/kelly/board-retry-log-preflight'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      BOARD_IMPORT_TEST_DEPS: /tmp/board-retry-log-preflight-deps
+      BOARD_RETRY_PREFLIGHT_DIR: /tmp/board-retry-log-preflight
+      BOARD_RETRY_PREFLIGHT_BASE: 56b9c95d9d0118e96401b5799744e3c4c58e8de0
+      SUPABASE_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify branch-only proposal
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "$BOARD_RETRY_PREFLIGHT_BASE"
+          expected="$(printf '%s\n' .github/diagnostics/board-retry-preflight/SHA256SUMS .github/diagnostics/board-retry-preflight/observer.mjs .github/diagnostics/board-retry-preflight/preflight.mjs .github/workflows/board-retry-log-preflight.yml | sort)"
+          test "$(git diff --name-only "$BOARD_RETRY_PREFLIGHT_BASE" HEAD | sort)" = "$expected"
+          sha256sum -c .github/diagnostics/board-retry-preflight/SHA256SUMS
+          node --check .github/diagnostics/board-retry-preflight/preflight.mjs
+          node .github/diagnostics/board-retry-preflight/observer.mjs --self-test
+      - run: npm install --prefix "$BOARD_IMPORT_TEST_DEPS" --ignore-scripts --no-audit --no-fund pg@8.16.3
+      - name: Start empty disposable stack with exact Stage-G local configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID DATABASE_URL DB_URL API_URL SERVICE_ROLE_KEY ANON_KEY PUBLISHABLE_KEY
+          test ! -e "$BOARD_RETRY_PREFLIGHT_DIR"
+          if docker inspect supabase_db_cp-tt-crm-02a8-replay >/dev/null 2>&1; then exit 1; fi
+          mkdir -p "$BOARD_RETRY_PREFLIGHT_DIR/supabase/migrations"
+          cat > "$BOARD_RETRY_PREFLIGHT_DIR/supabase/config.toml" <<'TOML'
+          project_id = "cp-tt-crm-02a8-replay"
+
+          [db]
+          major_version = 17
+          port = 55432
+
+          [db.migrations]
+          enabled = true
+          schema_paths = []
+
+          [db.seed]
+          enabled = false
+          sql_paths = []
+          TOML
+          umask 077
+          if ! npx --yes supabase@2.121.0 --workdir "$BOARD_RETRY_PREFLIGHT_DIR" start > "$RUNNER_TEMP/board-retry-start.log" 2>&1; then
+            echo "Disposable local stack start failed; output withheld because it may contain generated credentials."
+            exit 1
+          fi
+      - name: Prove admin settings restore and actual PostgREST causal logging
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID DATABASE_URL DB_URL API_URL SERVICE_ROLE_KEY ANON_KEY PUBLISHABLE_KEY
+          umask 077
+          npx --yes supabase@2.121.0 --workdir "$BOARD_RETRY_PREFLIGHT_DIR" status -o json > "$RUNNER_TEMP/board-retry-stack.json"
+          node .github/diagnostics/board-retry-preflight/preflight.mjs "$RUNNER_TEMP/board-retry-stack.json"
+      - name: Remove disposable stack and local generated credentials
+        if: always()
+        shell: bash
+        run: |
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID DATABASE_URL DB_URL API_URL SERVICE_ROLE_KEY ANON_KEY PUBLISHABLE_KEY
+          if test -d "$BOARD_RETRY_PREFLIGHT_DIR"; then
+            npx --yes supabase@2.121.0 --workdir "$BOARD_RETRY_PREFLIGHT_DIR" stop --project-id cp-tt-crm-02a8-replay --no-backup || true
+          fi
+          rm -f "$RUNNER_TEMP/board-retry-stack.json" "$RUNNER_TEMP/board-retry-start.log"
