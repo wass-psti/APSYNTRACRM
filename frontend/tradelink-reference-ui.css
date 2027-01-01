@@ -4,7 +4,7 @@
 .aps-tradelink-app.tl-reference-portal{
  --tl-ref-blue:#2563eb;--tl-ref-blue-dark:#1849be;
  --tl-ref-ink:#17191e;--tl-ref-muted:#6e7380;
- --tl-ref-line:#e4e7ec;--tl-ref-amber:#ee9c00;
+ --tl-ref-line:#e4e7ec;--tl-ref-amber:#9f6900;
  --tl-ref-back:#f8fafc;--tl-ref-radius:14px;
  --tl-ref-shadow:0 1px 2px #1419270d,0 3px 9px #14192709;
  background:var(--tl-ref-back);color:var(--tl-ref-ink);
@@ -33,7 +33,7 @@
  display:block;font-size:14px;font-weight:800;line-height:1.2;letter-spacing:-.025em
 }
 .tl-reference-portal .tl-reference-brand small{
- display:block;margin-top:3px;color:#9298a6;font-size:9px;
+ display:block;margin-top:3px;color:#6b6f79;font-size:9px;
  letter-spacing:.1em;font-weight:750;line-height:1
 }
 .tl-reference-portal .tl-reference-portal-links{
@@ -46,7 +46,7 @@
 .tl-reference-portal .tl-reference-manual>summary{
  min-height:34px;padding:7px 12px;border-radius:9px;
  display:inline-flex;align-items:center;justify-content:center;gap:7px;
- font-size:12px;font-weight:520;white-space:nowrap;color:#717481;text-decoration:none;
+ font-size:12px;font-weight:520;white-space:nowrap;color:#6c6f7c;text-decoration:none;
  line-height:1.15
 }
 .tl-reference-portal .tl-reference-portal-links a:hover,
@@ -410,7 +410,7 @@
 /* CP-TL-REBUILD-01: front-end-first enterprise shell.
    Deliberately presentation-only; no changes to signed Draft or Board contracts. */
 .aps-tradelink-app.tl-reference-portal{
- --tl-ref-back:#f8fafc;--tl-ref-ink:#1e293b;--tl-ref-muted:#64748b;
+ --tl-ref-back:#f8fafc;--tl-ref-ink:#1e293b;--tl-ref-muted:#5f6e84;
  --tl-ref-line:#e5eaf0;--tl-ref-blue:#315de6;--tl-ref-shadow:none;
  --tl-shell-max:1520px;--tl-shell-space:clamp(16px,2vw,30px);
  background:transparent;color:var(--tl-ref-ink);
@@ -565,7 +565,7 @@
  min-width:0;
 }
 .tl-reference-portal .tl-document-repository .tl-draft-list-filters .tl-draft-field>span{
- font-size:11px;color:#64748b;font-weight:650;
+ font-size:11px;color:#5f6e84;font-weight:650;
 }
 .tl-reference-portal .tl-document-repository .tl-draft-pagination-controls{
  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
@@ -641,7 +641,7 @@
  margin:6px 0 4px;font-size:12px;line-height:1.6;
 }
 .tl-reference-portal .tl-reference-module-guidance small{
- display:block;color:#64748b;font-size:11px;line-height:1.55;
+ display:block;color:#5f6e84;font-size:11px;line-height:1.55;
 }
 .tl-reference-portal .tl-reference-repository-actions{
  display:flex;align-items:center;justify-content:space-between;gap:12px;
@@ -724,7 +724,7 @@
 /* Route state owns selection, regardless of animation initialization.
    Suppress the historic permanent Create New emphasis on other routes. */
 .tl-reference-portal .tl-reference-portal-links .tl-reference-create:not([aria-current="page"]){
- background:transparent;color:#717481;border-color:transparent;
+ background:transparent;color:#6c6f7c;border-color:transparent;
  box-shadow:none;font-weight:520;
 }
 .tl-reference-portal .tl-reference-portal-links:not([data-motion-ready="true"]) > a[aria-current="page"]{
@@ -1228,7 +1228,7 @@ html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-ref-actions-menu:is(
 .tl-reference-portal .tl-reference-totals-help,
 .tl-reference-portal .tl-reference-totals-status{
  margin:9px 0 0;font-size:11px;line-height:1.45;
- color:var(--tl-ui-muted,#788193);
+ color:var(--tl-ui-muted,#66707f);
 }
 .tl-reference-portal .tl-reference-totals-status{margin-top:4px}
 .tl-reference-portal .tl-reference-totals-sr{
@@ -1306,7 +1306,7 @@ html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-ref-actions-menu:is(
 }
 .tl-reference-portal .tl-reference-approval-creator small,
 .tl-reference-portal .tl-reference-approval-stage small{
- display:block;color:#747e90;font-size:11px;line-height:1.55;
+ display:block;color:#677080;font-size:11px;line-height:1.55;
 }
 .tl-reference-portal .tl-reference-approval-stage{
  display:grid;grid-template-columns:minmax(0,1fr);gap:7px;
@@ -1348,7 +1348,7 @@ html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-ref-actions-menu:is(
  gap:16px;
 }
 .tl-reference-portal .tl-reference-module-approval .tl-reference-approval-stage h5 {
- font-size:12px;font-weight:650;color:#ce9100;margin:6px 0 3px;
+ font-size:12px;font-weight:650;color:#9a6d00;margin:6px 0 3px;
 }
 .tl-reference-portal .tl-reference-assignment-field {
  display:flex;flex-direction:column;gap:7px;min-width:0;
@@ -1391,13 +1391,13 @@ html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-ref-actions-menu:is(
  display:grid;gap:5px;padding:2px 7px 12px;border-bottom:1px solid var(--tl-ref-line);
 }
 .tl-reference-portal .tl-app-nav-heading>span{
- color:#8993a4;font-size:9px;font-weight:800;letter-spacing:.12em;
+ color:#68707d;font-size:9px;font-weight:800;letter-spacing:.12em;
 }
 .tl-reference-portal .tl-app-nav-heading>strong{
  color:#1d293b;font-size:17px;letter-spacing:-.025em;line-height:1.25;
 }
 .tl-reference-portal .tl-app-nav-heading>small{
- color:#7b8799;font-size:10px;line-height:1.45;
+ color:#66707f;font-size:10px;line-height:1.45;
 }
 .tl-reference-portal .tl-app-nav-links{display:grid;gap:4px}
 .tl-reference-portal .tl-app-nav .tl-module-link{
@@ -1544,9 +1544,9 @@ html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-ref-actions-menu:is(
 /* CP-TL-USER-MANUAL-UI-02 — guided quick start and searchable reference library. */
 .tl-reference-portal .tl-manual-hero-actions{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-top:19px}
 .tl-reference-portal .tl-manual-hero-actions a{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:36px;padding:8px 12px;border:1px solid #d8e4f6;border-radius:9px;font-size:10px;font-weight:760;text-decoration:none;transition:background .15s ease,border-color .15s ease,transform .15s ease}
-.tl-reference-portal .tl-manual-primary-link{background:#315f9f;color:#fff!important;border-color:#315f9f!important}
+.tl-reference-portal .tl-manual-primary-link{background:#315f9f;color:#fff;border-color:#315f9f!important}
 .tl-reference-portal .tl-manual-primary-link:hover{background:#244d85}
-.tl-reference-portal .tl-manual-secondary-link{background:#fff;color:#456184!important}
+.tl-reference-portal .tl-manual-secondary-link{background:#fff;color:#456184}
 .tl-reference-portal .tl-manual-secondary-link:hover{background:#f4f7fc;border-color:#b9cce8}
 .tl-reference-portal .tl-manual-quickstart{display:grid;grid-template-columns:minmax(180px,.72fr) minmax(0,2fr);align-items:center;gap:18px;padding:19px;border:1px solid #e3eaf3;border-radius:13px;background:#fbfcfe}
 .tl-reference-portal .tl-manual-quickstart-heading .tl-eyebrow,.tl-reference-portal .tl-manual-browse-heading .tl-eyebrow{margin:0 0 6px;color:#7a8eaa;font-size:9px;font-weight:850;letter-spacing:.1em}

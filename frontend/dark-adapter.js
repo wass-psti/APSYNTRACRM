@@ -99,7 +99,8 @@ export function textClass(c){
  if(!c||c.a<0.3)return null;
  const {h,l}=hsl(c);
  if(isNeutral(c)){if(l<0.3)return PREFIX+'i1';if(l<0.56)return PREFIX+'i2';return null;}
- return luminance(c)<0.13?PREFIX+'c-'+hueName(h):null;
+ // 0.215 is what 4.5:1 needs on the lightest dark surface (#16181c); below it the text is hard to read.
+ return luminance(c)<0.215?PREFIX+'c-'+hueName(h):null;
 }
 export function borderClass(c){
  if(!c||c.a<0.25)return null;

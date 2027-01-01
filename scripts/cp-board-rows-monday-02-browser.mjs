@@ -29,7 +29,7 @@ try{
    for(const n of [0,1]){
     const g=await row(n).evaluate(tr=>{const b=tr.querySelector('.board-item-open'),svg=[...b.querySelectorAll('svg')].find(x=>getComputedStyle(x).display!=='none');
      const s=svg.getBoundingClientRect(),c=b.getBoundingClientRect();return {size:s.width,h:tr.getBoundingClientRect().height,inside:s.left>=c.left&&s.right<=c.right&&s.top>=c.top-1&&s.bottom<=c.bottom+1};});
-    assert.equal(g.size,26);assert.equal(g.inside,true);assert.ok(g.h<=37,'row height '+g.h);
+    assert.equal(g.size,26);assert.equal(g.inside,true);assert.ok(g.h<=(await page.locator('table[data-mb-phone-rows]').count()?45:37),'row height '+g.h);
    }
    // Checklist: a ring with a check while open, a solid check when complete.
    const ring=n=>page.locator('[data-board-checklist="'+items[n].id+'"]');

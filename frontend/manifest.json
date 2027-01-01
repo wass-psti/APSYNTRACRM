@@ -1,0 +1,22 @@
+{
+  "name": "APSYNTRA CRM",
+  "short_name": "APSYNTRA",
+  "description": "Connected workspace for teams, boards and applications.",
+  "id": "../",
+  "start_url": "../",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#0b1230",
+  "theme_color": "#0b1230",
+  "lang": "en",
+  "categories": ["business", "productivity"],
+  "icons": [
+    { "src": "./assets/app-icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/app-icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/app-icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "My Boards", "url": "../#/boards", "icons": [{ "src": "./assets/app-icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "TimeTracker", "url": "../#/time-tracker", "icons": [{ "src": "./assets/app-icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ]
+}

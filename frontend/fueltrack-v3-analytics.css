@@ -26,7 +26,7 @@
 #app .ft3-analytics-kpi-top{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#71858e;font-size:10px;font-weight:750}
 #app .ft3-analytics-kpi-top>span:last-child{display:grid;place-items:center;width:31px;height:31px;border-radius:10px;background:#e9f4f4;color:#168b86;font-size:16px;font-weight:850}
 #app .ft3-analytics-kpi>strong{color:#1c3441;font-size:25px;font-weight:850;letter-spacing:-.035em;line-height:1.1;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-#app .ft3-analytics-kpi>small{margin-top:auto;color:#8799a0;font-size:9px;line-height:1.45}
+#app .ft3-analytics-kpi>small{margin-top:auto;color:#647176;font-size:9px;line-height:1.45}
 #app .ft3-analytics-kpi-spend .ft3-analytics-kpi-top>span:last-child{background:#eaf2fb;color:#467fb5}
 #app .ft3-analytics-kpi-volume .ft3-analytics-kpi-top>span:last-child{background:#e5f5f1;color:#218d78}
 #app .ft3-analytics-kpi-count .ft3-analytics-kpi-top>span:last-child{background:#edf0fb;color:#6477b2}
@@ -43,7 +43,7 @@
 #app .ft3-analytics-series-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:7px}
 #app .ft3-analytics-series-head>div{display:flex;flex-direction:column;gap:4px}
 #app .ft3-analytics-series-head>div strong{color:#2a4653;font-size:11px;font-weight:800}
-#app .ft3-analytics-series-head>div small{color:#8799a0;font-size:9px}
+#app .ft3-analytics-series-head>div small{color:#647176;font-size:9px}
 #app .ft3-analytics-series-total{color:#1e7d79;font-size:12px;font-weight:850;font-variant-numeric:tabular-nums}
 #app .ft3-analytics-v2 .ft3-signed-bars{min-height:195px;gap:7px;padding:14px 4px 10px;align-items:flex-end}
 #app .ft3-analytics-v2 .ft3-signed-bar{min-width:15px;max-width:48px;gap:8px}
@@ -66,14 +66,14 @@
 #app .ft3-analytics-detail .ft3-panel{min-height:0}
 #app .ft3-analytics-table-scroll{max-width:100%;overflow:auto}
 #app .ft3-analytics-table{width:100%;border-collapse:collapse;font-size:10px}
-#app .ft3-analytics-table th{padding:12px 15px;background:#f4f8fa;color:#718690;text-align:left;text-transform:uppercase;letter-spacing:.07em;font-size:9px;font-weight:850;white-space:nowrap}
+#app .ft3-analytics-table th{padding:12px 15px;background:#f4f8fa;color:#60727a;text-align:left;text-transform:uppercase;letter-spacing:.07em;font-size:9px;font-weight:850;white-space:nowrap}
 #app .ft3-analytics-table td{padding:12px 15px;border-top:1px solid #edf1f3;color:#526b76;white-space:nowrap;font-variant-numeric:tabular-nums}
 #app .ft3-analytics-table tbody tr:hover td{background:#f7fbfc}
 #app .ft3-analytics-price-highlight{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:19px 20px;border-bottom:1px solid #edf1f3;background:#f7fbfc}
 #app .ft3-analytics-price-highlight>div{display:flex;flex-direction:column;gap:6px}
 #app .ft3-analytics-price-highlight span{color:#748891;font-size:10px;font-weight:800}
 #app .ft3-analytics-price-highlight strong{color:#1c706e;font-size:27px;font-weight:850;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-#app .ft3-analytics-price-highlight small{color:#8799a0;font-size:9px}
+#app .ft3-analytics-price-highlight small{color:#647176;font-size:9px}
 #app .ft3-analytics-price-highlight>p{max-width:340px;margin:0;color:#7c9098;font-size:10px;line-height:1.55}
 #app .ft3-analytics-insight-empty{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:24px 22px;min-height:150px;justify-content:center}
 #app .ft3-analytics-insight-empty strong{color:#38515d;font-size:12px}

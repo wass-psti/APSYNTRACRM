@@ -109,3 +109,6 @@ html[data-aps-monday-theme="dark"] #app .aps-tradelink-app :is(input,select,text
 }
 
 }
+
+/* CP-MOBILE-SHELL-01: helper text in the TradeLink editor. */
+html[data-aps-monday-theme="dark"] .tl-reference-portal { --tl-editor-muted: #a3adbd; }

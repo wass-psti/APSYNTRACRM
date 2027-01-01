@@ -62,7 +62,7 @@
 .tt-gps-records{list-style:none;margin:0;padding:0;display:grid}
 .tt-gps-records li{display:flex;align-items:center;gap:13px;flex-wrap:wrap;padding:13px 4px;border-bottom:1px solid #f1eeeb;min-width:0;font-size:12px}
 .tt-gps-records li:last-child{border-bottom:0}
-.tt-gps-record-pin{font-size:17px;color:#16976b}
+.tt-gps-record-pin{font-size:17px;color:#127a57}
 .tt-gps-record-person{flex:1 1 155px;min-width:0}
 .tt-gps-record-person strong,.tt-gps-record-person small,.tt-gps-record-fix span,.tt-gps-record-fix small{display:block;overflow-wrap:anywhere}
 .tt-gps-record-person strong{color:#34312f}.tt-gps-record-person small,.tt-gps-record-fix small{color:#8b8580;margin-top:4px;font-size:11px}

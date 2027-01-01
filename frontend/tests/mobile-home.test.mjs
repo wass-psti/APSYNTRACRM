@@ -61,7 +61,7 @@ test('mobile home and immersive destinations never replace native application co
 });
 
 test('bottom navigation reaches real CRM sections and opens the existing global search', () => {
-  assert.match(script, /href="#\/boards" aria-label="My Boards"/);
+  assert.match(script, /href="#\/boards"' \+ current\('boards'\) \+ ' aria-label="My Boards"/);
   assert.match(script, /href="#\/settings"/);
   assert.match(script, /href="#\/overview\?section=favorites"/);
   assert.match(script, /data-apsm-open-search/);
