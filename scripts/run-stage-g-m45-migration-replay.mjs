@@ -394,6 +394,7 @@ function validateSource() {
       '20261231150000', // CP-BOARD-FILE-VIEWER-15 comments, versions and descriptions of Files column files; outside the frozen 2026-12-05 ledger.
       '20270101120000', // CP-BOARD-COLUMN-TYPES-16 Doc, Connect boards and Formula columns; outside the frozen 2026-12-05 ledger.
       '20270101125315', // Exact installed Fund Tracker shared register; dedicated signed PostgreSQL and browser acceptance outside frozen historical replay.
+      '20270101135046', // Exact installed CP-BOARD-MATCH-POSITION-01; dedicated current-source signed regression outside frozen historical replay.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))
