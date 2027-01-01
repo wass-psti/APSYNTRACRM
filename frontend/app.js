@@ -18838,7 +18838,7 @@ async function action(name,button){
    state.board.board.created_by===creatorId;
   if(!current()||await db.allowed(boardId,'view')!==true||!current())break;
   const {creatorProfileModel}=await import('./board/presentation/creator-profile.js');
-  const {mountBoardPersonalProfile}=await import('./board/presentation/board-personal-profile.js?v=16');
+  const {mountBoardPersonalProfile}=await import('./board/presentation/board-personal-profile.js?v=17');
   if(!current())break;
   const people=normalizeBoardPeople(state.board,{boardId,workspaceId,context:state.context,actorId:userId});
   const profile=creatorProfileModel(state.board,people,state.context);if(!profile)break;
@@ -18871,6 +18871,27 @@ async function action(name,button){
    },
    api:{
     details:profileDetailsApi(userId,workspaceId,authorized),
+    region:{
+     read:()=>call('apsyntra_own_profile_region_v1',{p_workspace_id:workspaceId},true),
+     save:(revision,values)=>call('apsyntra_own_profile_region_set_v1',{p_workspace_id:workspaceId,p_expected_revision:revision,p_language:values.language,p_timezone:values.timezone,p_hour_cycle:values.hourCycle,p_date_order:values.dateOrder,p_first_day:values.firstDay})
+    },
+    password:{
+     change:async(previous,next)=>{
+      if(!profile.self||!authorized())throw new Error('Only your own signed account can change its password.');
+      return auth.changePasswordWithCurrent(previous,next,authorized);
+     },
+     recover:async()=>{
+      if(!profile.self||!authorized())throw new Error('Only your own signed account can request password recovery.');
+      const user=await auth.getVerifiedUser({fresh:true});
+      if(!authorized()||user?.id!==userId||!user.email)throw new Error('Verified account email is unavailable.');
+      return requestPasswordRecovery(auth,user.email);
+     }
+    },
+    sessions:{
+     read:()=>call('apsyntra_own_profile_sessions_v1',{p_workspace_id:workspaceId},true),
+     revoke:id=>call('apsyntra_own_profile_session_revoke_v1',{p_workspace_id:workspaceId,p_session_id:id}),
+     logoutCurrent:async()=>{if(!profile.self||!authorized())throw new Error('Signed account changed.');hideModal();await action('logout',null);}
+    },
     rename:async value=>{
      if(!profile.self||typeof value!=='string'||value.length<2||value.length>80||/[\u0000-\u001f\u007f<>]/u.test(value))throw new Error('Enter a valid display name.');
      const rows=await call('update_own_profile',{p_display_name:value});

@@ -46,6 +46,8 @@ jobs:
       - name: Disposable PostgreSQL — existing MRH contracts
         run: |
           set -eu
+          # The temporary initdb server accepts Unix-socket connections before restart.
+          # Wait for TCP on the final PostgreSQL server before loading any fixture.
           run_contract() {
             name="ms-crm02-$1"
             fixture="$2"
@@ -53,10 +55,10 @@ jobs:
             destination="$4"
             docker run --rm -d --name "$name" -e POSTGRES_PASSWORD=disposable_only postgres@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f >/dev/null
             for i in $(seq 1 60); do
-              if docker exec "$name" pg_isready -U postgres >/dev/null 2>&1; then break; fi
+              if docker exec "$name" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then break; fi
               sleep 1
             done
-            docker exec "$name" pg_isready -U postgres
+            docker exec "$name" pg_isready -h 127.0.0.1 -U postgres
             docker cp "$candidate" "$name:$destination"
             docker exec -i "$name" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < "$fixture"
             docker stop "$name" >/dev/null
@@ -70,10 +72,10 @@ jobs:
           name=ms-crm02-pricing
           docker run --rm -d --name "$name" -e POSTGRES_PASSWORD=disposable_only postgres@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f >/dev/null
           for i in $(seq 1 60); do
-            if docker exec "$name" pg_isready -U postgres >/dev/null 2>&1; then break; fi
+            if docker exec "$name" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then break; fi
             sleep 1
           done
-          docker exec "$name" pg_isready -U postgres
+          docker exec "$name" pg_isready -h 127.0.0.1 -U postgres
           for f in integrations/material-sourcing/supabase/migrations/*.sql integrations/material-sourcing/supabase/seed.sql integrations/material-sourcing/crm-contract/pricing-contract.sql; do
             docker exec -i "$name" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < "$f"
           done
