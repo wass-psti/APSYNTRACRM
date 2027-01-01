@@ -17,9 +17,9 @@ const detail={board:{id:bid,workspace_id:wid,name:'Contacts',status:'active',upd
  columns:[],groups:[{id:group,title:'New import'}],items:[],values:[]};
 const destination={action:'existing',groupId:group};
 
-test('only twelve server-supported standard columns appear in searchable Column Center',()=>{
+test('only fifteen server-supported standard columns appear in searchable Column Center',()=>{
  const actual=new Set(BOARD_STANDARD_COLUMN_CATALOG.map(x=>x.type));
- assert.equal(actual.size,12);
+ assert.equal(actual.size,15);
  assert.deepEqual([...actual].sort(),[...BOARD_STRUCTURE_TYPES].sort());
  assert.deepEqual([...actual].sort(),[...SUPPORTED_COLUMN_TYPE_IDS].sort());
  const html=renderColumnCenterCards();
@@ -28,14 +28,14 @@ test('only twelve server-supported standard columns appear in searchable Column 
   assert.match(html,new RegExp('data-column-type="'+type+'"'));
   assert.match(select,new RegExp('value="'+type+'"'));
  }
- assert.doesNotMatch(html,/AI-powered|Marketplace apps|monday Doc/i);
- assert.doesNotMatch(select,/AI-powered|Marketplace apps|monday Doc/i);
+ assert.doesNotMatch(html,/AI-powered|Marketplace apps|monday Doc|Accounts|Contacts/i);
+ assert.doesNotMatch(select,/AI-powered|Marketplace apps|monday Doc|Accounts|Contacts/i);
 });
 test('column search uses descriptions, categories and priority as a Status keyword only',()=>{
  assert.deepEqual(searchStandardColumns('priority').map(x=>x.type),['status']);
  assert.deepEqual(searchStandardColumns('email').map(x=>x.type),['email']);
  assert.deepEqual(searchStandardColumns('Super useful').map(x=>x.type),
-  ['timeline','email','url','files']);
+  ['timeline','email','url','files','doc','connect','formula']);
  assert.deepEqual(searchStandardColumns('No such operational type'),[]);
  assert.equal(findStandardColumnType('phone'),null);
 });
@@ -51,7 +51,7 @@ test('authorized board structure exposes searchable type cards without changing 
  assert.match(html,/data-structure-choice-options hidden/);
  assert.match(html,/value="status"/);
  assert.match(html,/name="primaryLabel"/);
- assert.doesNotMatch(html,/data-column-type="formula"/);
+ assert.match(html,/data-column-type="formula"/);assert.doesNotMatch(html,/data-column-type="mirror"/);
  const app=readFileSync('frontend/app.js','utf8');
  assert.match(app,/const syncColumnPicker=/);
  assert.match(app,/data-column-catalog-search/);

@@ -20959,7 +20959,7 @@ function ph(e, t) {
 	}
 }
 function mh(e, t, n, r) {
-	if (++r.nodes > 1500 || n > 12 || !rh(e) || e.type !== t) throw Error("Invalid or oversized rich document.");
+	if (++r.nodes > (r.most ?? 1500) || n > 12 || !rh(e) || e.type !== t) throw Error("Invalid or oversized rich document.");
 	ah(e, [
 		"type",
 		"attrs",
@@ -37259,22 +37259,303 @@ function kC({ file: e, read: t, pdfAssetBase: n, open: r, comments: i, download:
 		]
 	});
 }
+// frontend/board/collaboration/ui/BoardDocViewer.tsx
+var AC = {
+	type: "doc",
+	content: [{ type: "paragraph" }]
+}, jC = (e) => new Date(e).toLocaleString("en-US", {
+	month: "short",
+	day: "numeric",
+	hour: "numeric",
+	minute: "2-digit"
+});
+function MC(e) {
+	let [t, n] = (0, O.useState)("loading"), [r, i] = (0, O.useState)(""), [a, o] = (0, O.useState)(!1), [s, c] = (0, O.useState)(""), [l, u] = (0, O.useState)(""), [d, f] = (0, O.useState)(""), [p, m] = (0, O.useState)(null), [h, g] = (0, O.useState)(!1), [_, v] = (0, O.useState)(!1), [y, b] = (0, O.useState)(0), x = (0, O.useRef)(null), S = (0, O.useRef)(null), C = (0, O.useRef)(null), w = (0, O.useRef)(!0), T = (0, O.useRef)({
+		id: "",
+		revision: 0,
+		title: "",
+		content: AC,
+		images: {},
+		dirty: !1,
+		stopped: !1
+	}), E = (0, O.useRef)(0), D = (0, O.useRef)(null), k = (0, O.useRef)(/* @__PURE__ */ new Map()), A = (0, O.useCallback)((t, r) => {
+		T.current = {
+			id: t?.id ?? crypto.randomUUID(),
+			revision: t?.revision ?? 0,
+			title: t?.title ?? (e.itemTitle.trim().slice(0, 240) || "Untitled"),
+			content: t?.content ?? AC,
+			images: { ...t?.images },
+			dirty: !1,
+			stopped: !1
+		}, c(T.current.title), o(r), m(null), f(""), u(t ? "Edited " + jC(t.updatedAt) + " by " + t.updatedBy : ""), n("ready"), b((e) => e + 1);
+	}, []), j = (0, O.useCallback)(async () => {
+		n("loading");
+		try {
+			let t = await e.load();
+			w.current && e.current() && A(t.doc, t.canEdit);
+		} catch (t) {
+			w.current && e.current() && (i(t instanceof Error && t.friendly ? t.message : "Check the connection and try again."), n("failed"));
+		}
+	}, []), M = (0, O.useCallback)(async () => {
+		if (clearTimeout(E.current), D.current) return await D.current, T.current.dirty && !T.current.stopped ? M() : void 0;
+		let t = T.current;
+		if (!t.dirty || t.stopped || !t.title.trim()) return;
+		t.dirty = !1, w.current && u("Saving…");
+		let n = new Set(_h(t.content)), r = t.content, i = Object.fromEntries(Object.entries(t.images).filter(([e]) => n.has(e)));
+		[...n].some((e) => !i[e]) ? (t.dirty = !0, w.current && u("Waiting for an image…")) : (D.current = (async () => {
+			try {
+				let n = await e.save({
+					id: t.id,
+					revision: t.revision,
+					title: t.title.trim(),
+					content: r,
+					images: i
+				});
+				t.revision = n.revision, w.current && (f(""), u(t.dirty ? "Saving…" : "Saved"));
+			} catch (n) {
+				t.dirty = !0;
+				let r = n;
+				if (r.code === "PT409" || Number(r.status) === 409) {
+					if (t.stopped = !0, w.current) {
+						u("Not saved");
+						try {
+							let t = await e.load();
+							w.current && (t.doc ? m(t.doc) : f("This document was removed by someone else. Copy your text before closing."));
+						} catch {
+							f("This document was changed by someone else. Copy your text, then open it again.");
+						}
+					}
+				} else w.current && (u("Not saved"), f(r.message && n.friendly || Number(r.status) >= 400 && Number(r.status) < 500 ? String(r.message) : "The last changes are not saved yet. They are tried again as you type."));
+			}
+		})(), await D.current, D.current = null, T.current.dirty && !T.current.stopped && w.current && T.current === t && (E.current = window.setTimeout(() => void M(), 4e3)));
+	}, []), N = () => {
+		T.current.dirty = !0, clearTimeout(E.current), E.current = window.setTimeout(() => void M(), 1100);
+	};
+	(0, O.useEffect)(() => {
+		w.current = !0, e.tools.prepareRichStyle(), j();
+		let t = (e) => {
+			(T.current.dirty || D.current) && (e.preventDefault(), M());
+		};
+		return window.addEventListener("beforeunload", t), () => {
+			w.current = !1, window.removeEventListener("beforeunload", t), M();
+		};
+	}, []), (0, O.useEffect)(() => {
+		if (t !== "ready" || !x.current) return;
+		let r = !0, o = x.current, s = T.current;
+		return e.tools.loadRichEditor().then((t) => {
+			r && (S.current = t.mountBoardUpdateRichEditor(o, {
+				doc: !0,
+				initialDocument: s.content,
+				disabled: !a,
+				autoFocus: a && s.revision === 0,
+				onChange: (e, t) => {
+					r && T.current === s && a && (e ? (f(""), s.content = e.document, N()) : f(t));
+				},
+				onInsertImages: a ? (t) => t.map((t) => {
+					let n = crypto.randomUUID();
+					return k.current.set(n, t), e.uploadImage(n, t).then((e) => {
+						s.images[n] = e, s.dirty && N();
+					}).catch((e) => {
+						w.current && f(e.message || "An image could not be uploaded. Remove it and try again.");
+					}), {
+						fileKey: n,
+						width: 75,
+						alt: t.name
+					};
+				}) : void 0,
+				resolveInlineImage: async (t) => k.current.get(t) ?? (s.images[t] ? e.readImage(s.images[t]) : null)
+			}));
+		}).catch(() => {
+			r && (i("The editor could not load."), n("failed"));
+		}), () => {
+			r = !1;
+			let e = S.current;
+			S.current = null, queueMicrotask(() => e?.dispose());
+		};
+	}, [t, y]), (0, O.useEffect)(() => {
+		if (!h) return;
+		let e = (e) => {
+			C.current?.contains(e.target) || (g(!1), v(!1));
+		};
+		return document.addEventListener("pointerdown", e, !0), () => document.removeEventListener("pointerdown", e, !0);
+	}, [h]);
+	let P = () => {
+		let e = T.current;
+		e.revision = p.revision, e.images = {
+			...p.images,
+			...e.images
+		}, e.stopped = !1, e.dirty = !0, m(null), M();
+	}, F = async () => {
+		let t = T.current;
+		t.stopped = !0, clearTimeout(E.current), await D.current;
+		try {
+			t.revision && await e.remove(t.id), t.dirty = !1, e.toast("Document deleted"), e.close();
+		} catch (e) {
+			t.stopped = !1, g(!1), v(!1), f(e.message || "The document could not be deleted.");
+		}
+	};
+	return /* @__PURE__ */ (0, K.jsxs)(K.Fragment, { children: [
+		/* @__PURE__ */ (0, K.jsxs)("header", {
+			className: "bd-header",
+			children: [
+				/* @__PURE__ */ (0, K.jsx)(Je, {
+					size: 20,
+					"aria-hidden": "true"
+				}),
+				/* @__PURE__ */ (0, K.jsx)("div", { children: /* @__PURE__ */ (0, K.jsxs)("p", {
+					id: "board-updates-title",
+					children: [
+						/* @__PURE__ */ (0, K.jsx)("span", { children: e.boardName }),
+						" › ",
+						/* @__PURE__ */ (0, K.jsx)("span", { children: e.itemTitle }),
+						" › ",
+						/* @__PURE__ */ (0, K.jsx)("span", { children: e.columnName })
+					]
+				}) }),
+				/* @__PURE__ */ (0, K.jsx)("span", {
+					className: "bd-state",
+					role: "status",
+					children: l
+				}),
+				a && t === "ready" && /* @__PURE__ */ (0, K.jsxs)("span", {
+					className: "bd-menu",
+					ref: C,
+					children: [/* @__PURE__ */ (0, K.jsx)("button", {
+						type: "button",
+						className: "bd-icon",
+						"aria-label": "Document options",
+						"aria-expanded": h,
+						onClick: () => g(!h),
+						children: /* @__PURE__ */ (0, K.jsx)(Re, {
+							size: 18,
+							"aria-hidden": "true"
+						})
+					}), h && /* @__PURE__ */ (0, K.jsx)("div", {
+						role: "group",
+						"aria-label": "Document options",
+						children: _ ? /* @__PURE__ */ (0, K.jsxs)(K.Fragment, { children: [
+							/* @__PURE__ */ (0, K.jsx)("p", { children: "Delete this document? This cannot be undone." }),
+							/* @__PURE__ */ (0, K.jsx)("button", {
+								type: "button",
+								className: "is-danger",
+								onClick: () => void F(),
+								children: "Delete"
+							}),
+							/* @__PURE__ */ (0, K.jsx)("button", {
+								type: "button",
+								onClick: () => {
+									g(!1), v(!1);
+								},
+								children: "Keep it"
+							})
+						] }) : /* @__PURE__ */ (0, K.jsxs)("button", {
+							type: "button",
+							onClick: () => v(!0),
+							children: [/* @__PURE__ */ (0, K.jsx)(Vn, {
+								size: 16,
+								"aria-hidden": "true"
+							}), "Delete document"]
+						})
+					})]
+				}),
+				/* @__PURE__ */ (0, K.jsx)("button", {
+					type: "button",
+					className: "bd-icon",
+					"data-bu-close": !0,
+					"aria-label": "Close document",
+					children: /* @__PURE__ */ (0, K.jsx)($n, {
+						size: 20,
+						"aria-hidden": "true"
+					})
+				})
+			]
+		}),
+		p && /* @__PURE__ */ (0, K.jsxs)("div", {
+			className: "bd-notice",
+			role: "alert",
+			children: [
+				/* @__PURE__ */ (0, K.jsxs)("span", { children: [p.updatedBy, " changed this document while you were writing."] }),
+				/* @__PURE__ */ (0, K.jsx)("button", {
+					type: "button",
+					onClick: () => A(p, !0),
+					children: "Show their version"
+				}),
+				/* @__PURE__ */ (0, K.jsx)("button", {
+					type: "button",
+					onClick: P,
+					children: "Keep mine"
+				})
+			]
+		}),
+		d && /* @__PURE__ */ (0, K.jsx)("div", {
+			className: "bd-notice is-wrong",
+			role: "alert",
+			children: /* @__PURE__ */ (0, K.jsx)("span", { children: d })
+		}),
+		/* @__PURE__ */ (0, K.jsx)("div", {
+			className: "bd-scroll",
+			children: t === "loading" ? /* @__PURE__ */ (0, K.jsx)("p", {
+				className: "bd-wait",
+				role: "status",
+				children: "Opening document…"
+			}) : t === "failed" ? /* @__PURE__ */ (0, K.jsxs)("div", {
+				className: "bd-wait",
+				role: "status",
+				children: [
+					/* @__PURE__ */ (0, K.jsx)("h3", { children: "The document could not be opened" }),
+					/* @__PURE__ */ (0, K.jsx)("p", { children: r }),
+					/* @__PURE__ */ (0, K.jsx)("button", {
+						type: "button",
+						className: "bu-secondary",
+						onClick: () => void j(),
+						children: "Try again"
+					})
+				]
+			}) : /* @__PURE__ */ (0, K.jsxs)("div", {
+				className: "bd-page" + (a ? "" : " is-reading"),
+				children: [/* @__PURE__ */ (0, K.jsx)("input", {
+					className: "bd-title",
+					"aria-label": "Document title",
+					placeholder: "Untitled",
+					maxLength: 240,
+					readOnly: !a,
+					value: s,
+					onChange: (e) => {
+						c(e.target.value), T.current.title = e.target.value, N();
+					},
+					onBlur: () => {
+						if (!s.trim()) {
+							let t = e.itemTitle.trim().slice(0, 240) || "Untitled";
+							c(t), T.current.title = t, N();
+						}
+					},
+					onKeyDown: (e) => {
+						e.key === "Enter" && (e.preventDefault(), S.current?.focus?.());
+					}
+				}), /* @__PURE__ */ (0, K.jsx)("div", {
+					className: "bd-body",
+					ref: x
+				}, y)]
+			})
+		})
+	] });
+}
 // frontend/board/inline/ui/mount.tsx
-function AC(e, t) {
+function NC(e, t) {
 	let n = (0, rr.createRoot)(e);
 	return (0, nr.flushSync)(() => n.render(/* @__PURE__ */ (0, K.jsx)(dr, { ...t }))), e.dataset.boardInlineReactReady = "true", () => {
 		n.unmount(), delete e.dataset.boardInlineReactReady;
 	};
 }
-function jC(e, t) {
+function PC(e, t) {
 	let n = (0, rr.createRoot)(e);
 	return (0, nr.flushSync)(() => n.render(/* @__PURE__ */ (0, K.jsx)(FS, { ...t }))), () => n.unmount();
 }
-function MC(e, t) {
+function FC(e, t) {
 	let n = (0, rr.createRoot)(e);
 	return (0, nr.flushSync)(() => n.render(/* @__PURE__ */ (0, K.jsx)(KS, { ...t }))), () => n.unmount();
 }
-function NC(e) {
+function IC(e) {
 	let t = (0, rr.createRoot)(e), n = [];
 	function r() {
 		for (let e of n) e.unmount();
@@ -37297,19 +37578,23 @@ function NC(e) {
 		}
 	};
 }
-function PC(e, t) {
+function LC(e, t) {
 	let n = (0, rr.createRoot)(e);
 	return (0, nr.flushSync)(() => n.render(/* @__PURE__ */ (0, K.jsx)($S, { ...t }))), () => n.unmount();
 }
-function FC(e, t) {
+function RC(e, t) {
 	let n = (0, rr.createRoot)(e);
 	return (0, nr.flushSync)(() => n.render(/* @__PURE__ */ (0, K.jsx)(TC, { ...t }))), () => n.unmount();
 }
-function IC(e, t) {
+function zC(e, t) {
 	let n = (0, rr.createRoot)(e), r = (e) => (0, nr.flushSync)(() => n.render(/* @__PURE__ */ (0, K.jsx)(kC, { ...e })));
 	return r(t), {
 		render: r,
 		dispose: () => n.unmount()
 	};
 }
-export { IC as mountBoardFileCardReact, FC as mountBoardFileViewerReact, NC as mountBoardImportReact, AC as mountBoardInlineReact, MC as mountBoardUpdateFeedReact, jC as mountBoardUpdatesReact, PC as mountSpreadsheetBoardReact };
+function BC(e, t) {
+	let n = (0, rr.createRoot)(e);
+	return (0, nr.flushSync)(() => n.render(/* @__PURE__ */ (0, K.jsx)(MC, { ...t }))), () => n.unmount();
+}
+export { BC as mountBoardDocReact, zC as mountBoardFileCardReact, RC as mountBoardFileViewerReact, IC as mountBoardImportReact, NC as mountBoardInlineReact, FC as mountBoardUpdateFeedReact, PC as mountBoardUpdatesReact, LC as mountSpreadsheetBoardReact };

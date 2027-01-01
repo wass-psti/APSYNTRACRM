@@ -1,6 +1,6 @@
 /** CMP-01: only operational, server-backed ordinary-board column types.
  * Inventory is intentionally narrower than monday.com; no AI, Marketplace,
- * proprietary monday or unimplemented relationship columns. Files (Revision
+ * or proprietary monday columns. Files (Revision
  * 147) stores private uploads in the board's work-board-files folder.
  */
 import {CMP02_SCHEMA_ACTIVATED} from '../inline/typed-cmp02.js';
@@ -27,6 +27,9 @@ export const BOARD_STANDARD_COLUMN_CATALOG=Object.freeze([
  {type:'email',label:'Email',group:'Super useful',description:'Validated email address.',icon:'@',keywords:'contact'},
  {type:'url',label:'Link',group:'Super useful',description:'Validated HTTP(S) URL.',icon:'↗',keywords:'website url'},
  {type:'files',label:'Files',group:'Super useful',description:'Private files and documents for each item, up to 20 MB each.',icon:'F',keywords:'file upload attachment document pdf image'},
+ {type:'doc',label:'Doc',group:'Super useful',description:'A document in each row, with headings, lists, tables and images.',icon:'D',keywords:'document page notes write'},
+ {type:'connect',label:'Connect boards',group:'Super useful',description:'Link rows to rows of other boards, shown on both.',icon:'⇄',keywords:'link relation mirror board'},
+ {type:'formula',label:'Formula',group:'Super useful',description:'Works out a value from the other columns of the row.',icon:'Σ',keywords:'calculate function math sum if'},
  ...(CMP02_SCHEMA_ACTIVATED?CMP02_STAGED_CATALOG:[])
 ]);
 export const BOARD_STANDARD_COLUMN_GROUPS=Object.freeze(['Essentials','Super useful']);

@@ -39,12 +39,16 @@ export function reanchorOpenPicker(previous, next) {
   return true;
 }
 
-/** The live element for the same board cell as a detached trigger. */
+/** The live element for the same board cell, or the same column's menu button, as a detached trigger. */
 function sameCell(node, doc) {
+  const esc = value => (globalThis.CSS?.escape ? CSS.escape(value) : String(value).replace(/["\\]/g, '\\$&'));
+  if (node?.dataset?.action === 'board-column-context') {
+    const key = node.closest('th')?.dataset.columnKey;
+    return key ? doc.querySelector('th[data-column-key="' + esc(key) + '"] [data-action="board-column-context"]') : null;
+  }
   const item = node?.dataset?.itemId;
   const column = node?.dataset?.columnKey;
   if (!item || !column) return null;
-  const esc = value => (globalThis.CSS?.escape ? CSS.escape(value) : String(value).replace(/["\\]/g, '\\$&'));
   return doc.querySelector('[data-action="inline-cell-start"][data-item-id="' + esc(item) +
     '"][data-column-key="' + esc(column) + '"]');
 }

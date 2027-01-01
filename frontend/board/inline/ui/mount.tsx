@@ -73,3 +73,11 @@ export function mountBoardFileCardReact(container:HTMLElement,props:React.Compon
  render(props);
  return {render,dispose:()=>root.unmount()};
 }
+
+import {BoardDocViewer,type DocViewerProps} from "../../collaboration/ui/BoardDocViewer";
+/** CP-BOARD-COLUMN-TYPES-16: a document of a Doc column. */
+export function mountBoardDocReact(container:HTMLElement,props:DocViewerProps){
+ const root=createRoot(container);
+ flushSync(()=>root.render(<BoardDocViewer {...props}/>));
+ return ()=>root.unmount();
+}

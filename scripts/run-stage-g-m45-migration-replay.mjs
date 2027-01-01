@@ -392,6 +392,7 @@ function validateSource() {
       '20261231090000', // CP-BOARD-SHARING-13 editors, Admins on boards, shared widths, seen-by and edited updates; outside the frozen 2026-12-05 ledger.
       '20261231140000', // CP-WS-TEAMS-DEPARTMENTS-14 teams and departments in one list, team owners, join requests and person cards; outside the frozen 2026-12-05 ledger.
       '20261231150000', // CP-BOARD-FILE-VIEWER-15 comments, versions and descriptions of Files column files; outside the frozen 2026-12-05 ledger.
+      '20270101120000', // CP-BOARD-COLUMN-TYPES-16 Doc, Connect boards and Formula columns; outside the frozen 2026-12-05 ledger.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))

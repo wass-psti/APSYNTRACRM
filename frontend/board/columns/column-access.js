@@ -2,9 +2,9 @@
 import {ApiError} from '../../session.js';
 import {validUuid} from '../../data.js';
 import {readStatusIndicators} from './status-settings-ui.js';
-export const COLUMN_ACCESS_TYPES=new Set(['text','long_text','number','status','dropdown','date','people','checkbox','url','email','timeline','phone','rating','percentage','files']);
+export const COLUMN_ACCESS_TYPES=new Set(['text','long_text','number','status','dropdown','date','people','checkbox','url','email','timeline','phone','rating','percentage','files','doc','connect','formula']);
 /** These can have their editing restricted, not their view. */
-export const EDIT_ONLY_ACCESS_TYPES=new Set(['phone','rating','percentage','files']);
+export const EDIT_ONLY_ACCESS_TYPES=new Set(['phone','rating','percentage','files','doc','connect','formula']);
 export function isColumnAccessTarget(c){
  return !!(c&&validUuid(c.id)&&COLUMN_ACCESS_TYPES.has(c.data_type)&&!c.system_key&&!c.required&&!c.virtual&&
   typeof c.column_key==='string'&&/^custom[:_]/.test(c.column_key)&&c.config?.item_id_v1!==true);

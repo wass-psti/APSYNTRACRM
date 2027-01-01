@@ -1,10 +1,11 @@
 /** Ordinary-board search and sort, over already authorized loaded records only. */
 import {cellColumn,visibleValue} from '../inline/inline-items.js';
+import {boardValues} from '../columns/derived-values.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const toolbarIcon=(kind)=>`<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${({search:'<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>',clear:'<path d="m7 7 10 10M17 7 7 17"/>',settings:'<path d="M3 6h18M3 12h18M3 18h18"/><circle cx="9" cy="6" r="2.5" fill="white"/><circle cx="15" cy="12" r="2.5" fill="white"/><circle cx="8" cy="18" r="2.5" fill="white"/>',help:'<circle cx="12" cy="12" r="8.5"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3h.01"/>',group:'<rect x="4" y="5" width="16" height="14" rx="1"/><path d="M8 5v14M8 10h12"/>',import:'<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',sort:'<path d="M3 7h10M3 12h7M3 17h4m12 3V4m-3 3 3-3 3 3"/>',down:'<path d="m7 10 5 5 5-5"/>'})[kind]||''}</svg>`;
 export function searchColumns(detail,columns){return columns.filter(c=>c.key!=='actions'&&(c.key==='owner'||c.key==='due'||cellColumn(detail,c.key))).map(c=>({...c,type:cellColumn(detail,c.key)?.data_type||(c.key==='owner'?'people':c.key==='due'?'date':'text')}));}
 export function createSearchIndex(detail,columns){
- const values=new Map((detail.values||[]).map(v=>[`${v.item_id}:${v.column_id}`,v]));
+ const values=new Map(boardValues(detail).map(v=>[`${v.item_id}:${v.column_id}`,v]));
  const people=new Map((detail.members||[]).map(m=>[m.user_id,m.display_name||m.email||'']));
  const defs=new Map(columns.map(c=>[c.key,cellColumn(detail,c.key)]));
  const index=new Map();
