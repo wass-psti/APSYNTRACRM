@@ -236,5 +236,26 @@ done
 old_benchmark_status=0
 node scripts/frt-liquidation-outstanding-benchmark.mjs "$benchmark_output" || old_benchmark_status=$?
 rm -f "$benchmark_output"
-psql_in < sql/tests/cp-frt-register-facets-02b-performance.sql
+# CP-FRT-02B.1 additive optimization. The prior exact v1-body fixture above
+# deliberately runs before applying the exact registered, qualified migration.
+optimized_migration=supabase/migrations/20270101125315_cp_frt_register_shared_02b1.sql
+cmp --silent supabase/migration-candidates/cp-frt-register-shared-02b1.sql "$optimized_migration"
+# Preserve original source history and the unmodified official 10k gate.
+printf '%s  %s\n' 452c8cce298aad21acd2878fd5deb12b404861d7e19fcc3684dbfbfb355f2b08 "$optimized_migration" | sha256sum --check --status
+printf '%s  %s\n' c2621faf6a327fe2a5aec2dbacaa322fdcb2888d86a17c0fc86be5174079eb4b "sql/candidates/cp-frt-register-shared-02b1-rollback.sql" | sha256sum --check --status
+printf '%s  %s\n' 9ae46b5cbb30751ec2c7998d9c3e76dd246715e2a3405268efdda01d1daf7439 "sql/tests/cp-frt-register-shared-02b1-baseline.sql" | sha256sum --check --status
+printf '%s  %s\n' 88e13e00cd85a4764f5b3c26ee1e23d9b2c5a292261da1de5a4852ec21a08e02 "sql/tests/cp-frt-register-shared-02b1-equivalence.sql" | sha256sum --check --status
+printf '%s  %s\n' 178d0227406c38780452944c6cb7058b01aa3eb8ea6a9bb1fb215aef27a8e836 "sql/tests/cp-frt-register-shared-02b1-paired-performance.sql" | sha256sum --check --status
+printf '%s  %s\n' ae40688fee822933541fb594b3762aa77be7cdf1eb9491d4e0f74c0331924929 "sql/tests/cp-frt-register-shared-02b1-rollback-check.sql" | sha256sum --check --status
+psql_in < sql/tests/cp-frt-register-shared-02b1-baseline.sql
+psql_in < "$optimized_migration"
+psql_in < sql/tests/cp-frt-register-shared-02b1-equivalence.sql
+official_status=0
+psql_in < sql/tests/cp-frt-register-facets-02b-performance.sql || official_status=$?
+paired_status=0
+psql_in < sql/tests/cp-frt-register-shared-02b1-paired-performance.sql || paired_status=$?
+psql_in < sql/candidates/cp-frt-register-shared-02b1-rollback.sql
+psql_in < sql/tests/cp-frt-register-shared-02b1-rollback-check.sql
+printf 'CP_FRT_02B1_GATE_RESULTS official=%s paired=%s prior_outstanding=%s\n' "$official_status" "$paired_status" "$old_benchmark_status"
+if [[ "$official_status" != 0 || "$paired_status" != 0 ]]; then exit 1; fi
 exit "$old_benchmark_status"

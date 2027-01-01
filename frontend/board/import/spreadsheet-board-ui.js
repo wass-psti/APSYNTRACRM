@@ -1,6 +1,7 @@
+import {verifyImportPeopleDirectory} from './import-native-identities.js?v=cp-board-import-parity-01d2';
 import {parseImportFile} from './import-parse.js?v=cp-board-import-parity-01b';
 import {spreadsheetHeaderChoices,selectSpreadsheetHeader,suggestSpreadsheetTypes,
- reviewSpreadsheetBoard,createSpreadsheetBoard} from './spreadsheet-board.js?v=cp-board-import-parity-01b-cp-board-import-parity-01d1';
+ reviewSpreadsheetBoard,createSpreadsheetBoard} from './spreadsheet-board.js?v=cp-board-import-parity-01b-cp-board-import-parity-01d2';
 
 let wizardActive=false;
 
@@ -16,10 +17,10 @@ export async function openSpreadsheetBoardWizard({api,auth,workspaceId,workspace
  const styleId='aps-spreadsheet-board-style';
  if(!document.getElementById(styleId)){
   const style=document.createElement('link');style.id=styleId;style.rel='stylesheet';
-  style.href=new URL('./import-parity.css?v=cp-board-import-parity-01c-cp-board-import-parity-01d1',import.meta.url).href;
+  style.href=new URL('./import-parity.css?v=cp-board-import-parity-01c-cp-board-import-parity-01d2',import.meta.url).href;
   document.head.append(style);
  }
- const {mountSpreadsheetBoardReact}=await import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-import-parity-01b-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-import-parity-01c-cp-board-import-parity-01d1-cp-board-column-types-16');
+ const {mountSpreadsheetBoardReact}=await import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-import-parity-01b-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-import-parity-01c-cp-board-import-parity-01d2-cp-board-column-types-16');
  overlay=document.createElement('div');overlay.className='aps-import-overlay';
  document.body.append(overlay);
  const close=()=>{try{dispose?.();}finally{overlay.remove();wizardActive=false;}};
@@ -27,6 +28,14 @@ export async function openSpreadsheetBoardWizard({api,auth,workspaceId,workspace
    workspaceId,workspaceLabel,folderLabel,
    parse:file=>parseImportFile(file,{rawRows:true,includeRowNumbers:true}),
    headers:spreadsheetHeaderChoices,selectHeader:selectSpreadsheetHeader,suggest:suggestSpreadsheetTypes,
+   loadPeople:async()=>{
+    const before=await auth.getVerifiedUser(),ctx=await api.context();
+    if(before?.id!==signed.id||auth.userId!==signed.id||ctx.user_id!==signed.id||
+       ctx.workspace_id!==workspaceId||ctx.profile?.status!=='active')throw Error('Signed workspace changed. Reopen the wizard.');
+    const raw=await api.rpc('apsyntra_teams_v2',{p_workspace_id:workspaceId},{freshRead:true});
+    if(auth.userId!==signed.id)throw Error('Signed People directory could not be verified.');
+    return verifyImportPeopleDirectory(raw,{actorId:signed.id,workspaceId});
+   },
    review:data=>reviewSpreadsheetBoard({...data,extendedReferences:api.extendedRefsSupported===true}),
    commit:(review,onProgress)=>createSpreadsheetBoard({api,auth,review,folderId,onProgress}),
    onClose:close,onComplete:async result=>{close();await onComplete(result);}

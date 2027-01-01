@@ -60,6 +60,10 @@ on:
       - "supabase/migration-candidates/cp-frt-register-facets-02b.sql"
       - "supabase/migrations/20261231045912_cp_frt_register_facets_02b.sql"
       - "sql/tests/cp-frt-register-facets-02b-*.sql"
+      - "supabase/migration-candidates/cp-frt-register-shared-02b1.sql"
+      - "supabase/migrations/20270101125315_cp_frt_register_shared_02b1.sql"
+      - "sql/candidates/cp-frt-register-shared-02b1-rollback.sql"
+      - "sql/tests/cp-frt-register-shared-02b1-*.sql"
       - "frontend/tests/frt-register-source-map.test.mjs"
       - "supabase/migrations/20261230182127_cp_frt_liquidation_outstanding_01.sql"
       - "sql/tests/cp-frt-liquidation-outstanding-01-*.sql"
@@ -168,7 +172,7 @@ jobs:
           node scripts/cp-crm-fe-mod-03a-worker-browser.mjs "$base"
   supabase-staging:
     name: Full disposable Supabase Auth, API and Storage rehearsal
-    if: github.event_name == 'pull_request' && (github.event.pull_request.number == 1616 || github.event.pull_request.number == 1957 || github.event.pull_request.number == 1961 || github.event.pull_request.number == 1973 || (github.event.pull_request.head.ref == 'feat/cp-frt-parity-02b-register-facets' || github.event.pull_request.head.ref == 'kelly/frt-opex-consolidated-report-02c' || github.event.pull_request.head.ref == 'kelly/frt-opex-refresh-02d')) && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'pull_request' && (github.event.pull_request.number == 1616 || github.event.pull_request.number == 1957 || github.event.pull_request.number == 1961 || github.event.pull_request.number == 1973 || (github.event.pull_request.head.ref == 'feat/cp-frt-parity-02b-register-facets' || github.event.pull_request.head.ref == 'kelly/frt-opex-consolidated-report-02c' || github.event.pull_request.head.ref == 'kelly/frt-opex-refresh-02d' || github.event.pull_request.head.ref == 'cp-board-import-parity-01d2-native-identity')) && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -190,7 +194,7 @@ jobs:
           git fetch --no-tags --depth=1 origin 1b2d38c189778ae6a2a418117e744142503341d4
           git diff --exit-code FETCH_HEAD HEAD -- frontend index.html
       - name: Verify the exact Fund Tracker parity candidate
-        if: github.event.pull_request.number == 1957 || github.event.pull_request.number == 1961 || github.event.pull_request.number == 1973 || (github.event.pull_request.head.ref == 'feat/cp-frt-parity-02b-register-facets' || github.event.pull_request.head.ref == 'kelly/frt-opex-consolidated-report-02c' || github.event.pull_request.head.ref == 'kelly/frt-opex-refresh-02d')
+        if: github.event.pull_request.number == 1957 || github.event.pull_request.number == 1961 || github.event.pull_request.number == 1973 || (github.event.pull_request.head.ref == 'feat/cp-frt-parity-02b-register-facets' || github.event.pull_request.head.ref == 'kelly/frt-opex-consolidated-report-02c' || github.event.pull_request.head.ref == 'kelly/frt-opex-refresh-02d' || github.event.pull_request.head.ref == 'cp-board-import-parity-01d2-native-identity')
         env:
           QUALIFIED_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |

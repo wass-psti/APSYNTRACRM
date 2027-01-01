@@ -18,9 +18,9 @@ const server=createServer(async(req,res)=>{
 await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
 const typedRows=[
  ['Report','December'],
- ['Amount','Name','Status','Text','Description','Email','Date','Checked','Link','Timeline'],
- ['7','First','Open','alpha','Line 1\nLine 2','QA@EXAMPLE.TEST','2026-12-31T15:45:00Z','yes','https://example.test/a','2026-12-01..2026-12-31'],
- ['9','Second','Done','beta','Line 3\nLine 4','SECOND@EXAMPLE.TEST','2027-01-01','false','http://example.test/b','2027-01-01..2027-01-05']
+ ['Amount','Name','Status','Text','Description','Email','Date','Checked','Link','Timeline','Department','Assignee'],
+ ['7','First','Open','alpha','Line 1\nLine 2','QA@EXAMPLE.TEST','2026-12-31T15:45:00Z','yes','https://example.test/a','2026-12-01..2026-12-31','Finance, AP','Person One'],
+ ['9','Second','Done','beta','Line 3\nLine 4','SECOND@EXAMPLE.TEST','2027-01-01','false','http://example.test/b','2027-01-01..2027-01-05','HR; Admin','person@example.test']
 ];
 const xlsx=execFileSync('python3',['-c',`
 import io,zipfile,sys,json
@@ -47,17 +47,20 @@ try{
    document.documentElement.dataset.apsMondayTheme=theme;
    const uid=n=>'10000000-0000-4000-8000-'+String(n).padStart(12,'0');
    const [workspace,userId,boardId,groupId,folder]=[1,2,3,4,5].map(uid);
-   let current,writes=0,creates=0,done=null,rejectFresh=false,verifiedReads=0;
+   let current,writes=0,creates=0,done=null,rejectFresh=false,verifiedReads=0,peopleReads=0;
    const normalizeConfig=c=>{
  const validation={required:false,rules:[]};
  if(c.data_type==='number')return {unit:{symbol:'',position:'right'},decimals:'auto',thousands:true,separator:'comma_period',function:'sum',validation};
  if(c.data_type==='date')return {include_time:c.config.include_time===true,first_day:'sunday',validation};
  if(c.data_type==='status')return {labels:c.config.labels.map((l,position)=>({...l,position})),default_label_id:c.config.labels[0].id,validation};
+ if(c.data_type==='dropdown')return {...c.config,validation};
+ if(c.data_type==='people')return {max:c.config.max??null,validation};
  if(c.data_type==='timeline')return {show_as_milestone:false,include_weekends:true,deadline:false,duration_column_id:null,reminder_days:null,validation};
  return {validation};
 };
    const api={context:async()=>({user_id:userId,workspace_id:workspace,profile:{status:'active'}}),allowed:async()=>true,
     board:async()=>structuredClone(current),rpc:async(name,args)=>{
+     if(name==='apsyntra_teams_v2'){peopleReads++;return {contract:'apsyntra-teams-v2',workspaceId:workspace,actorId:userId,people:[{id:userId,name:'Person One',email:'person@example.test'}]};}
      if(name==='wm_board_ui_read')return {board_id:boardId};
      if(name==='wm_spreadsheet_board_progress')return current.items.length;
      if(name==='wm_spreadsheet_board_create_once'){
@@ -80,7 +83,7 @@ try{
    const auth={userId,getVerifiedUser:async()=>{verifiedReads++;await new Promise(r=>setTimeout(r,20));return {id:userId};}};
    const {openSpreadsheetBoardWizard}=await import('/frontend/board/import/spreadsheet-board-ui.js');
    window.openFixture=()=>openSpreadsheetBoardWizard({api,auth,workspaceId:workspace,workspaceLabel:'QA workspace',folderId:folder,folderLabel:'QA folder',onComplete:async result=>{done=result;}});
-   window.checkState=()=>({writes,creates,done,current,verifiedReads});
+   window.checkState=()=>({writes,creates,done,current,verifiedReads,peopleReads});
    window.rejectNextCreate=()=>{rejectFresh=true;};
    const {renderContentSection,mountContentTree}=await import('/frontend/sidebar-content-ui.js');
    const host=document.getElementById('app');
@@ -155,10 +158,18 @@ try{
    await page.getByRole('alert').waitFor();
    assert.match(await page.getByRole('alert').innerText(),/Select Date only or Date and time explicitly/);
    await page.getByLabel('Date format for Date').selectOption('date-time');
+   const beforePeople=(await page.evaluate(()=>window.checkState())).peopleReads;
+   await page.getByLabel('Type for Department').selectOption('dropdown');
+   await page.getByLabel('Type for Assignee').selectOption('people');
+   await page.getByText('2 distinct identities · 0 unresolved or ambiguous · 2 require approval').waitFor();
+   assert.equal((await page.evaluate(()=>window.checkState())).peopleReads,beforePeople+1);
+   await page.getByRole('button',{name:'Next',exact:true}).click();
+   assert.match(await page.getByRole('alert').innerText(),/approve the People identities/);
+   await page.getByLabel('Approve all 2 unique People mappings').check();
    await page.getByRole('button',{name:'Next',exact:true}).click();
    await page.getByRole('heading',{name:'Review before creating the Board'}).waitFor();
    await assertLayout('Review');
-   assert.match(await page.locator('.aps-import-body').innerText(),/2 items · 9 columns/);
+   assert.match(await page.locator('.aps-import-body').innerText(),/2 items · 11 columns/);
    const box=await page.locator('.aps-import-dialog').boundingBox();
    assert.ok(box.x>=0&&box.x+box.width<=width+1,'Dialog overflow '+JSON.stringify(box));
    const scroll=await page.locator('.aps-import-body').evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth}));assert.ok(scroll.scroll<=scroll.width+1,'Body horizontal overflow');
@@ -194,9 +205,9 @@ try{
   const state=await page.evaluate(()=>window.checkState());
   assert.equal(state.creates,1);assert.equal(state.writes,1);assert.equal(state.current.board.name,'Corrected board');
   assert.deepEqual(state.current.items.map(i=>i.title),['First','Second']);
-  assert.deepEqual(state.current.values.map(v=>v.value),[7,'import_1','alpha','Line 1\nLine 2','qa@example.test','2026-12-31T15:45',true,'https://example.test/a',{start:'2026-12-01',end:'2026-12-31'},9,'import_2','beta','Line 3\nLine 4','second@example.test','2027-01-01',false,'http://example.test/b',{start:'2027-01-01',end:'2027-01-05'}]);
+  assert.deepEqual(state.current.values.map(v=>v.value),[7,'import_1','alpha','Line 1\nLine 2','qa@example.test','2026-12-31T15:45',true,'https://example.test/a',{start:'2026-12-01',end:'2026-12-31'},['import_dd_1'],['10000000-0000-4000-8000-000000000002'],9,'import_2','beta','Line 3\nLine 4','second@example.test','2027-01-01',false,'http://example.test/b',{start:'2027-01-01',end:'2027-01-05'},['import_dd_2'],['10000000-0000-4000-8000-000000000002']]);
   assert.equal(errors.length,0);
-  console.log('BOARD_SPREADSHEET_BROWSER_PASS',JSON.stringify({width,theme,ext,cancelNoWrites:true,allStepsLayoutAndFocus:true,duplicateEntryGuard:true,creates:state.creates,batches:state.writes,rows:2,types:9}));
+  console.log('BOARD_SPREADSHEET_BROWSER_PASS',JSON.stringify({width,theme,ext,cancelNoWrites:true,allStepsLayoutAndFocus:true,duplicateEntryGuard:true,creates:state.creates,batches:state.writes,rows:2,types:11}));
   await context.close();
  }
 }finally{await browser.close();server.close();}

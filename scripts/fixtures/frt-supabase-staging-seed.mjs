@@ -162,6 +162,20 @@ export async function seed(db, api, adminKey) {
   assert.ok(facetMigration.equals(readFileSync('supabase/migration-candidates/cp-frt-register-facets-02b.sql')), 'Registered facet migration must equal accepted candidate bytes');
   assert.equal(createHash('sha256').update(facetMigration).digest('hex'),'5c43c2d7f462d15945ba6e87e792bc785f6b8f236286ec312d797b09b914f340');
   await db.query(facetMigration.toString('utf8'));
+  // CP-FRT-02B.1: replay the registered production source once in the disposable stack.
+  // Registered 02B migration remains byte-identical; no production ledger is altered.
+  const optimizedRegister=readFileSync('supabase/migrations/20270101125315_cp_frt_register_shared_02b1.sql');
+  assert.ok(optimizedRegister.equals(readFileSync('supabase/migration-candidates/cp-frt-register-shared-02b1.sql')), 'Registered shared register must equal accepted candidate bytes');
+  assert.equal(createHash('sha256').update(optimizedRegister).digest('hex'),'452c8cce298aad21acd2878fd5deb12b404861d7e19fcc3684dbfbfb355f2b08');
+  await db.query(optimizedRegister.toString('utf8'));
+  const optimizedGuard=(await db.query(`SELECT
+    NOT has_function_privilege('anon','private.frt_register_page_shared_02b1(uuid,text,text,integer,boolean)','EXECUTE')
+    AND NOT has_function_privilege('authenticated','private.frt_register_page_shared_02b1(uuid,text,text,integer,boolean)','EXECUTE')
+    AND NOT has_function_privilege('service_role','private.frt_register_page_shared_02b1(uuid,text,text,integer,boolean)','EXECUTE')
+    AND has_function_privilege('authenticated','public.frt_register_page(uuid,text,text,integer)','EXECUTE')
+    AND has_function_privilege('authenticated','public.frt_register_page_v2(uuid,text,text,integer,uuid,text,text,text,text,date,date)','EXECUTE') AS valid`)).rows[0];
+  assert.equal(optimizedGuard.valid,true,'Shared helper must never be client executable');
+
   const outstandingCases=[];
   for(const [label,amount,expected] of [['Partial approved','50.00',true],['Settled approved','100.00',false]]) {
     const id=randomUUID(),title='Staging outstanding '+label;

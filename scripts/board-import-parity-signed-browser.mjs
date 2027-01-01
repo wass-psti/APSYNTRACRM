@@ -171,9 +171,25 @@ try{
  console.log('BOARD_IMPORT_REAL_SIGNED_VIEWER_DENIED');
  // Exercise actual deployed typed normalization/value validator bodies
  // after the legacy existing-board fixture acceptance has completed.
- for(const migration of ['20261223214542_board_essential_column_config_normalizer.sql','20261223214620_board_essential_column_value_validator.sql','20261223230000_board_column_validation_and_timeline_config.sql','20261223230500_board_column_validation_enforcement.sql'])
+ psql('ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS avatar_path text;');
+ for(const migration of ['20261223214542_board_essential_column_config_normalizer.sql','20261223214620_board_essential_column_value_validator.sql','20261223230000_board_column_validation_and_timeline_config.sql','20261223230500_board_column_validation_enforcement.sql','20261224150000_board_people_all_employees.sql'])
   psql(await readFile('supabase/migrations/'+migration,'utf8'));
  psql(`DO $typed_fixture$ DECLARE definition text; needle text:='VALUES(p_item_id,p_column_id,p_value,auth.uid())'; BEGIN SELECT pg_get_functiondef('public.wm_set_board_cell(uuid,uuid,jsonb)'::regprocedure) INTO definition; IF position(needle IN definition)=0 THEN RAISE EXCEPTION 'Typed fixture cell writer shape changed'; END IF; EXECUTE replace(definition,needle,'VALUES(p_item_id,p_column_id,public.work_board_validate_column_value(bid,p_column_id,p_value),auth.uid())'); END $typed_fixture$;`);
+ // The disposable fixture does not install Teams tables. Project the same
+ // active-workspace roster contract via a genuine signed session guard.
+ psql(`CREATE FUNCTION public.apsyntra_teams_v2(p_workspace_id uuid) RETURNS jsonb
+ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $fixture$
+ BEGIN
+  IF NOT private.wm_board_config_session_active() OR public.current_workspace_id(auth.uid()) IS DISTINCT FROM p_workspace_id THEN
+   RAISE EXCEPTION 'Fixture workspace access denied' USING ERRCODE='42501';
+  END IF;
+  RETURN jsonb_build_object('contract','apsyntra-teams-v2','workspaceId',p_workspace_id,'actorId',auth.uid(),
+   'people',coalesce((SELECT jsonb_agg(jsonb_build_object('id',p.id,'name',p.display_name,'email',p.email))
+    FROM public.workspace_members m JOIN public.profiles p ON p.id=m.user_id WHERE m.workspace_id=p_workspace_id AND m.active AND p.status='active'),'[]'::jsonb));
+ END $fixture$;
+ REVOKE ALL ON FUNCTION public.apsyntra_teams_v2(uuid) FROM PUBLIC,anon;
+ GRANT EXECUTE ON FUNCTION public.apsyntra_teams_v2(uuid) TO authenticated;
+ NOTIFY pgrst,'reload schema';`);
  const folder=randomUUID();
  psql(`INSERT INTO private.apsyntra_workspace_content_tree(workspace_id,tree,updated_by)
   VALUES('${workspace}',jsonb_build_array(jsonb_build_object('k','folder','id','${folder}','name','QA spreadsheet','color',NULL,'children','[]'::jsonb)),'${users.owner.id}')`);
@@ -184,7 +200,7 @@ try{
    await page.goto('http://127.0.0.1:'+server.address().port+'/fixture');
    await page.evaluate(async c=>{
     document.documentElement.dataset.apsMondayTheme=c.theme;
-    let attempts={create:0,batch:0},done=null;
+    let attempts={create:0,batch:0},done=null,peopleReads=0;
     const request=async(path,body)=>{
      const response=await fetch(c.base+path,{method:body===undefined?'GET':'POST',headers:{apikey:c.key,Authorization:'Bearer '+c.token,...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});
      const data=response.status===204?null:await response.json();
@@ -192,6 +208,7 @@ try{
      return data;
     };
     const rpc=async(name,body)=>{
+     if(name==='apsyntra_teams_v2')peopleReads++;
      const value=await request('/rest/v1/rpc/'+name,body);
      const kind=name==='wm_spreadsheet_board_create_once'?'create':name==='wm_spreadsheet_board_batch_once'?'batch':null;
      // Genuine server commits; lose one acknowledgement of each action.
@@ -205,17 +222,19 @@ try{
     const auth={userId:c.userId,getVerifiedUser:()=>request('/auth/v1/user')};
     const {openSpreadsheetBoardWizard}=await import('/frontend/board/import/spreadsheet-board-ui.js');
     window.openNewSpreadsheet=()=>openSpreadsheetBoardWizard({api,auth,workspaceId:c.workspace,workspaceLabel:'Disposable',folderId:c.folder,folderLabel:'QA spreadsheet',onComplete:async result=>{done=result;}});
-    window.newSpreadsheetState=()=>({attempts,done});await window.openNewSpreadsheet();
+    window.newSpreadsheetState=()=>({attempts,done,peopleReads});await window.openNewSpreadsheet();
    },{base:base.origin,key,token:users.owner.token,userId:users.owner.id,workspace,folder,theme});
    const typedRows=[
     ['Report title'],
-    ['Amount','Name','Status','Text','Description','Email','Date','Checked','Link','Timeline'],
-    ['7','First','Open','alpha','Line 1\nLine 2','QA@EXAMPLE.TEST','2026-12-31T15:45:00Z','yes','https://example.test/a','2026-12-01..2026-12-31'],
-    ['9','Second','import_1','beta','Line 3\nLine 4','SECOND@EXAMPLE.TEST','2027-01-01','false','http://example.test/b','2027-01-01..2027-01-05']
+    ['Amount','Name','Status','Text','Description','Email','Date','Checked','Link','Timeline','Department','Assignee'],
+    ['7','First','Open','alpha','Line 1\nLine 2','QA@EXAMPLE.TEST','2026-12-31T15:45:00Z','yes','https://example.test/a','2026-12-01..2026-12-31','Finance, AP',i===1?users.editor.id:'Editor'],
+    ['9','Second','import_1','beta','Line 3\nLine 4','SECOND@EXAMPLE.TEST','2027-01-01','false','http://example.test/b','2027-01-01..2027-01-05','HR; Admin',i===1?users.owner.id:'OWNER@EXAMPLE.TEST']
    ];
-   const file={name:'signed-new-'+i+'.csv',mimeType:'text/csv',buffer:Buffer.from(typedRows.map(row=>row.map(v=>'"'+v.replaceAll('"','""')+'"').join(',')).join('\n'))};
-   const preview=async()=>{
-    await page.locator('[data-spreadsheet-file]').setInputFiles(file);
+   const spreadsheetFile=rows=>({name:'signed-new-'+i+'.csv',mimeType:'text/csv',buffer:Buffer.from(rows.map(row=>row.map(v=>'"'+v.replaceAll('"','""')+'"').join(',')).join('\n'))});
+   const file=spreadsheetFile(typedRows);
+   const preview=async({foreign=false}={})=>{
+    const input=foreign?spreadsheetFile(typedRows.map((row,index)=>index===2?[...row.slice(0,-1),users.foreign.id]:row)):file;
+    await page.locator('[data-spreadsheet-file]').setInputFiles(input);
     await page.getByRole('heading',{name:'Select the header row'}).waitFor();
     await page.getByRole('button',{name:'Next'}).click();
     await page.getByRole('heading',{name:'Select the item name column'}).waitFor();
@@ -223,20 +242,50 @@ try{
     await page.getByRole('button',{name:'Next',exact:true}).click();
     await page.getByRole('heading',{name:'Configure the new Board'}).waitFor();
     await page.getByLabel('Date format for Date').selectOption('date-time');
+    const before=(await page.evaluate(()=>window.newSpreadsheetState())).peopleReads;
+    await page.getByLabel('Type for Department').selectOption('dropdown');
+    await page.getByLabel('Type for Assignee').selectOption('people');
+    await page.getByText(foreign?'2 distinct identities · 1 unresolved or ambiguous · 0 require approval':i===1?'2 distinct identities · 0 unresolved or ambiguous · 0 require approval':'2 distinct identities · 0 unresolved or ambiguous · 2 require approval').waitFor();
+    assert.equal((await page.evaluate(()=>window.newSpreadsheetState())).peopleReads,before+1);
+    if(foreign||i===2){
+     await page.getByRole('button',{name:'Next'}).click();
+     await page.getByRole('alert').filter({hasText:'Resolve and approve the People identities before reviewing.'}).waitFor();
+     assert.deepEqual((await page.evaluate(()=>window.newSpreadsheetState())).attempts,{create:0,batch:0});
+     if(foreign){
+      await page.getByText('Not in workspace — correct source').waitFor();
+      return; // Cannot review or create a board with an outsider UUID.
+     }
+     await page.getByLabel('Approve all 2 unique People mappings').check();
+    }
     await page.getByRole('button',{name:'Next'}).click();
     await page.getByRole('heading',{name:'Review before creating the Board'}).waitFor();
    };
-   await preview();await page.getByRole('button',{name:'Cancel',exact:true}).click();
+   await preview({foreign:i===1});await page.getByRole('button',{name:'Cancel',exact:true}).click();
    assert.deepEqual((await page.evaluate(()=>window.newSpreadsheetState())).attempts,{create:0,batch:0});
    await page.evaluate(()=>window.openNewSpreadsheet());await preview();
+   if(i===2){
+    // The approved name-to-UUID mapping leaves the workspace between review and creation.
+    psql(`UPDATE public.workspace_members SET active=false WHERE workspace_id='${workspace}' AND user_id='${users.editor.id}';`);
+    try{
+     await page.getByRole('button',{name:'Create Board',exact:true}).click();
+     await page.getByRole('alert').filter({hasText:'A reviewed person is no longer an active workspace member.'}).waitFor();
+     await page.getByText('2 distinct identities · 1 unresolved or ambiguous · 1 require approval').waitFor();
+     assert.deepEqual((await page.evaluate(()=>window.newSpreadsheetState())).attempts,{create:0,batch:0});
+     assert.match(psql(`SELECT count(*) FROM public.work_boards WHERE name='signed-new-${i}';`).toString(),/\n\s+0\s*\n/);
+     assert.equal(await page.evaluate(c=>localStorage.getItem('apsyntra:spreadsheet-board:'+c.actor+':'+c.workspace),{actor:users.owner.id,workspace}),null);
+     await page.getByRole('button',{name:'Cancel',exact:true}).click();
+    }finally{psql(`UPDATE public.workspace_members SET active=true WHERE workspace_id='${workspace}' AND user_id='${users.editor.id}';`);}
+    await page.evaluate(()=>window.openNewSpreadsheet());await preview();
+   }
    await page.getByRole('button',{name:'Create Board',exact:true}).click();
    await page.waitForFunction(()=>window.newSpreadsheetState().done!==null);
    const result=await page.evaluate(()=>window.newSpreadsheetState());
    assert.deepEqual(result.attempts,{create:2,batch:2});
+   assert.equal(result.peopleReads,i===1?3:6); // one read/review, one fresh commit check, plus stale-recovery reload
    const newBoard=await req('/rest/v1/rpc/import_parity_fixture_snapshot',{token:users.owner.token,body:{p_board_id:result.done.boardId}});
    assert.equal(newBoard.board.name,'signed-new-'+i);
    assert.deepEqual(newBoard.items.sort((a,b)=>a.position-b.position).map(r=>r.title),['First','Second']);
-   const typeOrder=['number','status','text','long_text','email','date','checkbox','url','timeline'];
+   const typeOrder=['number','status','text','long_text','email','date','checkbox','url','timeline','dropdown','people'];
    const cols=newBoard.columns.sort((a,b)=>a.position-b.position);
    assert.deepEqual(cols.map(c=>c.data_type),typeOrder);
    assert.equal(cols[5].config.include_time,true);
@@ -246,10 +295,10 @@ try{
    assert.notEqual(ids[0],ids[1]);assert.ok(!ids.includes('import_1'));
    const items=newBoard.items.sort((a,b)=>a.position-b.position);
    const actual=items.map(item=>cols.map(col=>newBoard.values.find(v=>v.item_id===item.id&&v.column_id===col.id)?.value));
-   assert.deepEqual(actual,[[7,ids[0],'alpha','Line 1\nLine 2','qa@example.test','2026-12-31T15:45',true,'https://example.test/a',{start:'2026-12-01',end:'2026-12-31'}],[9,ids[1],'beta','Line 3\nLine 4','second@example.test','2027-01-01',false,'http://example.test/b',{start:'2027-01-01',end:'2027-01-05'}]]);
+   assert.deepEqual(actual,[[7,ids[0],'alpha','Line 1\nLine 2','qa@example.test','2026-12-31T15:45',true,'https://example.test/a',{start:'2026-12-01',end:'2026-12-31'},['import_dd_1'],[users.editor.id]],[9,ids[1],'beta','Line 3\nLine 4','second@example.test','2027-01-01',false,'http://example.test/b',{start:'2027-01-01',end:'2027-01-05'},['import_dd_2'],[users.owner.id]]]);
    const count=psql(`SELECT count(*) FROM public.work_boards WHERE name='signed-new-${i}';`).toString();
    assert.match(count,/\n\s+1\s*\n/);
-   console.log('BOARD_SPREADSHEET_REAL_SIGNED_PASS',JSON.stringify({width,theme,createRetries:1,batchRetries:1,boards:1,rows:2,types:9,folder}));
+   console.log('BOARD_SPREADSHEET_REAL_SIGNED_PASS',JSON.stringify({width,theme,createRetries:1,batchRetries:1,boards:1,rows:2,types:11,folder,peopleIdentity:i===1?'uuid':'name/email',outsiderRejected:i===1,revocationRejected:i===2,explicitApproval:i===2,peopleReads:result.peopleReads}));
   }finally{await ctx.close();}
  }
 

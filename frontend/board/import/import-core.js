@@ -1,3 +1,4 @@
+import {normalizeImportDropdown,resolveImportDropdown} from './import-native-identities.js?v=cp-board-import-parity-01d2';
 import {MAX_IMPORT_CELL_CHARACTERS} from './import-limits.js';
 /** BIMP-02: client-side import preview and the existing atomic RPC contract.
  * Never emulates an import with multiple individual mutations.
@@ -593,6 +594,8 @@ export function buildImportPlan({sheet,detail,mappings,group,matches,
    else itemMatches.set(k,item);
   }
  }
+ const nativeDropdowns=new Map();
+ if(sheet.nativeIdentityImport===true&&behavior==='add-new')for(const [source,col] of refMap)if(col.type==='dropdown')nativeDropdowns.set(source,normalizeImportDropdown(col.config));
  const rows=[],readbackRows=[];let previewExisting=0,previewNew=0,previewSkipped=0,previewDuplicates=0;
  const byHeader=new Map(sheet.headers.map((h,i)=>[h,i]));
  // A marker-only source is a verified monday.com checkbox text convention:
@@ -610,8 +613,18 @@ export function buildImportPlan({sheet,detail,mappings,group,matches,
   for(const [source,col] of refMap){
    const raw=sourceRow[byHeader.get(source)];
    let value;
-   try{value=boardWide&&explicitClear(raw)?null:mondayCheckboxes.has(source)?
-    mondayCheckboxCell(raw):valueAsType(raw,col.type,col.config,extendedReferences);}
+   try{
+    if(boardWide&&explicitClear(raw))value=null;
+    else if(behavior==='add-new'&&sheet.nativeIdentityImport===true&&col.type==='dropdown'){
+     value=resolveImportDropdown(raw,nativeDropdowns.get(source));
+    }else if(behavior==='add-new'&&sheet.nativeIdentityImport===true&&col.type==='people'){
+     const entries=(Array.isArray(raw)?raw:[raw]).map(v=>clean(v)).filter(Boolean);
+     if(entries.some(v=>!validUuid(v)))deny('People requires verified member UUIDs.');
+     value=entries.length?[...new Set(entries.map(v=>v.toLowerCase()))]:null;
+     const limit=col.config?.max??50;
+     if(value&&value.length>limit)deny('People selection exceeds the column limit.');
+    }else value=mondayCheckboxes.has(source)?mondayCheckboxCell(raw):valueAsType(raw,col.type,col.config,extendedReferences);
+   }
    catch(error){
     const original=String(raw??'').slice(0,96);
     deny(origin+' · column "'+source+'" · value "'+original+'": '+error.message,
