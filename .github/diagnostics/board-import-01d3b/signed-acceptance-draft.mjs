@@ -52,7 +52,7 @@ const provenance={
  // Literal body MD5 from exact registered sources, confirmed during PG replay.
  'private.wm_status_assert_visible_v1':'dbd8e844a118c9afd5445060a119a1a9',
  'private.wm_column_assert_edit_v1':'76994b31df4ab4cb3a82fb734e6b496b',
- 'private.wm_column_access_target_v1':'49c3b73c4158e31a73f5130c8a45a40e',
+ 'private.wm_column_access_target_v1':'f388b8654d5ffc85ccf4e2f69a82b60d',
  'private.wm_status_policy_lock_v1':'d6a1c2a16c15dc2164ebfaefd78f0507',
  'public.wm_board_lifecycle_v2':'b35303ce33fef28abe754f645e7a8880',
  'private.wm_board_config_session_active':'a56f98bfe3c2ac0e74f76eb3f504323f',
@@ -127,6 +127,60 @@ const boardStorageDependencies=[
     ]
   },
   {
+    "identity": "private.wm_column_access_target_v1",
+    "args": "p_board uuid, p_column uuid",
+    "body": "f388b8654d5ffc85ccf4e2f69a82b60d",
+    "prosecdef": true,
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "provolatile": "s",
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ]
+  },
+  {
+    "identity": "private.wm_column_assert_edit_v1",
+    "args": "p_column uuid",
+    "body": "76994b31df4ab4cb3a82fb734e6b496b",
+    "prosecdef": true,
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "provolatile": "s",
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ]
+  },
+  {
+    "identity": "private.wm_column_can_edit_v1",
+    "args": "p_column uuid",
+    "body": "cb5a06c6295bde55b948cf3a39eccbfd",
+    "prosecdef": true,
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "provolatile": "s",
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ]
+  },
+  {
     "identity": "private.wm_is_workspace_board_admin",
     "args": "p_user uuid, p_workspace uuid",
     "body": "c2f026528a50db22c8498eb01e1fcf4e",
@@ -163,9 +217,45 @@ const boardStorageDependencies=[
     ]
   },
   {
+    "identity": "private.wm_status_can_view_v1",
+    "args": "p_column uuid",
+    "body": "80c96132cdca849316f7be6327e462f4",
+    "prosecdef": true,
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "provolatile": "s",
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ]
+  },
+  {
     "identity": "private.wm_status_policy_ordinary_v1",
     "args": "p_board uuid",
     "body": "7d94c496ee8136a1709dd20115f97ccf",
+    "prosecdef": true,
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "provolatile": "s",
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ]
+  },
+  {
+    "identity": "private.wm_status_view_eligible_v1",
+    "args": "p_board uuid",
+    "body": "16887d00d2cce6c26aa20408fa7f62ae",
     "prosecdef": true,
     "proconfig": [
       "search_path=\"\""
@@ -267,6 +357,78 @@ const boardStorageDependencies=[
       "search_path=public"
     ],
     "provolatile": "s",
+    "acl": [
+      [
+        "postgres",
+        "authenticated",
+        "EXECUTE",
+        false
+      ],
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ]
+  },
+  {
+    "identity": "public.wm_board_column_access_indicators_v2",
+    "args": "p_board_id uuid",
+    "body": "5cab7428132420eeb305d024f3f55b91",
+    "prosecdef": true,
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "provolatile": "s",
+    "acl": [
+      [
+        "postgres",
+        "authenticated",
+        "EXECUTE",
+        false
+      ],
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ]
+  },
+  {
+    "identity": "public.wm_board_column_access_read_v1",
+    "args": "p_board_id uuid, p_column_id uuid, p_expected_updated_at timestamp with time zone, p_mode text",
+    "body": "58b1570e64cb7631ce010cea7ee14e6d",
+    "prosecdef": true,
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "provolatile": "s",
+    "acl": [
+      [
+        "postgres",
+        "authenticated",
+        "EXECUTE",
+        false
+      ],
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ]
+  },
+  {
+    "identity": "public.wm_board_column_access_set_v1",
+    "args": "p_board_id uuid, p_column_id uuid, p_expected_updated_at timestamp with time zone, p_mode text, p_allowed_user_ids uuid[]",
+    "body": "b3ffcef5db7aba222cc643ae0aa4ce3a",
+    "prosecdef": true,
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "provolatile": "v",
     "acl": [
       [
         "postgres",
@@ -428,11 +590,11 @@ async function verifyBoardStorageDependencyCatalog(){
      from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a),'[]'::jsonb) acl
    from pg_proc p join pg_namespace n on n.oid=p.pronamespace
    where n.nspname||'.'||p.proname=any($1::text[]) order by identity,args`,[boardStorageDependencies.map(d=>d.identity)]);
- // Exactly two registered LF source files were installed with CRLF function bodies.
+ // Three exact LF source routine bodies were installed with CRLF function bodies.
  // Accept that line-ending-only equivalent and no other body differences.
  for(const row of rows){
   const expected=boardStorageDependencies.find(d=>d.identity===row.identity&&d.args===row.args);
-  if(expected&&['private.wm_is_workspace_board_admin','private.wm_board_shared_rules_v1'].includes(row.identity)&&row.crlf===expected.body)row.body=row.crlf;
+  if(expected&&['private.wm_is_workspace_board_admin','private.wm_board_shared_rules_v1','private.wm_column_access_target_v1'].includes(row.identity)&&row.crlf===expected.body)row.body=row.crlf;
   delete row.crlf;
  }
  assert.deepEqual(rows,boardStorageDependencies,'Exact live Board/Storage auth dependency metadata differs');
@@ -484,7 +646,7 @@ try{
  for(const [name,hash] of Object.entries(provenance)){
   const {rows}=await sql("select md5(p.prosrc) body,md5(replace(p.prosrc,E'\\r\\n',E'\\n')) lf,md5(replace(replace(p.prosrc,E'\\r\\n',E'\\n'),E'\\n',E'\\r\\n')) crlf from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname||'.'||p.proname=$1",[name]);
   assert.equal(rows.length,1,name+' missing or overloaded');
-  const allowed=['public.work_board_access','public.work_board_normalize_column_shape'].includes(name)?[rows[0].body,rows[0].crlf]:[rows[0].body];
+  const allowed=['public.work_board_access','public.work_board_normalize_column_shape','private.wm_column_access_target_v1'].includes(name)?[rows[0].body,rows[0].crlf]:[rows[0].body];
   assert.ok(allowed.includes(hash),name+' body differs from production');
  }
  for(const [name,hash] of Object.entries(policies)){
@@ -503,6 +665,7 @@ try{
  assert.deepEqual(await aclSnapshot(),priorAcl,'Existing routine ACL, triggers, Storage policy/bucket definitions changed');
  assert.deepEqual(await unchangedBodies(),priorBodies,'Existing unrelated routine bodies changed');
  await privateAcl();
+ await verifyBoardStorageDependencyCatalog();
  const owner=await actor('owner',{role:'admin'}),viewer=await actor('viewer',{role:'viewer'}),foreign=await actor('foreign',{member:false});
  const requestId=randomUUID(),boardName='Disposable attachment import '+randomUUID();
  const folderId=randomUUID(),currentTree=expect(await rpc(owner,'apsyntra_content_tree_read',{p_workspace_id:ws}));
@@ -566,37 +729,57 @@ try{
   expect(await remove(person,files[0].path),[200,400,401,403,404]);
   assert.equal(sha(expect(await request(storageObject(files[0].path),{token:owner.token,raw:true}))),files[0].sha256);
  }
- // The current signed access setter does NOT support Files targets. Do not
- // reinterpret Files as a supported ACL-management column. Verify exact
- // denial, then use clearly labeled private disposable negative controls
- // to exercise the same native CAS guards under hypothetical ACL drift.
+ // Files columns are now genuinely edit-restrictable via Sharing13's
+ // signed v1 policy API and v2 indicators; view restrictions are disallowed.
  const historicalState=async()=>({cell:(await first('select to_jsonb(v) cell from public.work_board_item_values v where item_id=$1 and column_id=$2',[row0.itemId,col])).cell,
   receipt:(await first('select to_jsonb(r) receipt from private.wm_spreadsheet_attachment_receipts_v1 r where actor_id=$1 and workspace_id=$2 and request_id=$3 and row_ordinal=0 and column_id=$4',[owner.id,ws,requestId,col])).receipt,
   events:Number(await before(row0))});
- const historical=await historicalState(),rv=(await first('select updated_at::text rev from public.work_boards where id=$1',[board])).rev;
- for(const mode of ['edit','view'])expect(await rpc(owner,'wm_board_column_access_set_v1',{p_board_id:board,p_column_id:col,p_expected_updated_at:rv,p_mode:mode,p_allowed_user_ids:[]}),403);
+ const historical=await historicalState(),manager=await actor('column-manager',{role:'admin'});
+ const scopePolicy=async mode=>({p_board_id:board,p_column_id:col,p_expected_updated_at:(await first('select updated_at::text rev from public.work_boards where id=$1',[board])).rev,p_mode:mode});
+ const policyRead=async(person,mode='edit')=>rpc(person,'wm_board_column_access_read_v1',await scopePolicy(mode));
+ const policySet=async(person,allowed,mode='edit')=>rpc(person,'wm_board_column_access_set_v1',{...await scopePolicy(mode),p_allowed_user_ids:allowed});
+ const indicator=async person=>{const data=expect(await rpc(person,'wm_board_column_access_indicators_v2',{p_board_id:board}));
+  assert.equal(data.board_id,board);const view=data.rows.find(r=>r.column_id===col);assert.ok(view,'Files v2 capability missing');
+  assert.equal(view.access_supported,true);assert.equal(view.duplicate_supported,false);assert.equal(view.view_restricted,false);return view;};
+ const confirmPolicy=async allowed=>{const r=expect(await policySet(manager,allowed));assert.equal(r.mode,'edit');assert.equal(r.supported,true);assert.equal(r.restricted,allowed!==null);assert.deepEqual(r.allowed_user_ids,allowed);
+  const read=expect(await policyRead(manager));assert.equal(read.restricted,allowed!==null);assert.deepEqual(read.allowed_user_ids,allowed);assert.deepEqual(await historicalState(),historical);};
+ const assertDenied=async()=>{expect(await rpc(owner,'wm_set_board_cell_if_current',{p_item_id:row0.itemId,p_column_id:col,p_value:saved.files,p_expected_value:saved.files}),403);
+  expect(await rpc(owner,'wm_spreadsheet_attachment_save_v1',saveArgs(row0,files)),403);assert.deepEqual(await historicalState(),historical);};
+ const assertReceipt=async()=>{assert.deepEqual(expect(await rpc(owner,'wm_spreadsheet_attachment_save_v1',saveArgs(row0,files))),saved);assert.deepEqual(await historicalState(),historical);};
+ const defaultPolicy=expect(await policyRead(manager));assert.equal(defaultPolicy.restricted,false);assert.equal(defaultPolicy.allowed_user_ids,null);
+ assert.equal((await indicator(manager)).editing_allowed,true);
+ for(const person of [manager,owner]){expect(await policyRead(person,'view'),403);expect(await policySet(person,[],'view'),403);}
+ const columnsBeforeDuplicate=(await sql('select id from public.work_board_columns where board_id=$1 order by id',[board])).rows;
+ const duplicateScope=await scopePolicy('edit');delete duplicateScope.p_mode;
+ expect(await rpc(manager,'wm_board_column_duplicate_v1',{...duplicateScope,p_with_values:false}),403);
+ assert.deepEqual((await sql('select id from public.work_board_columns where board_id=$1 order by id',[board])).rows,columnsBeforeDuplicate);
  assert.deepEqual(await historicalState(),historical);
- // Existing active role/membership changes are seeded only by the disposable
- // DB fixture; authorization and receipt requests use the real signed token.
+ // Role/membership fixtures are confined to disposable DB; all column policy
+ // operations use real signed RPC requests, not fixture table mutations.
  await sql("update public.apsyntra_crm_platform_roles set role='viewer' where workspace_id=$1 and user_id=$2",[ws,owner.id]);
  expect(await rpc(owner,'wm_spreadsheet_attachment_rows_v1',scope),403);
  expect(await rpc(owner,'wm_spreadsheet_attachment_save_v1',saveArgs(row0,files)),403);
  assert.deepEqual(await historicalState(),historical);
  await sql("update public.apsyntra_crm_platform_roles set role='employee' where workspace_id=$1 and user_id=$2",[ws,owner.id]);
- expect(await rpc(owner,'wm_spreadsheet_attachment_rows_v1',scope)); // still signed Board editor, no manager bypass
- for(const table of ['wm_status_view_acl_v1','wm_column_edit_acl_v1']){
-  // NOT a supported Files policy change. This intentionally invalid catalog
-  // state is a temporary negative control, removed unconditionally.
-  await sql(`insert into private.${table}(column_id,board_id,allowed_user_ids,changed_by) values($1,$2,'{}'::uuid[],$3)`,[col,board,owner.id]);
-  try{
-   expect(await rpc(owner,'wm_set_board_cell_if_current',{p_item_id:row0.itemId,p_column_id:col,p_value:saved.files,p_expected_value:saved.files}),403);
-   expect(await rpc(owner,'wm_spreadsheet_attachment_save_v1',saveArgs(row0,files)),403);
-   assert.deepEqual(await historicalState(),historical);
-  }finally{await sql(`delete from private.${table} where column_id=$1`,[col]);}
- }
+ expect(await rpc(owner,'wm_spreadsheet_attachment_rows_v1',scope)); // genuine Board edit, no manager bypass
+ expect(await policyRead(owner),403);expect(await policySet(owner,[]),403);
+ await confirmPolicy([owner.id]);assert.equal((await indicator(owner)).editing_allowed,true);await assertReceipt();
+ await confirmPolicy([]);assert.equal((await indicator(owner)).editing_restricted,true);assert.equal((await indicator(owner)).editing_allowed,false);
+ assert.equal((await indicator(manager)).editing_allowed,true);await assertDenied();
+ // Manager bypass is existing behavior even for the same actor's historical receipt.
  await sql("update public.apsyntra_crm_platform_roles set role='admin' where workspace_id=$1 and user_id=$2",[ws,owner.id]);
- assert.deepEqual(expect(await rpc(owner,'wm_spreadsheet_attachment_save_v1',saveArgs(row0,files))),saved);
- assert.deepEqual(await historicalState(),historical);
+ assert.equal((await indicator(owner)).editing_allowed,true);await assertReceipt();
+ await sql("update public.apsyntra_crm_platform_roles set role='employee' where workspace_id=$1 and user_id=$2",[ws,owner.id]);
+ await assertDenied();
+ await confirmPolicy([owner.id]);assert.equal((await indicator(owner)).editing_allowed,true);await assertReceipt();
+ await confirmPolicy(null);assert.equal((await indicator(owner)).editing_restricted,false);assert.equal((await indicator(owner)).editing_allowed,true);await assertReceipt();
+ console.log('SIGNED_FILES_EDIT_POLICY_REVOKE_RESTORE_PASS');
+ // Files view ACL remains unsupported: inject only a clearly labeled invalid
+ // private catalog negative control to prove the existing visibility guard.
+ await sql("insert into private.wm_status_view_acl_v1(column_id,board_id,allowed_user_ids,changed_by) values($1,$2,'{}'::uuid[],$3)",[col,board,owner.id]);
+ try{await assertDenied();}finally{await sql('delete from private.wm_status_view_acl_v1 where column_id=$1',[col]);}
+ await sql("update public.apsyntra_crm_platform_roles set role='admin' where workspace_id=$1 and user_id=$2",[ws,owner.id]);
+ await assertReceipt();
  const pt409=async(row,files,description,verifyRollback=false)=>{
   const beforeCount=Number(await before(row));
   let rollbackBase=null;
