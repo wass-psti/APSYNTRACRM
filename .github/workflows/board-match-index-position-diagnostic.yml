@@ -20,13 +20,14 @@ jobs:
       BOARD_IMPORT_TEST_DEPS: /tmp/board-import-signed-deps
       BOARD_IMPORT_DRAFT_DIR: .github/diagnostics/board-match-index-position
       BOARD_IMPORT_DIAGNOSTIC_BASE: cb657d766d24719b331b6272ef9f76e20aa3ffde
+      BOARD_IMPORT_DIAGNOSTIC_PARENT: ead5b3224a334474dd701d1709cbe53777526aeb
       SUPABASE_TELEMETRY_DISABLED: '1'
       TMPDIR: /tmp
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
@@ -35,7 +36,10 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "$BOARD_IMPORT_DIAGNOSTIC_BASE"
+          test "$(git rev-parse HEAD^)" = "$BOARD_IMPORT_DIAGNOSTIC_PARENT"
+          test "$(git rev-parse HEAD^^)" = "$BOARD_IMPORT_DIAGNOSTIC_BASE"
+          revised="$(printf '%s\n' .github/diagnostics/board-match-index-position/SHA256SUMS .github/diagnostics/board-match-index-position/index-position-signed.mjs .github/workflows/board-match-index-position-diagnostic.yml | sort)"
+          test "$(git diff --name-only "$BOARD_IMPORT_DIAGNOSTIC_PARENT" HEAD | sort)" = "$revised"
           expected="$(printf '%s\n' .github/diagnostics/board-match-index-position/SHA256SUMS .github/diagnostics/board-match-index-position/forward-replay-proposed.json .github/diagnostics/board-match-index-position/match-index/01-preflight.sql .github/diagnostics/board-match-index-position/match-index/02-create-concurrently.sql .github/diagnostics/board-match-index-position/match-index/03-patch-writers.sql .github/diagnostics/board-match-index-position/match-index/04-retirement-preflight.sql .github/diagnostics/board-match-index-position/match-index/05-drop-concurrently.sql .github/diagnostics/board-match-index-position/match-index/06-rollback-writers-retain-safe-index.sql .github/diagnostics/board-match-index-position/match-index/BODY-FINGERPRINTS.json .github/diagnostics/board-match-index-position/match-index/index-acceptance.mjs .github/diagnostics/board-match-index-position/position-fix/01-position-patch.sql .github/diagnostics/board-match-index-position/position-fix/02-position-rollback.sql .github/diagnostics/board-match-index-position/position-fix/BODY-FINGERPRINTS.json .github/diagnostics/board-match-index-position/index-position-signed.mjs .github/workflows/board-match-index-position-diagnostic.yml | sort)"
           test "$(git diff --name-only "$BOARD_IMPORT_DIAGNOSTIC_BASE" HEAD | sort)" = "$expected"
           sha256sum -c "$BOARD_IMPORT_DRAFT_DIR/SHA256SUMS"

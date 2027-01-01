@@ -1329,30 +1329,56 @@ try{
  const args=(column,value,expected=null)=>({p_item_id:item,p_column_id:column,p_value:value,p_expected_value:expected});
  const native=(person,column,value,expected=null)=>rpc(person,'wm_set_board_cell_if_current',args(column,value,expected));
  const originalState=await snapshot();
- // Old unsafe index remains even after digest is built and writer uses it.
- // Prove both limits fail on the actual ordinary signed path, atomically.
- for(const [column,value] of [[filesColumn,files],[longColumn,longText]]){
-  const overflow=expect(await native(owner,column,value),500);
-  assert.equal(overflow.code,'54000');assert.match(overflow.message,/work_board_item_values_match_text_idx/);
-  assert.deepEqual(await snapshot(),originalState,'Old unsafe index failure partially wrote native cell or revision/audit');
- }
- console.log('GENUINE_NATIVE_OLD_INDEX_54000_NO_WRITE_PASS files=50 longText=5000');
+ const shortFiles=files.map((f,n)=>({...f,name:'receipt-'+n+'-'+sha(Buffer.from('native-boundary-short-'+n)).slice(0,16)+'.txt'}));
+ assert.equal(shortFiles.length,50);
+ for(let n=0;n<50;n++){assert.ok(shortFiles[n].name.length<40);assert.deepEqual({...shortFiles[n],name:files[n].name},files[n],'Only display names may vary between payloads');}
+ const indexCatalog=async()=> (await sql(`select indexrelid::regclass::text name,pg_get_indexdef(indexrelid) def,indisvalid valid,indisready ready,indislive live
+   from pg_index where indrelid='public.work_board_item_values'::regclass order by indexrelid::regclass::text`)).rows;
+ const oldIndexCatalog=await indexCatalog();
+ assert.deepEqual(oldIndexCatalog.map(i=>i.name.split('.').at(-1)),['work_board_item_values_column_idx','work_board_item_values_match_digest_idx','work_board_item_values_match_text_idx','work_board_item_values_pkey','work_board_item_values_search_prefix_idx','work_board_item_values_search_trgm_idx']);
+ assert.ok(oldIndexCatalog.every(i=>i.valid&&i.ready&&i.live),'Pre-retirement indexes must be live, ready and valid');
+ // Old unsafe full-value B-tree remains even after digest build/patch. Native
+ // moderate values hit the specific v4 B-tree limit; very large values fail
+ // earlier at the tuple representation limit. Neither may partially write.
+ const assertOldNamed=async(column,value,label)=>{
+  const overflow=expect(await native(owner,column,value),500);assert.equal(overflow.code,'54000');
+  const named=overflow.message.match(/^index row size (\d+) exceeds btree version 4 maximum 2704 for index "work_board_item_values_match_text_idx"$/);
+  assert.ok(named&&Number(named[1])>2704&&Number(named[1])<=8191,label+' must hit exact named old-index limit');
+  assert.deepEqual(await snapshot(),originalState,label+' old-index error partially wrote native records');
+  return Number(named[1]);
+ };
+ const shortOverflow=await assertOldNamed(filesColumn,shortFiles,'Short-name 50 files');
+ const oversizedFileTuple=expect(await native(owner,filesColumn,files),500);
+ assert.equal(oversizedFileTuple.code,'54000');
+ const generic=oversizedFileTuple.message.match(/^index row requires (\d+) bytes, maximum size is 8191$/);
+ assert.ok(generic&&Number(generic[1])>8191,'Long-name 50-files value must hit exact demonstrated generic tuple limit');
+ assert.deepEqual(await snapshot(),originalState,'Long-name 50-file old-index error partially wrote native records');
+ const longOverflow=await assertOldNamed(longColumn,longText,'5,000-character text');
+ console.log('GENUINE_NATIVE_OLD_INDEX_54000_NO_WRITE_PASS',JSON.stringify({files:50,shortNamedIndexBytes:shortOverflow,longFileTupleBytes:Number(generic[1]),longTextChars:5000,longTextNamedIndexBytes:longOverflow}));
  await phase(indexCtx,'retire');
  await sql("set lock_timeout='5s'");await sql("set statement_timeout='90s'");
  try{await phase(indexCtx,'drop');}finally{await sql('reset lock_timeout');await sql('reset statement_timeout');}
  const indexes=async()=>first(`select to_regclass('public.work_board_item_values_match_text_idx') is null old_gone,
    exists(select 1 from pg_index where indexrelid=to_regclass('public.work_board_item_values_match_digest_idx') and indisvalid and indisready and indislive) digest_valid`);
+ const expectedIndexCatalog=oldIndexCatalog.filter(i=>i.name.split('.').at(-1)!=='work_board_item_values_match_text_idx');
  assert.deepEqual(await indexes(),{old_gone:true,digest_valid:true});
+ assert.deepEqual(await indexCatalog(),expectedIndexCatalog,'Retirement must remove only named old index, preserve all remaining valid index definitions');
  assert.deepEqual(await snapshot(),originalState,'Index retirement modified native records');
+ const verifyFiles=async(expected,label)=>{
+  const readback=await first('select value,updated_at::text revision from public.work_board_item_values where item_id=$1 and column_id=$2',[item,filesColumn]);
+  assert.deepEqual(readback.value,expected,label+' exact native value');assert.equal(readback.value.length,50);assert.equal(readback.value[0].size,20971520);
+  for(let n=0;n<50;n++)assert.equal(sha(expect(await request(objectPath(expected[n].path),{token:owner.token,raw:true}))),hashes[n],label+' signed Storage bytes changed at file '+n);
+ };
  const boundaryBefore=await snapshot();
- assert.equal(expect(await native(owner,filesColumn,files),204),null);
- const fileCell=await first('select value,updated_at::text revision from public.work_board_item_values where item_id=$1 and column_id=$2',[item,filesColumn]);
- assert.deepEqual(fileCell.value,files);assert.equal(fileCell.value.length,50);assert.equal(fileCell.value[0].size,20971520);
- const afterFiles=await snapshot();assert.equal(afterFiles.events,boundaryBefore.events+1);assert.ok(afterFiles.board.updated_at>boundaryBefore.board.updated_at);
+ assert.equal(expect(await native(owner,filesColumn,shortFiles),204),null);
+ await verifyFiles(shortFiles,'Short-name 50 files');
+ const afterShort=await snapshot();assert.equal(afterShort.events,boundaryBefore.events+1);assert.ok(afterShort.board.updated_at>boundaryBefore.board.updated_at);
+ assert.equal(expect(await native(owner,filesColumn,files,shortFiles),204),null);
+ await verifyFiles(files,'Long-name 50 files');
+ const afterFiles=await snapshot();assert.equal(afterFiles.events,afterShort.events+1);assert.ok(afterFiles.board.updated_at>afterShort.board.updated_at);
  assert.equal(expect(await native(owner,longColumn,longText),204),null);
  const afterLong=await snapshot();assert.equal(afterLong.events,afterFiles.events+1);assert.ok(afterLong.board.updated_at>afterFiles.board.updated_at);
  assert.equal((await first('select value from public.work_board_item_values where item_id=$1 and column_id=$2',[item,longColumn])).value,longText);
- for(let n=0;n<50;n++)assert.equal(sha(expect(await request(objectPath(files[n].path),{token:owner.token,raw:true}))),hashes[n],'Signed Storage bytes changed at file '+n);
  for(const p of [viewer,foreign]){
   const denial=await native(p,longColumn,'Forbidden',longText);
   expect(denial,[401,403,404]);assert.deepEqual(await snapshot(),afterLong);
@@ -1361,11 +1387,11 @@ try{
  expect(invalidFiles,[400,422]);assert.deepEqual(await snapshot(),afterLong);
  const invalidLong=await native(owner,longColumn,longText+'x',longText);
  expect(invalidLong,[400,422]);assert.deepEqual(await snapshot(),afterLong);
- console.log('GENUINE_NATIVE_BOUNDED_INDEX_LIMITS_PASS',JSON.stringify({files:50,byteMatches:50,maxAttachmentBytes:20971520,longTextChars:5000,auditDelta:2,viewerForeignDenied:true,invalidBoundariesNoWrite:true}));
+ console.log('GENUINE_NATIVE_BOUNDED_INDEX_LIMITS_PASS',JSON.stringify({files:50,shortAndLongPayloads:true,byteMatches:100,maxAttachmentBytes:20971520,longTextChars:5000,auditDelta:3,viewerForeignDenied:true,invalidBoundariesNoWrite:true}));
  const afterDrop=await verifyMatchModes(indexCtx,'after-old-index-drop');
  assert.deepEqual(afterDrop.summaries,baselineDigest.summaries,'Retirement changed signed matching');
  const beforeRollback=await snapshot();await phase(indexCtx,'rollback');
- assert.deepEqual(await indexes(),{old_gone:true,digest_valid:true});
+ assert.deepEqual(await indexes(),{old_gone:true,digest_valid:true});assert.deepEqual(await indexCatalog(),expectedIndexCatalog);
  assert.deepEqual(await snapshot(),beforeRollback,'Safe rollback changed native max values');
  const rollbackMatch=await verifyMatchModes(indexCtx,'safe-rollback');
  assert.deepEqual(rollbackMatch.summaries,baselineFixed.summaries,'Safe rollback changed position or matching semantics');
@@ -1377,7 +1403,7 @@ try{
  const afterRollbackWrite=await snapshot();assert.equal(afterRollbackWrite.events,beforeRollback.events+1);
  assert.deepEqual((await first('select value from public.work_board_item_values where item_id=$1 and column_id=$2',[item,filesColumn])).value,files);
  assert.equal((await first('select value from public.work_board_item_values where item_id=$1 and column_id=$2',[item,longColumn])).value,changedText);
- await phase(indexCtx,'patch');assert.deepEqual(await indexes(),{old_gone:true,digest_valid:true});
+ await phase(indexCtx,'patch');assert.deepEqual(await indexes(),{old_gone:true,digest_valid:true});assert.deepEqual(await indexCatalog(),expectedIndexCatalog);
  assert.deepEqual(await snapshot(),afterRollbackWrite);
  assert.equal(await dbDeadlocks(),deadlocksBefore,'Deadlocks increased');
  assert.deepEqual(await aclSnapshot(),priorAcl,'Existing ACL/Storage/trigger metadata changed');

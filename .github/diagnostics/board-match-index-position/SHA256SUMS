@@ -1,5 +1,5 @@
 e575990e857753fd167fd0811e8b31a9f527085ae4a4280989bc32ffdefa0b18  .github/diagnostics/board-match-index-position/forward-replay-proposed.json
-102be160bcacc74198c929062611640063bd5985f7f2fb5d53d8daea131b7aa1  .github/diagnostics/board-match-index-position/index-position-signed.mjs
+eadf6caa82c211a7c7e977e7a15674a00da406a0adf641546637b4d94eb190b1  .github/diagnostics/board-match-index-position/index-position-signed.mjs
 8e5e4078216ae6adbe332685d061e9975a0ddda63148d71522134e43b4903ec8  .github/diagnostics/board-match-index-position/match-index/01-preflight.sql
 e1b5bb9aa74a27c9f88d94dda10bc9ab0bc8bb189dd7328b2fdd171aa8c1b857  .github/diagnostics/board-match-index-position/match-index/02-create-concurrently.sql
 6edf72e02682383cbff29526f6a7b2da76bb171615997b1e34fd5d76d569e77f  .github/diagnostics/board-match-index-position/match-index/03-patch-writers.sql
