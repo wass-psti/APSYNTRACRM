@@ -1,8 +1,8 @@
-name: CP-CRM-PERF-02D.16 native Clear and navigation causal trace
+name: CP-CRM-PERF-02D.17 lean Clear-only causal trace
 on:
   push:
     branches: [diagnostic/cp-crm-perf-02c7-aa-20270101]
-    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02d16-native-trace.py', 'scripts/cp-crm-02d16-trace-summary.py']
+    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02d17-clear-trace.py', 'scripts/cp-crm-02d17-clear-summary.py']
 permissions:
   contents: read
 jobs:
@@ -29,10 +29,10 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npx --no-install playwright install --with-deps --only-shell chromium
           test "$(git rev-parse HEAD)" = 96770ac4e085be629144c8465fe48bf8b6333f8b
-          cp ../diagnostic/scripts/cp-crm-02c6-stable-baseline.mjs ../diagnostic/scripts/cp-crm-02d16-trace-summary.py scripts/
+          cp ../diagnostic/scripts/cp-crm-02c6-stable-baseline.mjs ../diagnostic/scripts/cp-crm-02d17-clear-summary.py scripts/
           test "$(git hash-object scripts/cp-crm-02c6-stable-baseline.mjs)" = cb732ca3704aa5b211c86da64bf5494b9ff458d9
-          python3 ../diagnostic/scripts/cp-crm-02d16-native-trace.py
-          node --check scripts/cp-crm-02d16-native-trace.mjs
+          python3 ../diagnostic/scripts/cp-crm-02d17-clear-trace.py
+          node --check scripts/cp-crm-02d17-clear-trace.mjs
       - name: Build exact combined candidate in disposable fixture
         id: build
         working-directory: fixture
@@ -64,12 +64,12 @@ jobs:
             esac
           }
           EOF
-      - name: Eight paired causal traces and two narrow auth-provenance contexts only
+      - name: Two counterbalanced Clear-only trace pairs plus separate untraced telemetry
         working-directory: fixture
         run: |
           set -euo pipefail
           source "$RUNNER_TEMP/run-arm.sh"
-          mkdir -p artifacts/trace artifacts/auth
+          mkdir -p artifacts/trace artifacts/untraced
           export REVISION=$(git rev-parse HEAD)
           failed=0
           record(){
@@ -79,30 +79,31 @@ jobs:
             printf '%s\t%s\n' "$log" "$status" >> artifacts/status.tsv
             if [ "$status" != 0 ]; then failed=1; fi
           }
-          for total in 138 31; do
-            for width in 1440 390; do
-              if { [ "$total" = 138 ] && [ "$width" = 1440 ]; } || { [ "$total" = 31 ] && [ "$width" = 390 ]; }; then arms='baseline combined'; else arms='combined baseline'; fi
+          for lane in untraced trace; do
+            for pair in 1 2; do
+              if [ "$pair" = 2 ]; then arms='combined baseline'; else arms='baseline combined'; fi
               for arm in $arms; do
-                log="artifacts/trace/$total-$width-$arm.log"
+                log="artifacts/$lane/$pair-$arm.log"
                 { date -u +%FT%TZ; cat /proc/stat /proc/loadavg /proc/pressure/cpu; } > "$log.host-before"
-                record "$log" run_arm "$arm" CAUSAL_TIMING=1 NATIVE_CAUSAL_TRACE="artifacts/trace/$total-$width-$arm.trace.json" TOTAL=$total WIDTH=$width RUN=trace-$arm node scripts/cp-crm-02d16-native-trace.mjs
+                if [ "$lane" = trace ]; then
+                  record "$log" run_arm "$arm" CAUSAL_TIMING=1 NATIVE_CAUSAL_TRACE="artifacts/trace/$pair-$arm.trace.json" TOTAL=138 WIDTH=1440 RUN=$pair-$arm node scripts/cp-crm-02d17-clear-trace.mjs
+                else
+                  record "$log" run_arm "$arm" CAUSAL_TIMING=1 TOTAL=138 WIDTH=1440 RUN=$pair-$arm node scripts/cp-crm-02c6-stable-baseline.mjs
+                fi
                 { date -u +%FT%TZ; cat /proc/stat /proc/loadavg /proc/pressure/cpu; } > "$log.host-after"
               done
             done
           done
-          for arm in baseline combined; do
-            record "artifacts/auth/$arm.log" run_arm "$arm" AUTH_PROVENANCE=1 NARROW_QUALIFY=1 TOTAL=138 WIDTH=1440 RUN=auth-$arm node scripts/cp-crm-02d16-native-trace.mjs
-          done
           test "$failed" = 0
-      - name: Verify trace attribution and preserve exact auth provenance
+      - name: Verify complete trace buffer and exact Clear observations
         if: always() && !cancelled() && steps.build.conclusion == 'success'
         working-directory: fixture
-        run: python3 scripts/cp-crm-02d16-trace-summary.py artifacts
+        run: python3 scripts/cp-crm-02d17-clear-summary.py artifacts
       - name: Preserve all evidence including failed lanes
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: cp-crm-perf-02d16-native-trace
+          name: cp-crm-perf-02d17-clear-trace
           path: fixture/artifacts/
           if-no-files-found: warn
           retention-days: 7
