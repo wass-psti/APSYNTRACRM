@@ -23864,19 +23864,36 @@ const claimBoardScroll=event=>{
 };
 for(const type of ['pointerdown','wheel','touchstart','keydown'])
  root.addEventListener(type,claimBoardScroll,{capture:true,passive:true});
+function syncBoardHorizontalOffset(source){
+ boardGroupScrollSyncing=true;
+ try{
+  const left=source.scrollLeft;
+  for(const other of root.querySelectorAll(BOARD_X_SCROLLERS))
+   if(other!==source&&other.scrollLeft!==left)other.scrollLeft=left;
+ }finally{boardGroupScrollSyncing=false;}
+}
+// Handle focused rail arrows as a single reversible logical step. Native
+// keyboard scrolling can settle asynchronously while group tables synchronize.
+root.addEventListener('keydown',event=>{
+ const rail=event.target?.closest?.('[data-board-horizontal-rail]');
+ if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||
+    !['ArrowLeft','ArrowRight'].includes(event.key)||!rail?.closest('.aps-board-shell'))return;
+ event.preventDefault();
+ const max=Math.max(0,rail.scrollWidth-rail.clientWidth);
+ const next=Math.max(0,Math.min(max,Math.round(rail.scrollLeft)+(event.key==='ArrowRight'?40:-40)));
+ boardScrollLeader=rail;boardScrollLeaderUntil=performance.now()+1200;
+ // Explicit instant movement also cancels a native scroll animation.
+ rail.scrollTo({left:next,behavior:'instant'});
+ syncBoardHorizontalOffset(rail);
+},true);
 root.addEventListener('scroll',event=>{
  const source=event.target;
- const selector=BOARD_X_SCROLLERS;
- if(boardGroupScrollSyncing||!source?.matches?.(selector))return;
+ if(boardGroupScrollSyncing||!source?.matches?.(BOARD_X_SCROLLERS))return;
  if(!source.closest('.aps-board-shell'))return;
  const now=performance.now();
  if(boardScrollLeader&&boardScrollLeader!==source&&boardScrollLeader.isConnected&&now<boardScrollLeaderUntil)return;
  boardScrollLeader=source;boardScrollLeaderUntil=now+250;
- boardGroupScrollSyncing=true;
- try{
-  for(const other of root.querySelectorAll(selector))
-   if(other!==source&&other.scrollLeft!==source.scrollLeft)other.scrollLeft=source.scrollLeft;
- }finally{boardGroupScrollSyncing=false;}
+ syncBoardHorizontalOffset(source);
 },true);
 /** Double-click the right-edge handle to fit currently loaded, authorized text. */
 root.addEventListener('dblclick',event=>{
