@@ -1,8 +1,8 @@
-name: CP-CRM-PERF-02D.5 narrow Board search no-op screen
+name: CP-CRM-PERF-02D.5 independent screen with native rail diagnostics
 on:
   push:
     branches: [diagnostic/cp-crm-perf-02c7-aa-20270101]
-    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02c6-stable-baseline.mjs', 'scripts/cp-crm-02c7-aa-summary.py', 'scripts/cp-crm-02d2-rpc-summary.py', 'scripts/cp-crm-02d3-causal-summary.py', 'scripts/cp-crm-02d4-intermediate-summary.py', 'scripts/cp-crm-02d5-noop.patch', 'scripts/cp-crm-02d5-screen-summary.py']
+    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02c6-stable-baseline.mjs', 'scripts/cp-crm-02c7-aa-summary.py', 'scripts/cp-crm-02d2-rpc-summary.py', 'scripts/cp-crm-02d3-causal-summary.py', 'scripts/cp-crm-02d4-intermediate-summary.py', 'scripts/cp-crm-02d5-noop.patch', 'scripts/cp-crm-02d5-screen-summary.py', 'scripts/cp-crm-02d6-native-rail-diagnostic.patch']
 permissions:
   contents: read
 jobs:
@@ -33,6 +33,7 @@ jobs:
           cp ../diagnostic/scripts/cp-crm-02c6-stable-baseline.mjs ../diagnostic/scripts/cp-crm-02c7-aa-summary.py ../diagnostic/scripts/cp-crm-02d2-rpc-summary.py ../diagnostic/scripts/cp-crm-02d3-causal-summary.py ../diagnostic/scripts/cp-crm-02d4-intermediate-summary.py ../diagnostic/scripts/cp-crm-02d5-screen-summary.py scripts/
           node --check scripts/cp-crm-02c6-stable-baseline.mjs
       - name: Build exact narrow no-op candidate in disposable fixture
+        id: build
         working-directory: fixture
         run: |
           set -euo pipefail
@@ -42,7 +43,8 @@ jobs:
           test "$(sha256sum "$RUNNER_TEMP/board-noop-candidate.mjs" | cut -d' ' -f1)" = e3e530f4661f42b55e0ff14236809a05a16e882922200ca638c6c9418fa88cec
           node --check "$RUNNER_TEMP/board-noop-candidate.mjs"
           sha256sum frontend/app.js "$RUNNER_TEMP/board-noop-candidate.mjs" ../diagnostic/scripts/cp-crm-02d5-noop.patch > artifacts/source-hashes.txt
-      - name: Separate native functional equivalence and rejection/retry
+      - name: Separate native functional equivalence and rejection/retry (all lanes preserved)
+        id: functional
         working-directory: fixture
         run: |
           set -euo pipefail
@@ -50,41 +52,65 @@ jobs:
           export REVISION=$(git rev-parse HEAD)
           candidate="$RUNNER_TEMP/board-noop-candidate.mjs"
           cp frontend/app.js "$RUNNER_TEMP/board-noop-original.js"
-          trap 'cp "$RUNNER_TEMP/board-noop-original.js" frontend/app.js' EXIT
+          cp scripts/board-team-layout-mount-browser.mjs "$RUNNER_TEMP/board-max-original.mjs"
+          trap 'cp "$RUNNER_TEMP/board-noop-original.js" frontend/app.js; cp "$RUNNER_TEMP/board-max-original.mjs" scripts/board-team-layout-mount-browser.mjs' EXIT
+          patch --batch --fuzz=0 -p1 < ../diagnostic/scripts/cp-crm-02d6-native-rail-diagnostic.patch
+          node --check scripts/board-team-layout-mount-browser.mjs
+          fail=0
+          record() {
+            local log="$1"; shift
+            set +e
+            "$@" > "$log" 2>&1
+            local status=$?
+            set -e
+            printf '%s\t%s\n' "$log" "$status" >> artifacts/functional/status.tsv
+            if [ "$status" -ne 0 ]; then fail=1; echo "::error::$log failed with exit $status"; fi
+          }
+          marker() {
+            local log="$1"; shift
+            for mark in "$@"; do
+              if ! grep -q "^$mark" "$log"; then
+                printf '%s#%s\t1\n' "$log" "$mark" >> artifacts/functional/status.tsv
+                fail=1; echo "::error::$log missing $mark"
+              fi
+            done
+          }
           run_arm() {
             local arm="$1"; shift
             if [ "$arm" = candidate ]; then env PERF_APP_SOURCE="$candidate" "$@"; else env -u PERF_APP_SOURCE "$@"; fi
           }
           for arm in baseline candidate; do
             if [ "$arm" = candidate ]; then cp "$candidate" frontend/app.js; fi
-            node scripts/board-team-layout-mount-browser.mjs > "artifacts/functional/$arm-max-rail.log" 2>&1
-            node scripts/board-inline-autosave-browser.mjs > "artifacts/functional/$arm-autosave.log" 2>&1
+            log="artifacts/functional/$arm-max-rail.log"
+            record "$log" node scripts/board-team-layout-mount-browser.mjs
+            marker "$log" 'BOARD_MOBILE_SEARCH_SELECTION_PASS ' 'NATIVE_RAIL_REVERSE_DIAGNOSTIC_PASS '
+            record "artifacts/functional/$arm-autosave.log" node scripts/board-inline-autosave-browser.mjs
             cp "$RUNNER_TEMP/board-noop-original.js" frontend/app.js
             for total in 138 31; do
               for width in 1440 390; do
                 rail="artifacts/functional/$total-$width-$arm-rail.log"
-                run_arm "$arm" PREFLIGHT=1 TOTAL=$total WIDTH=$width RUN=rail node scripts/cp-crm-02c6-stable-baseline.mjs > "$rail" 2>&1
-                grep -q '^COUNT_SELECTION_ACCEPTANCE ' "$rail"
-                grep -q '^TRUSTED_RAIL_ACCEPTANCE ' "$rail"
-                grep -q '^BOARD_TEAM_LAYOUT_MOUNT_PASS ' "$rail"
+                record "$rail" run_arm "$arm" PREFLIGHT=1 TOTAL=$total WIDTH=$width RUN=rail node scripts/cp-crm-02c6-stable-baseline.mjs
+                marker "$rail" 'COUNT_SELECTION_ACCEPTANCE ' 'TRUSTED_RAIL_ACCEPTANCE ' 'BOARD_TEAM_LAYOUT_MOUNT_PASS '
                 eq="artifacts/functional/$total-$width-$arm-noop.log"
-                run_arm "$arm" NOOP_QUALIFY=1 TOTAL=$total WIDTH=$width RUN=noop node scripts/cp-crm-02c6-stable-baseline.mjs > "$eq" 2>&1
-                grep -q '^NOOP_EQUIVALENCE_PASS ' "$eq"
-                grep -q '^NOOP_NATIVE_FALLBACK_PASS ' "$eq"
-                grep -q '^BOARD_TEAM_LAYOUT_MOUNT_PASS ' "$eq"
+                record "$eq" run_arm "$arm" NOOP_QUALIFY=1 TOTAL=$total WIDTH=$width RUN=noop node scripts/cp-crm-02c6-stable-baseline.mjs
+                marker "$eq" 'NOOP_EQUIVALENCE_PASS ' 'NOOP_NATIVE_FALLBACK_PASS ' 'BOARD_TEAM_LAYOUT_MOUNT_PASS '
               done
             done
             log="artifacts/functional/$arm-invalid-first.log"
-            run_arm "$arm" RECEIPTS=malformed-first TOTAL=138 WIDTH=1440 RUN=retry node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
-            grep -q '^FAILED_RECEIPT_LEGACY_RETRY_PASS' "$log"
+            record "$log" run_arm "$arm" RECEIPTS=malformed-first TOTAL=138 WIDTH=1440 RUN=retry node scripts/cp-crm-02c6-stable-baseline.mjs
+            marker "$log" FAILED_RECEIPT_LEGACY_RETRY_PASS
           done
-      - name: One paired full-app screen each condition (not release gate)
+          test "$fail" = 0
+      - name: One paired full-app screen each condition (independent, not release gate)
+        id: screen
+        if: always() && !cancelled() && steps.build.conclusion == 'success'
         working-directory: fixture
         run: |
           set -euo pipefail
           mkdir -p artifacts/screen
           export REVISION=$(git rev-parse HEAD)
           candidate="$RUNNER_TEMP/board-noop-candidate.mjs"
+          fail=0
           for total in 138 31; do
             for width in 1440 390; do
               if [ "$width" = 390 ]; then arms='candidate baseline'; else arms='baseline candidate'; fi
@@ -100,19 +126,28 @@ jobs:
                 status=$?
                 set -e
                 { date -u +%FT%TZ; cat /proc/loadavg /proc/stat /proc/pressure/cpu; } > "$log.host-after"
-                test "$status" = 0
-                grep -q '^BOARD_TEAM_LAYOUT_MOUNT_PASS ' "$log"
-                grep -q '^CAUSAL_RESULT_TIMELINE ' "$log"
+                printf '%s\t%s\n' "$log" "$status" >> artifacts/screen/status.tsv
+                if [ "$status" -ne 0 ]; then fail=1; echo "::error::$log failed with exit $status"; fi
+                for mark in 'BOARD_TEAM_LAYOUT_MOUNT_PASS ' 'CAUSAL_RESULT_TIMELINE '; do
+                  if ! grep -q "^$mark" "$log"; then
+                    printf '%s#%s\t1\n' "$log" "$mark" >> artifacts/screen/status.tsv
+                    fail=1; echo "::error::$log missing $mark"
+                  fi
+                done
                 sleep 2
               done
             done
           done
-          python3 scripts/cp-crm-02d5-screen-summary.py artifacts
+          test "$fail" = 0
+      - name: Summarize independent evidence without waiving any failure
+        if: always() && !cancelled() && steps.build.conclusion == 'success'
+        working-directory: fixture
+        run: python3 scripts/cp-crm-02d5-screen-summary.py artifacts
       - name: Preserve all diagnostic evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: cp-crm-perf-02d5-screen
+          name: cp-crm-perf-02d5-independent-screen
           path: fixture/artifacts/
           if-no-files-found: warn
           retention-days: 7

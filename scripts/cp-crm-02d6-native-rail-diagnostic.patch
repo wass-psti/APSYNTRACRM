@@ -1,0 +1,44 @@
+--- a/scripts/board-team-layout-mount-browser.mjs
++++ b/scripts/board-team-layout-mount-browser.mjs
+@@ -120,12 +120,28 @@
+   assert.equal(after.fieldWidth,86,'Compact idle search appearance');
+   assert.ok(after.hostRight<=width,'No horizontal viewport overflow');
+   const rail=page.locator('[data-board-horizontal-rail]');
++  await page.evaluate(()=>{
++   const scrollers=()=>[...document.querySelectorAll('[data-board-horizontal-rail],.board-group-scroll')];
++   const describe=e=>e?{tag:e.tagName,id:e.id,cls:typeof e.className==='string'?e.className:'',role:e.getAttribute?.('role')}:null;
++   const offsets=()=>scrollers().map(el=>({target:describe(el),left:el.scrollLeft}));
++   const details=()=>({at:performance.now(),focus:describe(document.activeElement),scrollY,scrollers:scrollers().map(el=>({target:describe(el),left:el.scrollLeft,max:el.scrollWidth-el.clientWidth,clientWidth:el.clientWidth,scrollWidth:el.scrollWidth,clientHeight:el.clientHeight,rect:el.getBoundingClientRect().toJSON()}))});
++   const events=[];let dropped=0;
++   const record=e=>{
++    const target=e.target,known=scrollers().includes(target);
++    if((e.type==='scroll'||e.type==='scrollend')&&!known)return;
++    events.push({type:e.type,t:performance.now(),trusted:e.isTrusted,key:e.key??null,target:describe(target),focus:describe(document.activeElement),offsets:offsets()});
++    if(events.length>1600){events.shift();dropped++;}
++   };
++   for(const type of ['keydown','keyup','scroll','scrollend','focusin','focusout'])document.addEventListener(type,record,true);
++   window.__railFailureDiagnostic={initial:details(),events,details,dropped:()=>dropped};
++  });
+   await rail.press('ArrowRight');
+   await page.waitForFunction(()=>{const r=document.querySelector('[data-board-horizontal-rail]'),x=r.scrollLeft;return Math.abs(x-40)<=1&&[...document.querySelectorAll('.board-group-scroll')].every(e=>Math.abs(e.scrollLeft-Math.min(x,e.scrollWidth-e.clientWidth))<=1);},null,{timeout:4000});
+   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+-  assert.ok(await rail.evaluate(el=>Math.abs(el.scrollLeft-40)<=1),'Native keyboard scroll settles before reverse gesture');
++  assert.ok(await rail.evaluate(el=>{if(window.__railFailureDiagnostic)window.__railFailureDiagnostic.beforeReverse={at:performance.now(),left:el.scrollLeft,all:[...document.querySelectorAll('[data-board-horizontal-rail],.board-group-scroll')].map(r=>r.scrollLeft)};return Math.abs(el.scrollLeft-40)<=1;}),'Native keyboard scroll settles before reverse gesture');
+   await rail.press('ArrowLeft');
+   await page.waitForFunction(()=>[...document.querySelectorAll('[data-board-horizontal-rail],.board-group-scroll')].every(e=>e.scrollLeft===0),null,{timeout:4000});
++  console.log('NATIVE_RAIL_REVERSE_DIAGNOSTIC_PASS '+JSON.stringify(await page.evaluate(()=>{const q=window.__railFailureDiagnostic;return {initial:q.initial,beforeReverse:q.beforeReverse,events:q.events,dropped:q.dropped(),final:q.details()};})));
+   assert.equal(await selection.isChecked(),true,'Horizontal scrolling retains selection');
+   await selection.press('Space');
+   assert.equal(await selection.isChecked(),false,'Keyboard restores selection');
+@@ -141,6 +157,10 @@
+  await page.waitForFunction(()=>!document.head.querySelector('link[data-aps-board-team-theme],link[data-aps-board-essentials]'));
+  assert.equal(await page.locator('link[data-aps-board-team-theme],link[data-aps-board-essentials]').count(),0);
+  console.log('BOARD_TEAM_LAYOUT_MOUNT_PASS '+JSON.stringify({width,...actual,reads:reads.length}));
+- }catch(e){console.log('FIXTURE_FAILURE',e.message,JSON.stringify(calls.slice(-25).map(x=>x.rpc)),errors);throw e}finally{await context.close();}
++ }catch(e){
++  const diagnostic=await page.evaluate(()=>{const q=window.__railFailureDiagnostic;return q?{initial:q.initial,beforeReverse:q.beforeReverse,events:q.events,dropped:q.dropped(),final:q.details()}:null;}).catch(error=>({snapshotError:error.message}));
++  console.log('NATIVE_RAIL_FAILURE_DIAGNOSTIC '+JSON.stringify(diagnostic));
++  console.log('FIXTURE_FAILURE',e.message,JSON.stringify(calls.slice(-25).map(x=>x.rpc)),errors);throw e
++ }finally{await context.close();}
+  }
+ }finally{await browser.close();}
