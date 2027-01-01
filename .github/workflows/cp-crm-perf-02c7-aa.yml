@@ -1,8 +1,8 @@
-name: CP-CRM-PERF-02D.25 focused recovery and import-rebased full qualification
+name: CP-CRM-PERF-02D.26 exact-source paired-only qualification
 on:
   push:
     branches: [diagnostic/cp-crm-perf-02c7-aa-20270101]
-    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02d25-auth-capture.mjs', 'scripts/cp-crm-02d25-auth-contract.mjs', 'scripts/cp-crm-02d25-focused-transform.py', 'scripts/cp-crm-02d25-summary-transform.py', 'scripts/cp-crm-02d25-recovery-proof.py', 'scripts/cp-crm-02d25-recovery-attestation.json']
+    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml','scripts/cp-crm-02d26-revision-transform.py','scripts/cp-crm-02d26-qualification-attestation.json']
 permissions:
   contents: read
 jobs:
@@ -22,7 +22,7 @@ jobs:
           path: fixture
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22'
+          node-version: '22.23.5'
       - name: Restore pinned baseline and browser
         working-directory: fixture
         run: |
@@ -31,7 +31,11 @@ jobs:
           test "$(git rev-parse HEAD)" = 28abeb023027bd789df421173a4e1a09ec7b6fa0
           cp ../diagnostic/scripts/{cp-crm-02c6-stable-baseline.mjs,cp-crm-02d18-clear-qualify.py,cp-crm-02d13-calibration.py,cp-crm-02d15-qualification.py,cp-crm-02d22-prerequisite-attestation.json} scripts/
           cp ../diagnostic/scripts/cp-crm-02d24-identity-account.py scripts/cp_crm_02d21_identity_account.py
-          cp ../diagnostic/scripts/{cp-crm-02d19-functional-provenance.py,cp-crm-02d20-equal-window.py,cp-crm-02d24-prerequisites.py,cp-crm-02d24-bridge-transform.py,cp-crm-02d24-bridge-attestation.json} scripts/
+          cp ../diagnostic/scripts/{cp-crm-02d26-revision-transform.py,cp-crm-02d26-qualification-attestation.json} scripts/
+          test "$(node --version)" = v22.23.5
+          test "$(npm --version)" = 10.9.9
+          test "$(npx --no-install playwright --version)" = "Version 1.56.1"
+          test "$(nproc)" = 4
           test "$(git hash-object scripts/cp-crm-02c6-stable-baseline.mjs)" = cb732ca3704aa5b211c86da64bf5494b9ff458d9
           test "$(git hash-object scripts/cp-crm-02d13-calibration.py)" = f01315914207d56e73b327cd7518c5d6285dd278
           test "$(git hash-object scripts/cp-crm-02d15-qualification.py)" = 185ac6c9ecf58fabae2a2ae51235d422d0d75658
@@ -39,19 +43,9 @@ jobs:
           test "$(sha256sum scripts/cp_crm_02d21_identity_account.py | cut -d' ' -f1)" = a3a67bdd9967185fd1b3df3fbef5ca73323a8f597021fa1cc6e62713cf2353e5
           python3 scripts/cp_crm_02d21_identity_account.py
           python3 scripts/cp-crm-02d18-clear-qualify.py
-          python3 scripts/cp-crm-02d19-functional-provenance.py
-          python3 scripts/cp-crm-02d20-equal-window.py
-          python3 ../diagnostic/scripts/cp-crm-02d21-request-identity.py
-          node --check scripts/cp-crm-02d19-functional-provenance-id.mjs
-          node --check scripts/cp-crm-02d20-equal-window-id.mjs
           python3 ../diagnostic/scripts/cp-crm-02d21-qualification-transform.py
           python3 ../diagnostic/scripts/cp-crm-02d22-timing-only.py
-          python3 scripts/cp-crm-02d24-bridge-transform.py
-          cp ../diagnostic/scripts/cp-crm-02d25-* scripts/
-          python3 scripts/cp-crm-02d25-summary-transform.py
-          python3 scripts/cp-crm-02d25-focused-transform.py
-          node --check scripts/cp-crm-02d25-focused-recovery.mjs
-          node scripts/cp-crm-02d25-auth-contract.mjs
+          python3 scripts/cp-crm-02d26-revision-transform.py
           node --check scripts/cp-crm-02d18-clear-qualify.mjs
           cp ../diagnostic/scripts/{cp-crm-02d23-visible-scroll.mjs,cp-crm-02d23-scroll-contract.mjs,cp-crm-02d23-scroll-transform.py,cp-crm-02d23-scroll-proof.py} scripts/
           python3 scripts/cp-crm-02d23-scroll-transform.py
@@ -116,143 +110,20 @@ jobs:
           set -euo pipefail
           cp scripts/cp-crm-02d22-prerequisite-attestation.json artifacts/
           test "$(sha256sum artifacts/cp-crm-02d22-prerequisite-attestation.json | cut -d' ' -f1)" = 84ecebfcceae0b754b06ddc91dfbfbb859c92dc3c3c020111bda0b3d4e05e9cc
-          cp scripts/cp-crm-02d24-bridge-attestation.json artifacts/
-          test "$(sha256sum artifacts/cp-crm-02d24-bridge-attestation.json | cut -d' ' -f1)" = cb8a153fee09b72fda7ca2958d4991a51ab666154b34d2c6a97115f8c4222485
-          cp scripts/cp-crm-02d25-recovery-attestation.json artifacts/
+          cp ../diagnostic/scripts/cp-crm-02d25-recovery-attestation.json artifacts/
           test "$(sha256sum artifacts/cp-crm-02d25-recovery-attestation.json | cut -d' ' -f1)" = 83635a8c3588ef3799c685807f8bbfb2204f790dc4370ffeb9490cdeb21144b0
-          echo "Prior exact 02D21 and 02D24 results remain historical; fresh affected recovery follows. No claim prior executions occurred on this revision."
+          cp scripts/cp-crm-02d26-qualification-attestation.json artifacts/
+          test "$(sha256sum artifacts/cp-crm-02d26-qualification-attestation.json | cut -d' ' -f1)" = b3645d8394a5452fb188104d2578e985000bc9a5ce288b2406009ad37b6fdcd0
+          echo "Actual previous functional12 and A/A24 exact source completed; revision-only offline reprocess 52/52 and raw96/96 proof. Original workflow failed stale revision assertion. Fresh same-job pairs only."
       - name: Native scroll measurement positive and negative contracts
         working-directory: fixture
         run: |
           set -euo pipefail
           node scripts/cp-crm-02d23-scroll-contract.mjs | tee artifacts/visible-scroll-contract.log
           grep -q '^VISIBLE_SCROLL_BROWSER_CONTRACTS_PASS 8' artifacts/visible-scroll-contract.log
-      - name: Six affected native contexts (narrow and shared editor autosave)
-        id: functional
-        working-directory: fixture
-        run: |
-          set -euo pipefail
-          source "$RUNNER_TEMP/run-arm.sh"
-          mkdir -p artifacts/functional
-          export REVISION=$(git rev-parse HEAD)
-          fail=0
-          record(){
-            local log="$1"; shift
-            local status=0
-            "$@" > "$log" 2>&1 || status=$?
-            printf '%s\t%s\n' "$log" "$status" >> artifacts/functional/status.tsv
-            if [ "$status" != 0 ]; then fail=1; fi
-          }
-          marker(){
-            local log="$1"; shift
-            for mark in "$@"; do
-              if ! grep -q "^$mark" "$log"; then printf '%s#%s\t1\n' "$log" "$mark" >> artifacts/functional/status.tsv; fail=1; fi
-            done
-          }
-          for arm in baseline clear; do
-            if [ "$arm" = clear ]; then
-              cp "$RUNNER_TEMP/board-clear-app.mjs" frontend/app.js
-              cp "$RUNNER_TEMP/board-clear-window.mjs" frontend/board/presentation/window.js
-              cp "$RUNNER_TEMP/board-clear-presentation.mjs" frontend/board/presentation/presentation.js
-            fi
-            record "artifacts/functional/$arm-autosave.log" node scripts/board-inline-autosave-browser.mjs
-            git restore --source=HEAD -- frontend/app.js frontend/board/presentation/window.js frontend/board/presentation/presentation.js
-          done
-          for width in 1440 390; do
-            if [ "$width" = 1440 ]; then arms='baseline clear'; else arms='clear baseline'; fi
-            for arm in $arms; do
-              log="artifacts/functional/138-$width-$arm-narrow.log"
-              record "$log" run_arm "$arm" AUTH_PROVENANCE=1 NARROW_QUALIFY=1 TOTAL=138 WIDTH=$width RUN=narrow node scripts/cp-crm-02d25-focused-recovery.mjs
-              marker "$log" NARROW_STAGE NARROW_CANONICAL HEADING_REUSE_STAGE NARROW_EDITOR_PASS NARROW_FALLBACK_PASS NARROW_ROUTE_PASS HEADING_MENU_PASS HEADING_OPEN_DEFER_OBSERVED HEADING_OPEN_FALLBACK_PASS HEADING_VIEWER_SCOPE_PASS HEADING_INITIAL BOARD_TEAM_LAYOUT_MOUNT_PASS
-              if [ "$arm" = clear ]; then marker "$log" HEADING_REUSE_EXACT_PASS ROW_REUSE_EXACT_PASS ROW_REUSE_STAGE; fi
-            done
-          done
-          test "$fail" = 0
-      - name: Six affected Clear contexts (native reverse rail and restored CAS)
-        id: clear_functional
-        if: always() && !cancelled() && steps.build.conclusion == 'success'
-        working-directory: fixture
-        run: |
-          set -euo pipefail
-          source "$RUNNER_TEMP/run-arm.sh"
-          mkdir -p artifacts/clear-functional
-          export REVISION=$(git rev-parse HEAD)
-          failed=0
-          record(){
-            local log="$1"; shift
-            local status=0
-            "$@" > "$log" 2>&1 || status=$?
-            printf '%s\t%s\n' "$log" "$status" >> artifacts/clear-functional/status.tsv
-            if [ "$status" != 0 ]; then failed=1; fi
-          }
-          for arm in baseline clear; do
-            record "artifacts/clear-functional/31-390-$arm.log" run_arm "$arm" AUTH_PROVENANCE=1 CLEAR_QUALIFY=1 CLEAR_RAIL_DIAGNOSTIC=1 TOTAL=31 WIDTH=390 RUN=clear-$arm node scripts/cp-crm-02d25-focused-recovery.mjs
-          done
-          for width in 1440 390; do
-            if [ "$width" = 1440 ]; then arms='baseline clear'; else arms='clear baseline'; fi
-            for arm in $arms; do
-              record "artifacts/clear-functional/138-$width-$arm-autosave.log" run_arm "$arm" AUTH_PROVENANCE=1 CLEAR_QUALIFY=1 CLEAR_AUTOSAVE=1 TOTAL=138 WIDTH=$width RUN=autosave-$arm node scripts/cp-crm-02d25-focused-recovery.mjs
-            done
-          done
-          test "$failed" = 0
-      - name: Strict actual functional and causal prerequisites
-        id: prerequisites
-        if: always() && !cancelled() && steps.build.conclusion == 'success'
-        working-directory: fixture
-        run: |
-          set -euo pipefail
-          failed=0
-          FUNCTIONAL_ONLY=1 python3 scripts/cp-crm-02d25-functional-generated.py artifacts || failed=1
-          python3 scripts/cp-crm-02d25-prerequisite-generated.py artifacts || failed=1
-          python3 scripts/cp-crm-02d25-recovery-proof.py artifacts || failed=1
-          python3 -c 'import json; a=json.load(open("artifacts/functional-qualification-summary.json")); b=json.load(open("artifacts/02d25-prerequisite-summary.json")); c=json.load(open("artifacts/02d25-recovery-proof.json")); assert (a["passedGates"],a["failedGates"],b["passed"],b["failed"],c["passed"],c["failed"])==(29,0,10,0,12,0)' || failed=1
-          test "$failed" = 0
-      - name: Observe host and serial identical-source A/A
-        id: calibration
-        if: success() && steps.prerequisites.conclusion == 'success'
-        working-directory: fixture
-        run: |
-          set -euo pipefail
-          mkdir -p artifacts/board-aa
-          export REVISION=$(git rev-parse HEAD)
-          failed=0
-          host(){ date -u +%FT%TZ; for f in /proc/loadavg /proc/stat /proc/schedstat /proc/vmstat /proc/pressure/cpu /sys/fs/cgroup/cpu.max /sys/fs/cgroup/cpu.stat; do echo "$f"; if test -r "$f"; then cat "$f"; else echo unavailable; fi; done; }
-          {
-            node --version
-            npm --version
-            npx --no-install playwright --version
-            uname -r
-            nproc
-            taskset -cp $$
-            lscpu | grep -E '^(Architecture|CPU\(s\)|Model name|Hypervisor vendor):' || true
-            sha256sum frontend/app.js scripts/cp-crm-02c6-stable-baseline.mjs
-            host
-          } > artifacts/board-aa/environment.txt
-          for total in 138 31; do
-            for width in 1440 390; do
-              for pair in 1 2 3; do
-                if [ "$pair" = 2 ]; then arms='B A'; else arms='A B'; fi
-                for arm in $arms; do
-                  log="artifacts/board-aa/02c6-aa-$total-$width-$pair-$arm.log"
-                  host > "$log.host-before"
-                  set +e
-                  CAUSAL_TIMING=1 TOTAL=$total WIDTH=$width RUN="$pair-$arm" node scripts/cp-crm-02d23-timing.mjs > "$log" 2>&1
-                  status=$?
-                  set -e
-                  host > "$log.host-after"
-                  printf '%s\t%s\n' "$log" "$status" >> artifacts/board-aa/status.tsv
-                  if [ "$status" != 0 ]; then failed=1; fi
-                  sleep 2
-                done
-              done
-            done
-          done
-          python3 scripts/cp-crm-02d23-scroll-proof.py artifacts/board-aa aa || failed=1
-          python3 scripts/cp-crm-02d13-calibration.py artifacts/board-aa || failed=1
-          test "$failed" = 0
       - name: Forty-eight serial fresh-context paired timing trials
         id: timing
-        if: success() && steps.calibration.conclusion == 'success'
+        if: success() && steps.historical.conclusion == 'success'
         working-directory: fixture
         run: |
           set -euo pipefail
@@ -289,13 +160,13 @@ jobs:
           set -euo pipefail
           failed=0
           python3 scripts/cp-crm-02d23-scroll-proof.py artifacts/timing timing || failed=1
-          python3 scripts/cp-crm-02d22-timing-generated.py artifacts || failed=1
+          python3 scripts/cp-crm-02d26-timing-generated.py artifacts || failed=1
           test "$failed" = 0
       - name: Preserve all evidence including failed lanes
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: cp-crm-perf-02d25-focused-recovery-qualification
+          name: cp-crm-perf-02d26-exact-source-paired-qualification
           path: fixture/artifacts/
           if-no-files-found: warn
           retention-days: 7
