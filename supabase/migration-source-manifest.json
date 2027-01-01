@@ -4508,6 +4508,13 @@
       "file": "20270101125315_cp_frt_register_shared_02b1.sql",
       "bytes": 22926,
       "sha256": "452c8cce298aad21acd2878fd5deb12b404861d7e19fcc3684dbfbfb355f2b08"
+    },
+    {
+      "version": "20270101135046",
+      "name": "cp_board_match_position_01",
+      "file": "20270101135046_cp_board_match_position_01.sql",
+      "bytes": 3256,
+      "sha256": "6ef590b8fe2a13511cdc61521912bd2d99cc68175b9cc3eeceb00bd35e5a5e3b"
     }
   ],
   "applied_only": [
