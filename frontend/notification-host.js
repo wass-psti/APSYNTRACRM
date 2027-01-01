@@ -1,4 +1,4 @@
-import { createNotificationSources, isTransientNotificationError } from "./notification-sources.js?v=cp-db-cpu-22-20261226-chatroom-preferences-cp-crm-profile-settings-01d";
+import { createNotificationSources, isTransientNotificationError } from "./notification-sources.js?v=cp-board-profile-notifications-18";
 import { aggregateNotificationSources } from "./notification-inbox.js?v=cp-notify-02-20261225";
 
 function emit(target, name, detail) {
@@ -16,6 +16,34 @@ function emit(target, name, detail) {
 function validItem(item) {
   return item !== null && typeof item === "object" &&
     typeof item.id === "string" && typeof item.source === "string";
+}
+
+/** Desktop uses only fresh, already authorized Boards inbox receipts. No historical
+ * replay on login, permission grant, preference changes or account switches. */
+export function createBoardDesktopDelivery(eventTarget){
+ let observedAt=null,enabled=false;
+ const granted=()=>typeof eventTarget?.Notification==='function'&&eventTarget.Notification.permission==='granted';
+ return {
+  reset(){observedAt=null;enabled=false;},
+  shouldPoll(){return enabled&&granted();},
+  observe(source){
+   if(source?.status!=='success')return;
+   const time=Date.parse(source.desktopObservedAt);
+   if(!Number.isFinite(time)||typeof source.desktopEnabled!=='boolean'){observedAt=null;enabled=false;return;}
+   if(observedAt!==null&&time<observedAt)return;
+   const previous=observedAt,wasEnabled=enabled;
+   observedAt=time;enabled=source.desktopEnabled;
+   if(!enabled||!wasEnabled||previous===null||!granted())return;
+   const fresh=(source.items||[]).filter(item=>item.source==='boards'&&item.isUnread===true&&
+      ['mention','reminder','own_reply','thread_reply','reactions'].includes(item.kind)&&Date.parse(item.createdAt)>previous&&Date.parse(item.createdAt)<=time);
+   if(!fresh.length)return;
+   // A stable tag coalesces identical deliveries across tabs; no private item
+   // content is exposed in a system notification or stored in local storage.
+   try{const notice=new eventTarget.Notification('New Boards activity',{
+    body:'Open APSYNTRA to view your notifications.',tag:'apsyntra-boards-'+fresh[0].id,silent:false
+   });notice.onclick=()=>{eventTarget.focus?.();notice.close?.();};}catch{/* Browser/OS denied delivery; don't interrupt inbox. */}
+  }
+ };
 }
 
 /**
@@ -40,6 +68,7 @@ export function startNotificationHost({
     throw new TypeError("A signed notification host context and event target are required.");
   }
 
+  const boardDesktop=createBoardDesktopDelivery(eventTarget);
   let scopeKey = "";
   let sourceClient = null;
   let snapshot = null;
@@ -117,6 +146,7 @@ export function startNotificationHost({
     clearBackgroundDelay();
     lastFullRefresh = -Infinity;
     lastBoardPoll = -Infinity;
+    boardDesktop.reset();
   }
 
   function currentScope() {
@@ -213,6 +243,7 @@ export function startNotificationHost({
       }
       scheduleMuteExpiry(loaded, scope, expectedGeneration);
       snapshot = aggregate(loaded);
+      boardDesktop.observe(loaded.sources.find(source=>source.source==='boards'));
       emit(eventTarget, "apsyntra:notifications:update", snapshot);
       return snapshot;
     })();
@@ -300,10 +331,12 @@ export function startNotificationHost({
   // data over a newer full refresh or across a workspace / identity change.
   async function pollFuelTrans({ force = false } = {}) {
     const scope = currentScope(), previous = snapshot, epoch = generation;
-    if (!scope || polling || inFlight || eventTarget.document?.visibilityState === "hidden" ||
+    const hidden=eventTarget.document?.visibilityState === "hidden";
+    if (!scope || polling || inFlight || (hidden&&!boardDesktop.shouldPoll()) ||
         scopeKey !== scope.userId + "|" + scope.workspaceId) return;
     if (!force && now() < backgroundRetryAt) return;
     if (!force && retryFullRefresh) {
+      if(hidden)return;
       await refresh();
       return;
     }
@@ -311,8 +344,9 @@ export function startNotificationHost({
         previous.workspaceId !== scope.workspaceId || previous.userId !== scope.userId) return;
     polling = true;
     try {
-      const definitions=[["fueltrans",()=>sourceClient.loadFuelTrans()]];
+      const definitions=hidden?[]:[["fueltrans",()=>sourceClient.loadFuelTrans()]];
       if(sourceClient.loadBoardMentions&&now()-lastBoardPoll>=60000){lastBoardPoll=now();definitions.push(["boards",()=>sourceClient.loadBoardMentions()]);}
+      if(!definitions.length)return;
       const settled=await Promise.allSettled(definitions.map(([,load])=>(async()=>load())()));
       if (!isCurrent(scope, epoch) || previous !== snapshot || inFlight) return;
       if (settled.some(result => result.status === "rejected" && isTransientNotificationError(result.reason))) {
@@ -326,7 +360,7 @@ export function startNotificationHost({
         if(result.status!=="fulfilled")return;
         const source=definitions[index][0],existing=sources.findIndex(s=>s.source===source);
         if(existing>=0)sources.splice(existing,1);
-        if(result.value)sources.push({source,status:"success",...result.value});
+        if(result.value){const projection={source,status:"success",...result.value};sources.push(projection);if(source==='boards')boardDesktop.observe(projection);}
       });
       const next = aggregate({...previous, sources});
       if (JSON.stringify(next) === JSON.stringify(previous)) return;

@@ -377,7 +377,7 @@ import {TT_BOARD_GPS_PROJECTION_ENABLED,loadTimeTrackerBoardGps,renderTimeTracke
 import {renderTimeTrackerMainGroup} from './time-tracker-main-group.js';
 import {findTimeTrackerAttendanceBoard,TIMETRACKER_APPLICATION_ROUTE} from './time-tracker-application.js';
 import {projectTimeTrackerNotifications} from './time-tracker-notifications.js?v=cp-crm-notifications-01a6-20261211';
-import {startNotificationHost} from './notification-host.js?v=cp-db-cpu-22-20261226-chatroom-preferences-cp-crm-profile-settings-01d';
+import {startNotificationHost} from './notification-host.js?v=cp-board-profile-notifications-18';
 import {canViewTimeTrackerEmployees} from './time-tracker-application.js';
 import {FUELTRANS_APPLICATION_ROUTE,FUELTRANS_BOARD_ID,fuelTransApplicationHref,parseFuelTransApplicationRoute} from './fueltrans-application-route.js';
 import {openTimeTrackerAddDepartmentModal} from './apps/TimeTracker/time-tracker-add-department-modal.js?v=cp-form-dismissal-01a';
@@ -4892,9 +4892,9 @@ function openTimeTrackerView(view){
  location.hash='#/time-tracker/'+view;
 }
 function openUnifiedNotification(item){
- if(item?.source==='boards'&&item.kind==='reminder'&&validUuid(item.metadata?.boardId)&&validUuid(item.metadata?.itemId)&&validUuid(item.sourceId)&&/^[1-9][0-9]{0,18}$/.test(item.metadata?.updateId||'')){
+ if(item?.source==='boards'&&['reminder','own_reply','thread_reply','reactions'].includes(item.kind)&&validUuid(item.metadata?.boardId)&&validUuid(item.metadata?.itemId)&&validUuid(item.sourceId)&&/^[1-9][0-9]{0,18}$/.test(item.metadata?.updateId||'')){
   const workspaceId=state.context?.workspace_id,actor=auth.userId;
-  if(workspaceId&&actor&&item.isUnread)void db.rpc('wm_board_update_reminder_read_v1',{p_workspace_id:workspaceId,p_id:item.sourceId},{retryUnauthorized:false}).then(()=>{if(auth.userId===actor&&state.context?.workspace_id===workspaceId)void notificationHost.refresh();}).catch(()=>{});
+  if(workspaceId&&actor&&item.isUnread)void db.rpc(item.kind==='reminder'?'wm_board_update_reminder_read_v1':'wm_board_activity_notification_read_v1',{p_workspace_id:workspaceId,p_id:item.sourceId},{retryUnauthorized:false}).then(()=>{if(auth.userId===actor&&state.context?.workspace_id===workspaceId)void notificationHost.refresh();}).catch(()=>{});
   const target=boardUpdateLinkHash(item.metadata.boardId,item.metadata.itemId,item.metadata.updateId);
   if(location.hash===target)void onRoute().catch(error=>notice(error));else location.hash=target;
   return;
@@ -19040,7 +19040,7 @@ async function action(name,button){
    state.board.board.created_by===creatorId;
   if(!current()||await db.allowed(boardId,'view')!==true||!current())break;
   const {creatorProfileModel}=await import('./board/presentation/creator-profile.js');
-  const {mountBoardPersonalProfile}=await import('./board/presentation/board-personal-profile.js?v=17');
+  const {mountBoardPersonalProfile}=await import('./board/presentation/board-personal-profile.js?v=18');
   if(!current())break;
   const people=normalizeBoardPeople(state.board,{boardId,workspaceId,context:state.context,actorId:userId});
   const profile=creatorProfileModel(state.board,people,state.context);if(!profile)break;
@@ -19073,6 +19073,16 @@ async function action(name,button){
    },
    api:{
     details:profileDetailsApi(userId,workspaceId,authorized),
+    notifications:{
+     mentions:profileMentionPreferencesApi(userId,workspaceId,authorized),
+     desktop:{
+      read:()=>call('apsyntra_own_board_desktop_preferences_v1',{p_workspace_id:workspaceId},true),
+      save:(revision,enabled)=>call('apsyntra_own_board_desktop_preferences_set_v1',{p_workspace_id:workspaceId,p_expected_revision:revision,p_enabled:enabled})
+     },
+     activity:{save:(revision,values)=>call('apsyntra_own_board_activity_preferences_set_v1',{p_workspace_id:workspaceId,p_expected_revision:revision,p_own_reply:values.own_reply,p_thread_reply:values.thread_reply,p_reactions:values.reactions})},
+     bulk:(mentionRevision,activityRevision,enabled)=>call('apsyntra_own_board_notification_bulk_v1',{p_workspace_id:workspaceId,p_mention_revision:mentionRevision,p_activity_revision:activityRevision,p_enabled:enabled}),
+     afterSave:()=>{if(authorized())void notificationHost.refresh({queueCurrent:true});}
+    },
     region:{
      read:()=>call('apsyntra_own_profile_region_v1',{p_workspace_id:workspaceId},true),
      save:(revision,values)=>call('apsyntra_own_profile_region_set_v1',{p_workspace_id:workspaceId,p_expected_revision:revision,p_language:values.language,p_timezone:values.timezone,p_hour_cycle:values.hourCycle,p_date_order:values.dateOrder,p_first_day:values.firstDay})
@@ -19119,7 +19129,6 @@ async function action(name,button){
     if(!authorized())return;
     hideModal();openTeams();
    },
-   accountSettings:initialSection=>{if(!authorized())return;hideModal();void openProfileSettings(null,{initialSection});},
    close:()=>{if(modal===view){hideModal();root.querySelector('.mb-title-trigger')?.focus();}}
   });
   const routeChanged=()=>{if(modal===view&&!authorized())hideModal();};
@@ -23855,19 +23864,36 @@ const claimBoardScroll=event=>{
 };
 for(const type of ['pointerdown','wheel','touchstart','keydown'])
  root.addEventListener(type,claimBoardScroll,{capture:true,passive:true});
+function syncBoardHorizontalOffset(source){
+ boardGroupScrollSyncing=true;
+ try{
+  const left=source.scrollLeft;
+  for(const other of root.querySelectorAll(BOARD_X_SCROLLERS))
+   if(other!==source&&other.scrollLeft!==left)other.scrollLeft=left;
+ }finally{boardGroupScrollSyncing=false;}
+}
+// Handle focused rail arrows as a single reversible logical step. Native
+// keyboard scrolling can settle asynchronously while group tables synchronize.
+root.addEventListener('keydown',event=>{
+ const rail=event.target?.closest?.('[data-board-horizontal-rail]');
+ if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||
+    !['ArrowLeft','ArrowRight'].includes(event.key)||!rail?.closest('.aps-board-shell'))return;
+ event.preventDefault();
+ const max=Math.max(0,rail.scrollWidth-rail.clientWidth);
+ const next=Math.max(0,Math.min(max,Math.round(rail.scrollLeft)+(event.key==='ArrowRight'?40:-40)));
+ boardScrollLeader=rail;boardScrollLeaderUntil=performance.now()+1200;
+ // Explicit instant movement also cancels a native scroll animation.
+ rail.scrollTo({left:next,behavior:'instant'});
+ syncBoardHorizontalOffset(rail);
+},true);
 root.addEventListener('scroll',event=>{
  const source=event.target;
- const selector=BOARD_X_SCROLLERS;
- if(boardGroupScrollSyncing||!source?.matches?.(selector))return;
+ if(boardGroupScrollSyncing||!source?.matches?.(BOARD_X_SCROLLERS))return;
  if(!source.closest('.aps-board-shell'))return;
  const now=performance.now();
  if(boardScrollLeader&&boardScrollLeader!==source&&boardScrollLeader.isConnected&&now<boardScrollLeaderUntil)return;
  boardScrollLeader=source;boardScrollLeaderUntil=now+250;
- boardGroupScrollSyncing=true;
- try{
-  for(const other of root.querySelectorAll(selector))
-   if(other!==source&&other.scrollLeft!==source.scrollLeft)other.scrollLeft=source.scrollLeft;
- }finally{boardGroupScrollSyncing=false;}
+ syncBoardHorizontalOffset(source);
 },true);
 /** Double-click the right-edge handle to fit currently loaded, authorized text. */
 root.addEventListener('dblclick',event=>{

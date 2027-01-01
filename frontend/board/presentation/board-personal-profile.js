@@ -91,7 +91,7 @@ function ensureProfileStyles(){
  if(profileStylesReady)return profileStylesReady;
  const link=document.createElement('link');
  link.rel='stylesheet';
- link.href=new URL('./board-personal-profile.css?v=17',import.meta.url).href;
+ link.href=new URL('./board-personal-profile.css?v=18',import.meta.url).href;
  link.dataset.bpStyles='true';
  profileStylesReady=new Promise((resolve,reject)=>{
   link.addEventListener('load',()=>resolve(),{once:true});
@@ -104,12 +104,15 @@ function ensureProfileStyles(){
  return profileStylesReady;
 }
 
-export function mountBoardPersonalProfile(host,{profile,actor,workspace,authorized,api,avatarClient,avatarSaved,avatarBusy=()=>{},exploreTeams,accountSettings,close}){
+export function mountBoardPersonalProfile(host,{profile,actor,workspace,authorized,api,avatarClient,avatarSaved,avatarBusy=()=>{},exploreTeams,close}){
  const own=profile.self===true&&profile.id===actor;
  let details=null,availability=null,presence=null,year=new Date().getFullYear(),tab='personal',busy=false,disposed=false,menu='',nested='',requestId=null;
  let editing='',editingWeek=false, photo=profile.avatarPath||null,detailError='',availabilityError='',notice='',error=false;
  let displayName=profile.name,loaded=false,pointerOutside=false,calendar=null;
  let recoveryMessage='',region=null,regionError='',regionSaved='',sessions=null,sessionsError='',sessionRead=0,combo='',comboIndex=-1,zoneOptions=null;
+ let notifications=null,notificationError='',notificationRead=0,notificationBusy=false,notificationMenu='',mutedOpen=false,mutedRows=[],mutedMore=false,renderedTab='',desktopDismissed=false;
+ const dismissKey='apsyntra:board-desktop-prompt:'+actor+':'+workspace;
+ try{desktopDismissed=localStorage.getItem(dismissKey)==='1';}catch{}
  const formatting=()=>region||regionDefaults;
  const displayDate=d=>regionDate(d+'T00:00:00Z',formatting());
  const displayWeekTime=t=>regionTime('2000-01-01T'+t+':00Z',formatting(),'UTC');
@@ -283,6 +286,149 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   regionSaved='';
   void act(async()=>{region=checkRegion(await api.region.save(region.revision,next));regionSaved=key;},'Change saved.',key==='language'||key==='timezone'?'#bp-region-'+key:'[data-bp-region="'+key+'"][value="'+value+'"]').then(ok=>{if(!ok&&current())render();});
  }
+ // Dedicated Boards delivery controls. Unsupported product events are not pretend switches.
+ const notificationGroups=[
+  ['Communication',[
+   ['mention','Mentions','In item updates, replies and board discussions','at-sign','editable'],
+   ['owned','Updates on items I own','When an item owner receives an update','message-circle','unavailable','Item ownership does not currently generate a separate Boards alert.'],
+   ['campaign','Campaign notifications','Campaign activity','bell','unavailable'],
+   ['subscribed','Updates on subscribed items','Items followed or assigned to you','message-circle','unavailable','Item subscription does not currently generate a separate Boards alert.'],
+   ['thread_reply','Replies in followed conversations','Threads you commented on or reacted to','message-circle','editable'],
+   ['own_reply','Replies to my updates','Replies to updates you authored','message-circle','editable'],
+   ['reactions','Reactions to my updates','Reactions on your content','heart','editable']]],
+  ['Collaboration',[
+   ['assigned','Item assignments','When someone assigns an item to you','user','unavailable'],
+   ['invitations','Invitations','Workspace, board, document, item or team','user-plus','unavailable'],
+   ['template','Template changes','Changes by a template owner','file','unavailable'],
+   ['notetaker','Meeting assistant','Meeting assistant activity','mic','unavailable']]],
+  ['Requests',[
+   ['access','Access requests','Boards and dashboards','lock','unavailable'],
+   ['installation','App installation requests','Install or purchase applications','puzzle','unavailable']]],
+  ['Automations & reminders',[
+   ['automation','Automation notifications','Automation steps that send alerts','bot','unavailable'],
+   ['failure','Automation failures','When an automation cannot run','triangle-alert','unavailable'],
+   ['api','Custom API notifications','Notifications from connected applications','settings','unavailable','There is no general custom Boards notification API delivery channel.'],
+   ['reminder','Scheduled update reminders','Reminders you explicitly set on an update','calendar','required','Scheduled reminders are delivered because you requested them. Cancel the reminder in the update to stop it.']]],
+  ['Invitations & sign-ups',[
+   ['signup','Invite accepted','When an invited person joins','user-plus','unavailable'],
+   ['nosignup','Invite pending','When an invited person has not joined','users','unavailable']]],
+  ['Security',[
+   ['violation','Policy violation summaries','Data protection policy events','shield-check','unavailable'],
+   ['file_deleted','File removed','Data protection policy events','file','unavailable'],
+   ['redacted','Update removed or redacted','Data protection policy events','message-circle','unavailable']]],
+  ['Agents',[
+   ['agent','Agent access changed','Access to content you own','bot','unavailable']]]
+ ];
+ const desktopTip='Allow notifications in both your browser and operating system. Alerts are delivered while APSYNTRA is open, subject to browser polling limits; this is not background push.';
+ const unavailableTip='This event does not currently produce a Boards inbox notification.';
+ const emailTip='Boards email delivery is not available.';
+ const infoTip=t=>'<span class="bp-n-info" tabindex="0" data-bp-tip="'+esc(t)+'" aria-label="'+esc(t)+'">'+icon('info',15)+'</span>';
+ const boardIdValid=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+ function verifyMentionPrefs(r){
+  if(r?.contract!=='apsyntra-own-board-mention-preferences-v1'||r.actorId!==actor||r.workspaceId!==workspace||r.boardId!==null||typeof r.mentionsEnabled!=='boolean'||!Number.isSafeInteger(r.revision)||r.revision<0||typeof r.hasMore!=='boolean'||!Array.isArray(r.mutedBoards)||r.mutedBoards.length>50||!r.mutedBoards.every(b=>boardIdValid(b.id)&&typeof b.name==='string')||new Set(r.mutedBoards.map(b=>b.id)).size!==r.mutedBoards.length)throw Error('The signed mention preferences could not be verified.');
+  return r;
+ }
+ function verifyDesktop(r){
+  if(r?.contract!=='apsyntra-own-board-desktop-preferences-v1'||r.actorId!==actor||r.workspaceId!==workspace||typeof r.enabled!=='boolean'||!r.activity||!['thread_reply','own_reply','reactions'].every(k=>typeof r.activity[k]==='boolean')||!Number.isSafeInteger(r.revision)||r.revision<0)throw Error('The signed desktop preference could not be verified.');
+  return r;
+ }
+ const browserPermission=()=>typeof globalThis.Notification==='function'&&globalThis.isSecureContext?Notification.permission:'unsupported';
+ async function readNotifications(){
+  const epoch=++notificationRead;
+  notificationError='';notifications=null;render();
+  try{
+   const [mention,desktop]=await Promise.all([api.notifications.mentions.read(null,null),api.notifications.desktop.read()]);
+   if(!current()||epoch!==notificationRead)return;
+   notifications={mention:verifyMentionPrefs(mention),desktop:verifyDesktop(desktop)};
+   mutedRows=notifications.mention.mutedBoards;mutedMore=notifications.mention.hasMore;
+  }catch(e){if(current()&&epoch===notificationRead){notifications=null;notificationError=e?.message||'Notification preferences could not be loaded.';}}
+  if(current()&&tab==='notifications'&&epoch===notificationRead)render();
+ }
+ async function mutateNotifications(task,focus){
+  if(!current()||!own||!notifications||notificationBusy||busy)return;
+  notificationBusy=true;notificationMenu='';note('Saving notification preferences…');render(focus);
+  try{await task();if(current()){note('Notification preferences saved.');api.notifications.afterSave();}}
+  catch(e){if(current())note(e?.message||'Notification preferences could not be saved.',true);}
+  finally{notificationBusy=false;if(current()&&tab==='notifications')render(focus);}
+ }
+ function setMention(enabled,focus){
+  if(!notifications||notifications.mention.mentionsEnabled===enabled){notificationMenu='';render(focus);return;}
+  void mutateNotifications(async()=>{
+   const r=verifyMentionPrefs(await api.notifications.mentions.save(notifications.mention.revision,enabled,null));
+   if(current()){notifications.mention=r;mutedRows=r.mutedBoards;mutedMore=r.hasMore;}
+  },focus);
+ }
+ function setActivity(key,enabled){
+  if(!notifications||!['thread_reply','own_reply','reactions'].includes(key))return;
+  const focus='[data-bp-notification="'+key+'"]';
+  void mutateNotifications(async()=>{
+   const r=verifyDesktop(await api.notifications.activity.save(notifications.desktop.revision,{...notifications.desktop.activity,[key]:enabled}));
+   if(current())notifications.desktop=r;
+  },focus);
+ }
+ function setAllNotifications(enabled){
+  void mutateNotifications(async()=>{
+   const r=await api.notifications.bulk(notifications.mention.revision,notifications.desktop.revision,enabled);
+   const mention=verifyMentionPrefs(r?.mention),desktop=verifyDesktop(r?.desktop);
+   if(current()){notifications={mention,desktop};mutedRows=mention.mutedBoards;mutedMore=mention.hasMore;}
+  },'[data-bp-action="notification-menu"]');
+ }
+ async function toggleDesktop(enable,focus){
+  if(notificationBusy||!notifications)return;
+  // requestPermission must run directly in the user's click handler.
+  if(enable){
+   const permission=browserPermission();
+   if(permission==='unsupported'){note('Desktop notifications are unavailable in this browser or context.',true);return;}
+   let granted=permission;
+   if(permission==='default'){try{granted=await Notification.requestPermission();}catch{granted='denied';}}
+   if(!current()||tab!=='notifications')return;
+   if(granted!=='granted'){note('Desktop notifications were not allowed. Enable them in your browser and device settings.',true);render(focus);return;}
+  }
+  void mutateNotifications(async()=>{
+   const r=verifyDesktop(await api.notifications.desktop.save(notifications.desktop.revision,enable));
+   if(current())notifications.desktop=r;
+  },focus);
+ }
+ async function unmuteBoard(id){
+  if(!mutedRows.some(b=>b.id===id))return;
+  void mutateNotifications(async()=>{
+   const r=await api.notifications.mentions.save(notifications.mention.revision,true,id);
+   if(!current())return;
+   if(r?.contract!=='apsyntra-own-board-mention-preferences-v1'||r.actorId!==actor||r.workspaceId!==workspace||r.boardId!==id||r.boardMuted!==false||!Number.isSafeInteger(r.revision))throw Error('The unmute result could not be verified.');
+   const list=verifyMentionPrefs(await api.notifications.mentions.read(null,null));
+   if(current()){notifications.mention=list;mutedRows=list.mutedBoards;mutedMore=list.hasMore;}
+  },'[data-bp-action="notification-muted"]');
+ }
+ async function moreMuted(){
+  if(notificationBusy||!mutedMore||!mutedRows.length)return;
+  notificationBusy=true;render();
+  try{const r=verifyMentionPrefs(await api.notifications.mentions.read(null,mutedRows.at(-1).id));if(!current())return;
+   if(r.revision!==notifications.mention.revision)throw Error('Mute preferences changed; refresh to continue.');
+   if(r.mutedBoards.some(b=>mutedRows.some(m=>m.id===b.id)))throw Error('Invalid muted board page.');
+   mutedRows=[...mutedRows,...r.mutedBoards];mutedMore=r.hasMore;
+  }catch(e){if(current())note(e?.message||'Could not load more muted boards.',true);}
+  finally{notificationBusy=false;if(current()&&tab==='notifications')render('[data-bp-action="notification-more"]');}
+ }
+ function notificationPanel(){
+  const header='<div class="bp-n-heading"><h3>Notifications</h3>'+infoTip('Important account and security notices may be sent independently of your Boards preferences.')+'</div><p class="bp-n-subtitle">Choose how Boards activity reaches you.</p>';
+  if(notificationError)return '<section class="bp-notifications">'+header+'<div role="alert" class="bp-card">'+esc(notificationError)+' '+button('Retry','notification-retry','class="bp-secondary"')+'</div></section>';
+  if(!notifications)return '<section class="bp-notifications">'+header+'<p role="status">Loading signed notification preferences…</p></section>';
+  const {mention,desktop}=notifications,permission=browserPermission(),blocked=permission==='denied'||permission==='unsupported';
+  const disabled=notificationBusy?'disabled':'';
+  const tooltip=(tip)=>'data-bp-tip="'+esc(tip)+'" aria-label="'+esc(tip)+'" tabindex="0"';
+  const check=(key,label,status,channel)=>{const active=channel==='inapp'&&status==='editable',required=channel==='inapp'&&status==='required',tip=channel==='email'?emailTip:required?'This reminder cannot be turned off here; cancel it on the update.':unavailableTip;
+   return '<div class="bp-n-cell" role="cell">'+(active?'<input type="checkbox" data-bp-notification="'+key+'" aria-label="'+esc(label+' — In-app')+'" '+((key==='mention'?mention.mentionsEnabled:desktop.activity[key])?'checked ':'')+disabled+'>':'<span class="bp-n-disabled" '+tooltip(tip)+'><input type="checkbox" disabled '+(required?'checked ':'')+' aria-label="'+esc(label+' — '+channel)+'"></span>')+'</div>';};
+  const desktopStatus=desktop.enabled?(permission==='granted'?'Enabled on this browser':'Enabled in your account; browser permission is '+(blocked?'blocked or unavailable':'not yet granted')+'.'):'Off for your account';
+  const desktopButton=desktop.enabled?button('Disable','notification-desktop','data-value="off" class="bp-secondary" '+disabled):button('Enable','notification-desktop','data-value="on" class="bp-primary" '+disabled);
+  const prompt=!desktopDismissed&&permission!=='granted'&&!desktop.enabled?'<div class="bp-n-prompt">'+icon('monitor',22)+'<div><strong>Desktop notifications</strong><p>Show new Boards alerts on this computer. '+infoTip(desktopTip)+'</p></div><div class="bp-n-actions">'+button('Dismiss','notification-dismiss',disabled)+button('Enable desktop notifications','notification-desktop','class="bp-primary" data-value="on" '+disabled)+'</div></div>':'';
+  return '<section class="bp-notifications">'+header+prompt+
+   '<div class="bp-n-card"><div class="bp-n-toolbar"><div><h4>System notifications</h4><small>Available delivery channels</small></div><div class="bp-n-integrations">'+button('Refresh','notification-retry','class="bp-secondary" '+disabled)+'<span class="bp-n-disabled bp-n-integration" '+tooltip('Microsoft Teams integration is not configured for Boards.')+'>Microsoft Teams</span><span class="bp-n-disabled bp-n-integration" '+tooltip('Slack integration is not configured for Boards.')+'>Slack</span></div></div>'+
+   '<div class="bp-n-grid" role="table" aria-label="Notification preferences"><div class="bp-n-row bp-n-columns" role="row"><div role="columnheader">Activity</div><div role="columnheader" class="bp-n-channel">'+button(icon('bell')+' In-app '+icon('chevron-down',14),'notification-menu','class="bp-secondary" aria-expanded="'+(notificationMenu==='inapp')+'" '+disabled)+(notificationMenu==='inapp'?'<div class="bp-n-menu">'+button('Select all','notification-bulk','data-value="all"')+button('Select none','notification-bulk','data-value="none"')+'</div>':'')+'</div><div role="columnheader" class="bp-n-channel"><span class="bp-n-disabled" '+tooltip(emailTip)+'>'+icon('mail')+' Email '+icon('lock',13)+'</span></div></div>'+
+   notificationGroups.map(([group,rows])=>'<div class="bp-n-group" role="rowgroup"><div class="bp-n-group-title">'+esc(group)+'</div>'+rows.map(([key,label,desc,glyph,status,tip])=>'<div class="bp-n-row '+(status==='unavailable'?'bp-n-unavailable':'')+'" role="row"><div class="bp-n-label" role="rowheader">'+icon(glyph,19)+'<div><strong>'+esc(label)+'</strong><small>'+esc(desc)+(tip?' '+infoTip(tip):'')+'</small></div></div>'+check(key,label,status,'inapp')+check(key,label,status,'email')+'</div>').join('')+'</div>').join('')+'</div></div>'+
+   '<div class="bp-n-card bp-n-desktop"><div class="bp-n-label">'+icon('monitor',22)+'<div><h4>Desktop notifications</h4><p>'+esc(desktopStatus)+' '+infoTip(desktopTip)+'</p></div></div><div class="bp-n-actions">'+(desktop.enabled&&permission!=='granted'&&permission!=='unsupported'?button('Allow this browser','notification-desktop','data-value="on" class="bp-primary" '+disabled):'')+desktopButton+'</div></div>'+
+   '<div class="bp-n-card bp-n-muted">'+button('<span>'+icon('bell-off',20)+' <strong>Muted boards</strong> <span class="bp-n-count">'+mutedRows.length+(mutedMore?'+':'')+'</span></span>'+icon(mutedOpen?'chevron-up':'chevron-down'),'notification-muted','class="bp-n-muted-trigger" aria-expanded="'+mutedOpen+'" '+disabled)+'<p>These are boards where you muted your personal mention, reply and reaction alerts. Reminders and other account notifications are not affected.</p>'+
+   (mutedOpen?'<div class="bp-n-muted-list">'+(mutedRows.length?mutedRows.map(b=>'<div class="bp-n-muted-row"><span>'+icon('layout-grid')+' '+esc(b.name)+'</span>'+button('Unmute','notification-unmute','data-value="'+b.id+'" class="bp-secondary" '+disabled)+'</div>').join(''):'<p>No personally muted boards.</p>')+(mutedMore?button('Load more','notification-more','class="bp-secondary" '+disabled):'')+'</div>':'')+'</div></section>';
+ }
  function popup(){
   if(menu==='photo')return `<div class="bp-popup"><section class="bp-photo-popup" role="dialog" aria-modal="true" aria-labelledby="bp-photo-title">${button(icon('x',18),'cancel-popup','class="bp-photo-close" aria-label="Close" data-bp-tip="Close"')}<div class="bp-photo-content"><header><h3 id="bp-photo-title">Change profile picture</h3></header><p>Help your team members identify you easily.</p><div class="bp-photo-preview">${avatarMarkup()}</div><input class="bp-photo-file" hidden name="image" type="file" accept="image/jpeg,image/png,image/webp">${button(icon('upload')+' Upload image','choose-photo','class="bp-primary"')}</div></section></div>`;
   if(menu==='pto')return `<div class="bp-popup"><section role="dialog" aria-modal="true" aria-labelledby="bp-pto-title"><header><h3 id="bp-pto-title">Add PTO</h3>${button(icon('x',20),'cancel-popup','aria-label="Close" data-bp-tip="Close"')}</header><p>Select dates for your personal time off.</p><form data-bp-form="pto">${textInput('Name','name','Personal time off','Name')}<label class="bp-field"><span>Start date</span><input required name="start" type="date" min="1900-01-01" max="9999-12-31" data-aps-input-native></label><label class="bp-field"><span>End date</span><input required name="end" type="date" min="1900-01-01" max="9999-12-31" data-aps-input-native></label><p class="bp-muted">Recorded for availability only, not a leave approval.</p><footer>${button('Cancel','cancel-popup')}<button class="bp-primary" type="submit">Add</button></footer></form></section></div>`;
@@ -291,12 +437,15 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  function render(focus){
   if(!current())return;
   const tabs=[['personal','Personal info','user'],['schedule','Schedule','calendar'],['working','Working status','briefcase'],['notifications','Notifications','bell'],['region','Language &amp; region','globe'],['password','Password','lock'],['sessions','Session history','history']];
+  const previousBody=shell.querySelector('.bp-body'),scroll=tab===renderedTab&&tab==='notifications'?previousBody?.scrollTop:0;
+  renderedTab=tab;
   shell.innerHTML=`<header class="bp-header"><h2 id="bp-title">Profile</h2>${button(icon('x',20),'close','class="bp-close" aria-label="Close" data-bp-tip="Close"')}</header>
   <div class="bp-layout ${own?'':'bp-readonly'}">${own?`<nav class="bp-tabs" aria-label="Profile sections">${tabs.map(([key,label,symbol])=>button(icon(symbol)+label,'tab',`data-value="${key}" aria-current="${tab===key?'page':'false'}"`)).join('')}
   </nav>`:''}
-  <div class="bp-body">${tab==='schedule'?schedule():tab==='working'?working():tab==='region'?regionPanel():tab==='password'?passwordPanel():tab==='sessions'?sessionPanel():personal()}</div></div><div class="bp-notice ${error?'bp-error':''}" role="status" aria-live="polite">${esc(notice)}</div>${popup()}`;
+  <div class="bp-body">${tab==='schedule'?schedule():tab==='working'?working():tab==='notifications'?notificationPanel():tab==='region'?regionPanel():tab==='password'?passwordPanel():tab==='sessions'?sessionPanel():personal()}</div></div><div class="bp-notice ${error?'bp-error':''}" role="status" aria-live="polite">${esc(notice)}</div>${popup()}`;
   if(menu==='photo'||menu==='pto'){const pop=shell.querySelector('.bp-popup');for(const child of shell.children)if(child!==pop&&child!==shell.querySelector('.bp-notice'))child.inert=true;}
   void mountAvatarImages(shell,avatarClient,own?photo:null,own?actor:null);
+  if(scroll)shell.querySelector('.bp-body').scrollTop=scroll;
   if(focus)shell.querySelector(focus)?.focus({preventScroll:true});
  }
  async function act(task,success,focus){
@@ -314,7 +463,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
    await Promise.all([readRegion(),readPresence(),api.details.read().then(r=>{if(current()){details=verifyDetails(r);detailError='';}}).catch(()=>{detailError='Personal details could not be loaded from the signed service.';}),
     api.read(year).then(r=>{if(current()){availability=verify(r);availabilityError='';}}).catch(()=>{availabilityError='Availability could not be loaded from the signed service.';})]);
   }else await readPresence();
-  if(current()){loaded=true;if(tab!=='password'&&(tab!=='sessions'||sessions))render('[data-bp-action="close"]');}
+  if(current()){loaded=true;if(tab!=='password'&&tab!=='notifications'&&(tab!=='sessions'||sessions))render('[data-bp-action="close"]');}
  }
  function savePrefs(values){
   if(!availability){note('Availability is not loaded.',true);return;}
@@ -399,19 +548,28 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
    void commitEdit(()=>{if(backdrop)close();else findAction(target)?.click();});
    return;
   }
-  if(e.target===host){close();return;}
+  if(e.target===host){if(!notificationBusy)close();return;}
   if(calendar&&!e.target.closest('.bp-date-range')){calendar=null;shell.querySelector('.bp-range-calendar')?.remove();shell.querySelector('.bp-range-trigger')?.setAttribute('aria-expanded','false');}
   if(combo&&!e.target.closest('.bp-combo'))closeCombo();
+  if(notificationMenu&&!e.target.closest('.bp-n-channel')){notificationMenu='';shell.querySelector('.bp-n-menu')?.remove();shell.querySelector('[data-bp-action=notification-menu]')?.setAttribute('aria-expanded','false');}
   if(tab==='region'&&e.target.matches('[data-bp-combo]')){openCombo(e.target.dataset.bpCombo);return;}
   const b=e.target.closest('[data-bp-action]');if(!b||!host.contains(b)){if((menu==='avatar'||menu==='status')&&!e.target.closest('.bp-menu')){const trigger=menu==='status'?'status-badge':'avatar';menu=nested='';redrawMenu(true,trigger);}return;}
-  const a=b.dataset.bpAction,v=b.dataset.value;if(a==='close'){close();return;}
+  const a=b.dataset.bpAction,v=b.dataset.value;if(a==='close'){if(!notificationBusy)close();return;}
   if(!own)return;
   if(editingWeek&&a!=='cancel-week'&&a!=='tab'){note('Save or cancel your working hours first.',true);return;}
   if(a==='edit-detail'){
    if(!Object.hasOwn(personalFields,v)||!canEdit(v))return;
    editing=v;menu=nested='';note('');render('#bp-edit-'+v);
   }
-  else if(a==='tab'){if(v==='notifications'){accountSettings('notifications');return;}if(!['personal','schedule','working','region','password','sessions'].includes(v))return;closeCombo();editingWeek=false;editing='';calendar=null;tab=v;menu=nested='';note('');render(`[data-bp-action="tab"][data-value="${v}"]`);if(v==='sessions')void readSessions();}
+  else if(a==='tab'){if(notificationBusy||!['personal','schedule','working','notifications','region','password','sessions'].includes(v))return;closeCombo();editingWeek=false;editing='';calendar=null;tab=v;menu=nested=notificationMenu='';note('');render(`[data-bp-action="tab"][data-value="${v}"]`);if(v==='sessions')void readSessions();if(v==='notifications')void readNotifications();}
+  else if(a==='notification-retry')void readNotifications();
+  else if(a==='notification-menu'){notificationMenu=notificationMenu?'':'inapp';render('[data-bp-action="notification-menu"]');}
+  else if(a==='notification-bulk')setAllNotifications(v==='all');
+  else if(a==='notification-muted'){mutedOpen=!mutedOpen;render('[data-bp-action="notification-muted"]');}
+  else if(a==='notification-unmute')void unmuteBoard(v);
+  else if(a==='notification-more')void moreMuted();
+  else if(a==='notification-dismiss'){desktopDismissed=true;try{localStorage.setItem(dismissKey,'1');}catch{}render('[data-bp-action="notification-menu"]');}
+  else if(a==='notification-desktop')void toggleDesktop(v==='on','[data-bp-action="notification-desktop"]');
   else if(a==='combo-toggle'){if(combo===v)closeCombo();else openCombo(v);}
   else if(a==='combo-select'&&combo){saveRegion(combo,v);}
   else if(a==='region-retry')void act(readRegion,'','[data-bp-action="tab"][data-value="region"]');
@@ -454,6 +612,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  });
  on('change',e=>{
   if(!own||!current()||busy)return;const el=e.target;
+  if(el.matches('[data-bp-notification]')&&notifications){const checked=el.checked,key=el.dataset.bpNotification;el.checked=key==='mention'?notifications.mention.mentionsEnabled:notifications.desktop.activity[key];if(key==='mention')setMention(checked,'[data-bp-notification=mention]');else setActivity(key,checked);return;}
   if(el.matches('[data-bp-region]')){saveRegion(el.dataset.bpRegion,el.value);return;}
   if(el.matches('[data-bp-hide-online]')){const checked=el.checked;el.checked=availability.hideOnline;saveStatus({hideOnline:checked},'[data-bp-hide-online]');return;}
   if(calendar&&el.matches('[data-bp-calendar]')){
@@ -498,7 +657,8 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
 
   if(!busy&&e.target.matches('.bp-working [role=radio]')&&['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].includes(e.key)){e.preventDefault();const i=statuses.findIndex(s=>s[0]===e.target.dataset.value);const v=statuses[(i+(e.key==='ArrowRight'||e.key==='ArrowDown'?1:7))%8][0];saveStatus({status:v,statusStart:null,statusEnd:null});return;}
   if(e.key==='Enter'&&editing&&e.target.closest('[data-bp-form="detail"]')&&e.target.type!=='date'){e.preventDefault();void commitEdit(null,'#bp-edit-'+editing);return;}
-  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(busy)return;if(calendar){calendar=null;render('[data-bp-action="range-toggle"]');}else if(editing){const key=editing;editing='';note('');render('#bp-edit-'+key);}else if(editingWeek){editingWeek=false;note('');render('[data-bp-action=edit-week]');}else if(nested){nested='';redrawMenu();}else if(menu==='avatar'||menu==='status'){const trigger=menu==='status'?'status-badge':'avatar';menu=nested='';redrawMenu(true,trigger);}else if(menu){menu='';render(tab==='schedule'?'[data-bp-action="pto"]':'[data-bp-action="avatar"]');}else close();}
+  if(e.key==='Escape'&&notificationMenu){e.preventDefault();e.stopPropagation();notificationMenu='';render('[data-bp-action=notification-menu]');return;}
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(busy||notificationBusy)return;if(calendar){calendar=null;render('[data-bp-action="range-toggle"]');}else if(editing){const key=editing;editing='';note('');render('#bp-edit-'+key);}else if(editingWeek){editingWeek=false;note('');render('[data-bp-action=edit-week]');}else if(nested){nested='';redrawMenu();}else if(menu==='avatar'||menu==='status'){const trigger=menu==='status'?'status-badge':'avatar';menu=nested='';redrawMenu(true,trigger);}else if(menu){menu='';render(tab==='schedule'?'[data-bp-action="pto"]':'[data-bp-action="avatar"]');}else close();}
   if(e.key==='Tab'){const scope=shell.querySelector('.bp-popup')||shell;const controls=[...scope.querySelectorAll('button:not(:disabled):not([tabindex="-1"]),input:not(:disabled),select:not(:disabled),[tabindex="0"]')].filter(x=>x.getClientRects().length&&!x.closest('[inert]'));if(controls.length&&e.shiftKey&&document.activeElement===controls[0]){e.preventDefault();controls.at(-1).focus();}else if(controls.length&&!e.shiftKey&&document.activeElement===controls.at(-1)){e.preventDefault();controls[0].focus();}}
  });
  // Do not expose an unstyled dialog, run layout-dependent code, or start a

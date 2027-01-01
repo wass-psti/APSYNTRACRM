@@ -88,7 +88,7 @@ try{
  assert.ok(!reads.some(name=>/wm_board_group_view_set|wm_set_board_cell|wm_create|wm_delete|wm_board_group_cas/.test(name)),reads.join(','));
  assert.deepEqual(errors,[]);
  // Preserve the original rail-to-maximum test in its own original lifecycle.
- // The selection regression starts with a fresh mobile page and Native rail gestures.
+ // The selection regression starts with a fresh mobile page and real keyboard rail gestures.
  if(!selectionRegression){
   await page.locator('[data-board-horizontal-rail]').evaluate(el=>el.scrollLeft=el.scrollWidth-el.clientWidth);
   await page.waitForFunction(()=>[...document.querySelectorAll('.board-group-scroll')].every(e=>e.scrollLeft>=Math.max(0,e.scrollWidth-e.clientWidth)-1));
@@ -120,12 +120,20 @@ try{
   assert.equal(after.fieldWidth,86,'Compact idle search appearance');
   assert.ok(after.hostRight<=width,'No horizontal viewport overflow');
   const rail=page.locator('[data-board-horizontal-rail]');
-  await rail.press('ArrowRight');
-  await page.waitForFunction(()=>{const r=document.querySelector('[data-board-horizontal-rail]'),x=r.scrollLeft;return Math.abs(x-40)<=1&&[...document.querySelectorAll('.board-group-scroll')].every(e=>Math.abs(e.scrollLeft-Math.min(x,e.scrollWidth-e.clientWidth))<=1);},null,{timeout:4000});
-  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
-  assert.ok(await rail.evaluate(el=>Math.abs(el.scrollLeft-40)<=1),'Native keyboard scroll settles before reverse gesture');
-  await rail.press('ArrowLeft');
-  await page.waitForFunction(()=>[...document.querySelectorAll('[data-board-horizontal-rail],.board-group-scroll')].every(e=>e.scrollLeft===0),null,{timeout:4000});
+  const offsets=()=>page.evaluate(()=>[...document.querySelectorAll('[data-board-horizontal-rail],.board-group-scroll')].map(e=>({left:e.scrollLeft,max:e.scrollWidth-e.clientWidth})));
+  const waitOffset=async expected=>{
+   try{await page.waitForFunction(x=>[...document.querySelectorAll('[data-board-horizontal-rail],.board-group-scroll')].every(e=>e.scrollLeft===Math.min(x,e.scrollWidth-e.clientWidth)),expected,{timeout:4000});}
+   catch(error){console.error('BOARD_RAIL_OFFSETS',JSON.stringify(await offsets()),'expected',expected);throw error;}
+  };
+  // Real keyboard presses: verify exact synchronization on each step and
+  // reversal, including a second pair to catch queued scroll-event echoes.
+  await waitOffset(0);
+  for(const expected of [40,0,40,0]){
+   await rail.press(expected?'ArrowRight':'ArrowLeft');
+   await waitOffset(expected);
+   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+   assert.ok((await offsets()).every(e=>e.left===Math.min(expected,e.max)),'Keyboard rail settles at the exact shared offset');
+  }
   assert.equal(await selection.isChecked(),true,'Horizontal scrolling retains selection');
   await selection.press('Space');
   assert.equal(await selection.isChecked(),false,'Keyboard restores selection');
