@@ -1,6 +1,6 @@
 /** Full CRM entry, production-shaped synthetic Board and real browser layout. No live credentials or network. */
 import assert from 'node:assert/strict';
-import {readFile,readdir} from 'node:fs/promises';
+import {readFile,readdir,writeFile} from 'node:fs/promises';
 import {cpus} from 'node:os';
 import {extname,resolve,sep} from 'node:path';
 import {chromium} from 'playwright';
@@ -34,6 +34,23 @@ function instrument(s){
  const render='function render(){';
  const preferences='async function readBoardGroupPreferences(snapshot){';
  assert.ok(s.includes(render)&&s.includes(preferences));
+ if(process.env.INTERMEDIATE_TRACE){
+ const start=s.indexOf('function scheduleBoardSearchProjection('),end=s.indexOf("root.addEventListener('compositionend'",start);
+ assert.ok(start>=0&&end>start);
+ let block=s.slice(start,end);
+ const once=(old,newText)=>{assert.equal(block.split(old).length,2,old);block=block.replace(old,newText);};
+ once('clearTimeout(boardSearchProjectionTimer);boardSearchProjectionTimer=null;', "const qaTraceId=globalThis.__qaIntermediate?.schedule(input.value,composing,boardSearchProjectionTimer!=null);clearTimeout(boardSearchProjectionTimer);boardSearchProjectionTimer=null;");
+ once('boardSearchProjectionTimer=setTimeout(()=>{',"boardSearchProjectionTimer=setTimeout(()=>{globalThis.__qaIntermediate?.fired(qaTraceId);try{");
+ once('render();restoreBoardSearch({caret});',"render();restoreBoardSearch({caret});globalThis.__qaIntermediate?.restored(qaTraceId);");
+ once(' },120);'," }finally{globalThis.__qaIntermediate?.ended(qaTraceId);}},120);");
+ s=s.slice(0,start)+block+s.slice(end);
+ const nativeProjectionStart=" const items=isTradeLinkBoard(b)?searchTradeLinkBoardItems(state.board):";assert.equal(s.split(nativeProjectionStart).length,2);s=s.replace(nativeProjectionStart," globalThis.__qaIntermediate?.phase(\'projection-start\');"+nativeProjectionStart);
+ const nativeIndex=" const groupingIndex=enhancedSearch?createSearchIndex(state.board,searchable):null;";assert.equal(s.split(nativeIndex).length,2);s=s.replace(nativeIndex," globalThis.__qaIntermediate?.phase(\'index-start\');"+nativeIndex+"globalThis.__qaIntermediate?.phase(\'index-end\');");
+ const projection=' const noSearchResults=(searching||filtering)&&!displayGroups.length&&!ungroupedItems.length;';
+ assert.equal(s.split(projection).length,2);
+ s=s.replace(projection,projection+"globalThis.__qaIntermediate?.projection(state.boardItemSearch,displayGroups.map(g=>[g.id,(groupedItems.get(g.id)||[]).map(i=>i.id)]),ungroupedItems.map(i=>i.id),noSearchResults,groupingActive,filtering);");
+ const nativeCollapse=" const collapsed=boardGroupCollapsed(group.id,count);";assert.equal(s.split(nativeCollapse).length,2);s=s.replace(nativeCollapse,nativeCollapse+"globalThis.__qaIntermediate?.group(group.id,collapsed,count);");
+ }
  if(process.env.CAUSAL_TIMING==='1'){
  const start=s.indexOf('function scheduleBoardSearchProjection('),end=s.indexOf("root.addEventListener('compositionend'",start);
  assert.ok(start>=0&&end>start);
@@ -44,7 +61,7 @@ function instrument(s){
  once('render();restoreBoardSearch({caret});',"render();restoreBoardSearch({caret});globalThis.__qaTiming?.commit();");
  s=s.slice(0,start)+block+s.slice(end);
  }
- return s.replace(render,render+"globalThis.__qaReadContextDiagnostics??=()=>db.getWorkspaceContextDiagnostics();if(state.view==='board'&&!state.loading&&state.board?.items?.length==="+TOTAL+"){globalThis.__mounts++;globalThis.__themeAtMount=[...document.head.querySelectorAll('link[data-aps-board-team-theme],link[data-aps-board-essentials]')].filter(link=>!!link.sheet).length;}return renderFixture();}\nfunction renderFixture(){")
+ return s.replace(render,render+"globalThis.__qaReadContextDiagnostics??=()=>db.getWorkspaceContextDiagnostics();if(state.view==='board'&&!state.loading&&state.board?.items?.length==="+TOTAL+"){globalThis.__mounts++;globalThis.__themeAtMount=[...document.head.querySelectorAll('link[data-aps-board-team-theme],link[data-aps-board-essentials]')].filter(link=>!!link.sheet).length;}const qaRenderId=globalThis.__qaIntermediate?.beginRender(state.view,state.boardItemSearch);try{return renderFixture();}finally{globalThis.__qaIntermediate?.endRender(qaRenderId);}}\nfunction renderFixture(){")
   .replace(preferences,preferences+"try{return await readPreferencesFixture(snapshot)}finally{globalThis.__preferencesDone++}}\nasync function readPreferencesFixture(snapshot){");
 }
 const mime={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2'};
@@ -109,6 +126,27 @@ try{
    calls.at(-1).receipt=value;
   }
   return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify(value)});
+ });
+ if(process.env.INTERMEDIATE_TRACE)await context.addInitScript(()=>{
+  const events=[];let active=false,seq=0,pending=null,current=null,render=null,latest=null,initial=null;
+  const note=(kind,details={})=>{if(!active)return;const mark='aps-02d4-'+(++seq)+'-'+kind;performance.mark(mark);events.push({kind,mark,at:performance.now(),...details});};
+  const snapshot=()=>{const root=document.querySelector('#app');return {shell:root?.querySelector('.shell'),content:root?.querySelector('.main-content'),input:root?.querySelector('#search-board-items'),groups:[...(root?.querySelectorAll('.group-heading[data-group-id]')||[])].map(g=>[g.dataset.groupId,g.dataset.groupCollapsed??null])};};
+  let before=null;
+  globalThis.__qaIntermediate={
+   start(){initial=latest;active=true;note('burst-start');},
+   stop(){note('burst-end');active=false;return {events,initial,pending,current};},
+   schedule(query,composing,hadTimer){if(!active)return null;if(pending!==null)note('cancel',{id:pending,hadTimer});pending=null;const id=seq+1;note('schedule',{id,query,composing,hadTimer});if(!composing)pending=id;return id;},
+   fired(id){if(!active||id==null)return;pending=null;current=id;note('fire',{id});},
+   restored(id){if(active&&id!=null)note('restore',{id});},
+   ended(id){if(active&&id!=null){note('callback-end',{id});current=null;}},
+   beginRender(view,query){if(!active)return null;const id=seq+1;before=snapshot();render=id;note('render-start',{id,callback:current,view,query});return id;},
+   endRender(id){if(!active||id==null)return;const after=snapshot();note('render-end',{id,callback:current,sameShell:before?.shell===after.shell,sameContent:before?.content===after.content,sameInput:before?.input===after.input,oldInputConnected:before?.input?.isConnected??false,groups:after.groups});render=null;before=null;},
+   projection(query,groups,ungrouped,noResults,grouped,filtered){latest={query,groups,ungrouped,noResults,grouped,filtered,collapse:[]};if(active)note('projection',{render,callback:current,...latest});},
+   group(id,collapsed,count){latest?.collapse.push([id,collapsed,count]);},
+   phase(kind){note(kind,{render,callback:current});}
+  };
+  document.addEventListener('keydown',event=>{if(active&&event.isTrusted&&event.target?.id==='search-board-items'&&event.key.length===1)note('key',{key:event.key,eventStamp:event.timeStamp});},true);
+  document.addEventListener('input',event=>{if(active&&event.isTrusted&&event.target?.id==='search-board-items')note('input',{query:event.target.value,eventStamp:event.timeStamp});},true);
  });
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
  try{
@@ -193,6 +231,7 @@ try{
    },true);
    globalThis.__qaTiming={data,mark,commit};
  },{query,expected:items.filter(i=>i.title.toLowerCase().includes(query.toLowerCase())).map(i=>i.id)});
+ if(process.env.INTERMEDIATE_TRACE){await cdp.send('Tracing.start',{categories:'devtools.timeline,blink.user_timing,disabled-by-default-devtools.timeline,disabled-by-default-v8.cpu_profiler',transferMode:'ReturnAsStream'});await page.evaluate(()=>window.__qaIntermediate.start());}
  const dispatch=[],dispatchCadence=[],started=Date.now();
  for(const [i,ch] of [...query].entries())dispatch.push(new Promise((done,reject)=>setTimeout(async()=>{
   try {const dispatchAt=Date.now();dispatchCadence.push({index:i,scheduledMs:i*180,actualMs:dispatchAt-started,delayMs:dispatchAt-started-i*180});const timestamp=dispatchAt/1000;await cdp.send('Input.dispatchKeyEvent',{type:'keyDown',key:ch,text:ch,unmodifiedText:ch,timestamp});if(i===query.length-1)dispatchCadence.at(-1).keyDownAck=Date.now()-started;await cdp.send('Input.dispatchKeyEvent',{type:'keyUp',key:ch,timestamp:Date.now()/1000});if(i===query.length-1)dispatchCadence.at(-1).keyUpAck=Date.now()-started;done();}catch(error){reject(error);}
@@ -202,6 +241,13 @@ try{
  const predicateAt=Date.now();const resultLatency=predicateAt-lastDispatch;
  if(process.env.LOCAL_QUERY==='1')assert.equal(await page.locator('[data-mb71-clear]').isVisible(),true);
  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+ if(process.env.INTERMEDIATE_TRACE){
+  const timeline=await page.evaluate(()=>window.__qaIntermediate.stop());
+  const ended=new Promise(resolve=>cdp.once('Tracing.tracingComplete',resolve));await cdp.send('Tracing.end');const {stream}=await ended;
+  const chunks=[];let part;do{part=await cdp.send('IO.read',{handle:stream});chunks.push(part.base64Encoded?Buffer.from(part.data,'base64'):Buffer.from(part.data));}while(!part.eof);await cdp.send('IO.close',{handle:stream});
+  await writeFile(process.env.INTERMEDIATE_TRACE,Buffer.concat(chunks));
+  await writeFile(process.env.INTERMEDIATE_TRACE+'.timeline.json',JSON.stringify(timeline,null,2)+'\n');console.log('INTERMEDIATE_TRACE_CAPTURED '+JSON.stringify({events:timeline.events.length,initial:!!timeline.initial}));
+ }
  const causal=process.env.CAUSAL_TIMING==='1'?await page.evaluate(()=>globalThis.__qaTiming.data):null;
  if(causal){
   assert.equal(causal.trustedKey,true);assert.equal(causal.trustedInput,true);
