@@ -14,11 +14,11 @@ const settings={
  log_parameter_max_length_on_error:'0'
 };
 const literal=value=>"'"+String(value).replaceAll("'","''")+"'";
-function logs(name,since){
+function logs(name,since,timeoutMs=10000){
  assert.ok([container,restContainer].includes(name),'Only exact disposable containers');
  // Merge stderr and stdout without interpolating any argument into the shell.
  // On failure do not include raw subprocess output in the assertion.
- const result=spawnSync('bash',['-c','docker logs --since "$1" "$2" 2>&1','bimp-observer',since,name],{encoding:'utf8',timeout:10000,maxBuffer:8*1024*1024});
+ const result=spawnSync('bash',['-c','docker logs --timestamps --since "$1" "$2" 2>&1','bimp-observer',since,name],{encoding:'utf8',timeout:Math.max(1,timeoutMs),maxBuffer:8*1024*1024});
  assert.equal(result.status,0,'Disposable container log read failed');
  return result.stdout;
 }
@@ -26,18 +26,67 @@ function records(raw){
  const out=[];
  for(const line of raw.split(/\r?\n/)){
   const m=line.match(/(?:^|\s)BIMP\[(\d+)\]\[([^\]]*)\]\s+(LOG|ERROR|FATAL|PANIC|STATEMENT|CONTEXT|DETAIL|HINT|LOCATION|WARNING|NOTICE):\s*(?:([0-9A-Z]{5}):\s*)?(.*)$/);
-  if(m)out.push({pid:m[1],app:m[2],severity:m[3],code:m[4]||null,message:m[5]});
+  if(m)out.push({pid:m[1],app:m[2],severity:m[3],code:m[4]||null,message:m[5],timestamp:line.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z)\s+/)?.[1]||null});
   else if(out.length)out.at(-1).message+='\n'+line;
  }
  return out;
 }
 const marker=(r,name)=>r.severity==='LOG'&&r.message.split('\n')[0].trim()===name;
-function windowRecords(raw,begin,end){
+function windowRecords(raw,begin,end,expectedPid=null){
  const all=records(raw),starts=all.flatMap((r,i)=>marker(r,begin)?[i]:[]),ends=all.flatMap((r,i)=>marker(r,end)?[i]:[]);
  assert.equal(starts.length,1,'Unique begin log marker missing or duplicated');
  assert.equal(ends.length,1,'Unique end log marker missing or duplicated');
  assert.ok(starts[0]<ends[0],'Log marker order differs');
+ if(expectedPid!==null){
+  const a=all[starts[0]],b=all[ends[0]];
+  assert.equal(a.pid,expectedPid,'Begin marker backend differs');
+  assert.equal(b.pid,expectedPid,'End marker backend differs');
+  assert.ok(a.timestamp&&b.timestamp,'Docker marker timestamps missing');
+  assert.ok(Date.parse(a.timestamp)<=Date.parse(b.timestamp),'Docker marker timestamps reversed');
+ }
  return all.slice(starts[0]+1,ends[0]);
+}
+// Unix epoch seconds, deliberately rounded down with a small fixed lookback.
+// A unique random marker and same-backend check, not the coarse timestamp,
+// delimit the actual observed request. No raw log lines leave this module.
+const cursorSeconds=now=>Math.floor(now/1000)-10;
+function markerEvidence(raw,name,pid,since){
+ const lines=raw.split(/\r?\n/).filter(line=>line.includes(name));
+ const timestamps=lines.map(line=>line.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z)\s+/)?.[1]).filter(Boolean);
+ const exact=records(raw).filter(r=>marker(r,name));
+ const evidence={rawContainingMarkerLines:lines.length,rawTimestampedLines:timestamps.length,exactMarkerRecords:exact.length,
+  exactBackendRecords:exact.filter(r=>r.pid===pid).length,exactTimestampedRecords:exact.filter(r=>r.timestamp&&Number.isFinite(Date.parse(r.timestamp))).length};
+ assert.ok(exact.length<=1,'Duplicate exact marker: '+JSON.stringify(evidence));
+ if(!exact.length)return {evidence,found:false};
+ const match=exact[0];
+ assert.equal(match.pid,pid,'Marker emitted by wrong backend: '+JSON.stringify(evidence));
+ assert.ok(match.timestamp&&Number.isFinite(Date.parse(match.timestamp)),'Exact marker Docker UTC timestamp missing: '+JSON.stringify(evidence));
+ assert.ok(Date.parse(match.timestamp)>=since*1000,'Marker outside bounded Docker cursor: '+JSON.stringify(evidence));
+ return {evidence,found:true,timestamp:match.timestamp,pid:match.pid};
+}
+// Poll actual Docker log visibility after one SQL marker only. Once found,
+// re-read once after a short settle to detect duplicated exact marker lines.
+async function pollMarker(load,name,pid,since,{timeoutMs=6000,delay=wait,settleMs=150,pollMs=100}={}){
+ const until=performance.now()+timeoutMs;let last=null,attempts=0,firstFound=null;
+ do{
+  const remaining=Math.max(1,Math.floor(until-performance.now()));
+  const raw=load(remaining);attempts++;
+  last=markerEvidence(raw,name,pid,since);
+  if(last.found){
+   if(firstFound){
+    assert.equal(last.timestamp,firstFound.timestamp,'Marker timestamp changed between captures');
+    return {raw,attempts,...last};
+   }
+   firstFound=last;
+   if(performance.now()+settleMs>=until)break;
+   await delay(settleMs);
+  }else{
+   if(firstFound)assert.fail('Previously observed exact marker disappeared from cursor');
+   if(performance.now()+pollMs>=until)break;
+   await delay(pollMs);
+  }
+ }while(performance.now()<until);
+ assert.fail('Disposable marker not captured and confirmed in bounded Docker cursor: '+JSON.stringify({phase:name.startsWith('BIMP_BEGIN_')?'begin':'end',attempts,...last?.evidence}));
 }
 function assertConflictLog(rows,{rpcName='wm_spreadsheet_attachment_save_v1',message='Attachment import is busy; review before retrying'}={}){
  assert.match(rpcName,/^[a-z][a-z0-9_]*$/);const functionName=new RegExp('\\b'+rpcName+'\\b');
@@ -58,7 +107,7 @@ function assertConflictLog(rows,{rpcName='wm_spreadsheet_attachment_save_v1',mes
  // runtime's established log_statement mode doesn't emit every query.
  return {failedRpcStatements:1,serverErrors:1,retryableErrors:0,sameBackend:true,backendPid:failures[0].pid,sourceSqlstate:'PT409',loggedInvocations:attempts.length||null};
 }
-function selfTest(){
+async function selfTest(){
  const b='BIMP_BEGIN_fixture',e='BIMP_END_fixture';
  const start='BIMP[111][observer] LOG:  00000: '+b;
  const end='BIMP[111][observer] LOG:  00000: '+e;
@@ -83,7 +132,22 @@ function selfTest(){
  assert.throws(()=>windowRecords([start,call,failure].join('\n'),b,e),/end log marker/);
  assert.throws(()=>windowRecords([start,call,failure,end,end].join('\n'),b,e),/end log marker/);
  assert.throws(()=>run([call,failure,statement.replace('wm_spreadsheet_attachment_save_v1','different_rpc')]),/one actual failed RPC/);
- console.log('RETRY_LOG_OBSERVER_SELF_TEST_PASS cases=17');
+ const stamp='2027-01-01T15:35:28.123456789Z ',stamp2='2027-01-01T15:35:28.223456789Z ';
+ const since=cursorSeconds(Date.parse(stamp.trim()));assert.equal(since,Math.floor(Date.parse(stamp.trim())/1000)-10);
+ assert.deepEqual(markerEvidence(stamp+start,b,'111',since).evidence,{rawContainingMarkerLines:1,rawTimestampedLines:1,exactMarkerRecords:1,exactBackendRecords:1,exactTimestampedRecords:1});
+ assert.equal(markerEvidence(stamp+'unparsed '+b,b,'111',since).found,false);
+ assert.throws(()=>markerEvidence(stamp+start,b,'222',since),/wrong backend/);
+ assert.throws(()=>markerEvidence(start,b,'111',since),/timestamp missing/);
+ assert.throws(()=>markerEvidence(stamp+start,b,'111',since+30),/outside bounded/);
+ assert.throws(()=>markerEvidence(stamp+start+'\n'+stamp+start,b,'111',since),/Duplicate exact/);
+ assert.deepEqual(windowRecords(stamp+start+'\n'+stamp+failure+'\n'+stamp2+end,b,e,'111').map(r=>r.code),['PT409']);
+ assert.throws(()=>windowRecords(stamp2+start+'\n'+stamp+end,b,e,'111'),/timestamps reversed/);
+ assert.throws(()=>windowRecords(stamp+start+'\n'+stamp2+end.replace('[111]','[999]'),b,e,'111'),/End marker backend differs/);
+ let i=0;const delayed=await pollMarker(()=>['',stamp+'unparsed '+b,stamp+start,stamp+start][i++]||'',b,'111',since,{delay:async()=>{},timeoutMs:1000});
+ assert.equal(delayed.attempts,4);assert.equal(delayed.pid,'111');
+ i=0;await assert.rejects(()=>pollMarker(()=>[stamp+start,stamp+start+'\n'+stamp+start][i++]||'',b,'111',since,{delay:async()=>{},timeoutMs:1000}),/Duplicate exact/);
+ i=0;await assert.rejects(()=>pollMarker(()=>[stamp+start,''][i++]||'',b,'111',since,{delay:async()=>{},timeoutMs:1000}),/disappeared/);
+ console.log('RETRY_LOG_OBSERVER_SELF_TEST_PASS cases=30');
 }
 export async function createRetryLogObserver(sql){
  assert.equal(process.env.GITHUB_ACTIONS,'true','Disposable CI required');
@@ -172,21 +236,28 @@ export async function createRetryLogObserver(sql){
  const defaultExact=old.every(row=>row.setting===settings[row.name]);
  console.log('DISPOSABLE_DEFAULT_LOG_PREFLIGHT',JSON.stringify({ordinaryNonSuperuser:true,ordinaryAlterDenied:true,adminSocketLocal:true,samePostmaster:true,adminExistingSuperuser:true,defaultErrorCount:defaultErrors.length,defaultSqlstate:defaultErrors.some(line=>/\bPT409\b/.test(line)),defaultExactLogging:defaultExact,defaultStatementMode:admin('show log_statement'),defaultErrorVerbosity:old.find(row=>row.name==='log_error_verbosity').setting,loggingCollector:routing.logging_collector,logDestination:routing.log_destination}));
  if(defaultExact)assert.equal(defaultErrors.length,1,'Exact default logging failed sentinel');
- const mark=async name=>{assert.match(name,/^BIMP_(?:BEGIN|END)_[0-9a-f]+$/);await sql("DO $bimp$ BEGIN RAISE LOG "+literal(name)+"; END $bimp$;");};
+ const mark=async name=>{
+  assert.match(name,/^BIMP_(?:BEGIN|END)_[0-9a-f]+$/);
+  const state=(await sql("select pg_backend_pid()::text pid,current_setting('log_line_prefix') prefix,current_setting('log_min_messages') min_messages,current_setting('log_error_verbosity') verbosity,clock_timestamp()::text db_time")).rows[0];
+  assert.equal(state.prefix,settings.log_line_prefix);assert.equal(state.min_messages,settings.log_min_messages);assert.equal(state.verbosity,settings.log_error_verbosity);
+  await sql("DO $bimp$ BEGIN RAISE LOG "+literal(name)+"; END $bimp$;");
+  // Same persistent pg.Client backend, verified before and after one marker.
+  assert.equal((await sql('select pg_backend_pid()::text pid')).rows[0].pid,state.pid);
+  console.log('DISPOSABLE_MARKER_SQL_EMITTED',JSON.stringify({phase:name.startsWith('BIMP_BEGIN_')?'begin':'end',pid:state.pid,dbTime:state.db_time,hostTime:new Date().toISOString(),minimum:state.min_messages,verbosity:state.verbosity}));
+  return state.pid;
+ };
  const start=async()=>{
   const suffix=randomUUID().replaceAll('-',''),begin='BIMP_BEGIN_'+suffix,end='BIMP_END_'+suffix;
-  const since=new Date(Date.now()-2000).toISOString();
-  await mark(begin);
-  return {since,begin,end};
+  const since=cursorSeconds(Date.now()),pid=await mark(begin);
+  const seen=await pollMarker(timeout=>logs(container,String(since),timeout),begin,pid,since);
+  console.log('DISPOSABLE_BEGIN_MARKER_CAPTURED',JSON.stringify({pid,utc:seen.timestamp,attempts:seen.attempts,...seen.evidence}));
+  return {since,begin,end,pid};
  };
  const finish=async w=>{
-  await mark(w.end);
-  for(let attempt=0;attempt<20;attempt++){
-   const raw=logs(container,w.since),all=records(raw);
-   if(all.some(r=>marker(r,w.end)))return windowRecords(raw,w.begin,w.end);
-   await wait(50);
-  }
-  assert.fail('Disposable end marker not captured in bounded log cursor');
+  assert.equal(await mark(w.end),w.pid,'Marker source backend changed');
+  const seen=await pollMarker(timeout=>logs(container,String(w.since),timeout),w.end,w.pid,w.since);
+  console.log('DISPOSABLE_END_MARKER_CAPTURED',JSON.stringify({pid:w.pid,utc:seen.timestamp,attempts:seen.attempts,...seen.evidence}));
+  return windowRecords(seen.raw,w.begin,w.end,w.pid);
  };
  try{
   for(const [key,value] of Object.entries(settings)){const prior=old.find(row=>row.name===key);if(prior.setting!==value){assert.notEqual(prior.source,'command line','Disposable startup overrides logging setting '+key);admin('ALTER SYSTEM SET '+key+' = '+literal(value));changed.push(key);}}
@@ -210,4 +281,4 @@ export async function createRetryLogObserver(sql){
   }};
  }catch(e){try{await restore();}catch(restoreError){throw new AggregateError([e,restoreError],'Disposable observer original failure and restoration failure');}throw e;}
 }
-if(process.argv.includes('--self-test'))selfTest();
+if(process.argv.includes('--self-test'))await selfTest();
