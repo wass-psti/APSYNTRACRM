@@ -247,39 +247,35 @@ fn sheet_with_budget(xml:&str,shared:&[String],dates:&[Option<Format>],mode:bool
     // The original DTD guard runs over the entire unpartitioned document.
     if DTD.is_match(xml){return Err("Workbook XML entity and document declarations are not supported.".into())}
     if xml.len()>budget{
-        if let Some(partition)=worksheet_partition::partition(xml,budget){
-            // Validate all markup outside the selected sheetData exactly as
-            // before, then validate every unchanged balanced fragment with the
-            // same parser and its original ancestor namespace context.
-            let skeleton=partition.skeleton(xml);
-            if doc(&skeleton).is_ok(){
-                let mut fragment=String::new();
-                let mut state=SheetRows::new(out,has_sheet);
-                let mut semantic_error=None;
-                let mut validation_failed=false;
-                for range in &partition.chunks{
-                    partition.fragment(xml,range,&mut fragment);
-                    match doc(&fragment){
-                        Ok(parsed)=>{
-                            // Whole-document validation used to precede all row
-                            // errors. Continue parsing after a semantic error.
-                            if semantic_error.is_none(){
-                                if let Err(error)=state.append(&parsed,shared,dates,mode,name){
-                                    semantic_error=Some(error);
-                                }
-                            }
-                        }
-                        Err(_)=>{validation_failed=true;break}
+        let partition=worksheet_partition::partition(xml,budget)
+            .map_err(|_|"Workbook contains invalid XML.".to_string())?;
+        if let Some(partition)=partition{
+            // Removing the complete content of an element cannot invalidate
+            // an otherwise well-formed XML 1.0 document without a DTD.
+            // Each balanced fragment retains its exact ancestor start-tag
+            // bytes (including every namespace declaration). Its original
+            // parser rejection also proves the original document invalid;
+            // do not rebuild the entire large arena merely to repeat an error.
+            doc(&partition.skeleton(xml))?;
+            let mut fragment=String::new();
+            let mut state=SheetRows::new(out,has_sheet);
+            let mut semantic_error=None;
+            for range in &partition.chunks{
+                partition.fragment(xml,range,&mut fragment);
+                let parsed=match doc(&fragment){
+                    Ok(parsed)=>parsed,
+                    Err(error)=>{state.out.truncate(state.start);return Err(error)}
+                };
+                // Whole-document validation used to precede all row errors.
+                // Continue validating later fragments after a semantic error.
+                if semantic_error.is_none(){
+                    if let Err(error)=state.append(&parsed,shared,dates,mode,name){
+                        semantic_error=Some(error);
                     }
                 }
-                if !validation_failed{
-                    if let Some(error)=semantic_error{return Err(error)}
-                    return Ok(state.finish(name))
-                }
-                // Conservative compatibility path for unusual XML context:
-                // no partially extracted output survives a failed partition.
-                state.out.truncate(state.start);
             }
+            if let Some(error)=semantic_error{state.out.truncate(state.start);return Err(error)}
+            return Ok(state.finish(name))
         }
     }
     let parsed=doc(xml)?;

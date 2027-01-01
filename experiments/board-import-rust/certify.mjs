@@ -11,6 +11,8 @@ const edge=process.env.PILOT_EDGE_URL;
 assert.ok(edge&&new URL(edge).hostname==='127.0.0.1','Local worker required');
 const files=(await readdir(resolve(pilot,'cert-fixtures'))).filter(x=>x.endsWith('.xlsx')).sort();
 const original=(await readdir(resolve(pilot,'fixtures'))).filter(x=>x.endsWith('.xlsx')).sort();
+const extra=(await readdir(resolve(pilot,'cert-malformed-tail'))).filter(x=>x.endsWith('.xlsx')).sort();
+assert.equal(extra.length,3,'Supplemental malformed-tail stress suite is incomplete');
 const allowed=new Map([
   ['/frontend/board/import/import-parse.js',resolve(root,'frontend/board/import/import-parse.js')],
   ['/frontend/board/import/import-limits.js',resolve(root,'frontend/board/import/import-limits.js')],
@@ -19,7 +21,8 @@ const allowed=new Map([
   ['/pilot.wasm',resolve(pilot,'wasm-pkg/apsyntra_xlsx_pilot_bg.wasm')],
   ['/wasm-pkg/apsyntra_xlsx_pilot.js',resolve(pilot,'wasm-pkg/apsyntra_xlsx_pilot.js')],
   ...files.map(f=>['/cert-fixtures/'+f,resolve(pilot,'cert-fixtures',f)]),
-  ...original.map(f=>['/fixtures/'+f,resolve(pilot,'fixtures',f)])
+  ...original.map(f=>['/fixtures/'+f,resolve(pilot,'fixtures',f)]),
+  ...extra.map(f=>['/cert-malformed-tail/'+f,resolve(pilot,'cert-malformed-tail',f)])
 ]);
 const server=createServer(async(req,res)=>{
   try {
@@ -199,5 +202,29 @@ try{
   }
   report('CERT COLD BROWSER',cold);
   report('CERT SUMMARY',{fixtures:files.length+original.length,parityPassed:files.length+original.length-parityFailures,parityFailures,latencyPass,resourcePass,stabilityPass});
-  if(parityFailures||!latencyPass||!resourcePass||!stabilityPass)process.exitCode=1;
+  // Supplemental robustness gate runs AFTER the immutable original fixture,
+  // benchmark and cold gates. One browser WASM instance sees the accepted
+  // maximum-capacity control and all malformed-tail cases; the existing
+  // Workerd instance is never reset. Original 56 count and metrics remain
+  // unchanged.
+  let extraPassed=0,extraControlPass=false;
+  const stress=await open();
+  try{
+    await prepare(stress.page,'wasm','/cert-fixtures/capacity-dense-14000x30.xlsx');
+    const control=await check(stress.page);
+    extraControlPass=!control.baseline.error&&same(control.baseline,control.wasm)&&same(control.baseline,control.edge)&&
+      same(control.baseline.sections,control.existingSections)&&control.browserMemory<=128*mib&&control.edgeMemory<=128*mib;
+    report('CERT EXTRA CONTROL',{passed:extraControlPass,browserMemory:control.browserMemory,edgeMemory:control.edgeMemory});
+    for(const file of extra){
+      await stress.page.evaluate(async file=>{window.workbook=new File([await(await fetch('/cert-malformed-tail/'+file)).arrayBuffer()],file)},file);
+      const x=await check(stress.page),expected={error:'Workbook contains invalid XML.'};
+      const parity=same(x.baseline,expected)&&same(x.baseline,x.wasm)&&same(x.baseline,x.edge)&&same(expected,x.existingSections);
+      const memoryPass=x.browserMemory<=128*mib&&x.edgeMemory<=128*mib;
+      const passed=parity&&memoryPass;if(passed)extraPassed++;
+      report('CERT EXTRA MALFORMED',{file,passed,parity,memoryPass,browserMemory:x.browserMemory,edgeMemory:x.edgeMemory,baselineError:x.baseline.error,wasmError:x.wasm.error,edgeError:x.edge.error});
+    }
+  }catch(error){report('CERT EXTRA ERROR',{error:String(error).slice(0,400)})}
+  finally{await stress.browser.close()}
+  report('CERT EXTRA SUMMARY',{fixtures:extra.length,passed:extraPassed,controlPass:extraControlPass});
+  if(parityFailures||!latencyPass||!resourcePass||!stabilityPass||!extraControlPass||extraPassed!==extra.length)process.exitCode=1;
 }finally{server.close()}

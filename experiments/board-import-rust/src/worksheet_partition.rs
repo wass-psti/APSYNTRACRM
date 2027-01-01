@@ -33,7 +33,14 @@ impl Partition{
     }
 }
 
-pub fn partition(xml:&str,budget:usize)->Option<Partition>{
+/// A definite mismatched qualified end tag is invalid under the original
+/// parser too. Tokenizer-specific unsupported cases still request full parsing.
+pub fn partition(xml:&str,budget:usize)->Result<Option<Partition>,()>{
+    let mut mismatched=false;
+    let part=partition_inner(xml,budget,&mut mismatched);
+    if mismatched{Err(())}else{Ok(part)}
+}
+fn partition_inner(xml:&str,budget:usize,mismatched:&mut bool)->Option<Partition>{
     let mut stack:Vec<Frame<'_>>=Vec::new();
     let mut pending:Option<Frame<'_>>=None;
     let mut selected:Option<Partition>=None;
@@ -83,7 +90,7 @@ pub fn partition(xml:&str,budget:usize)->Option<Partition>{
             Token::ElementEnd{end:ElementEnd::Close(prefix,local),span}=>{
                 if pending.is_some(){return None}
                 let frame=stack.pop()?;
-                if frame.prefix!=prefix.as_str()||frame.local!=local.as_str(){return None}
+                if frame.prefix!=prefix.as_str()||frame.local!=local.as_str(){*mismatched=true;return None}
                 if !closed{
                     if let Some(part)=selected.as_mut(){
                         if stack.len()+1==depth{
@@ -118,7 +125,7 @@ mod tests{
             <!-- row </w:row> --> <w:row r="1"><p:c r="A1"><p:is><p:t><![CDATA[A < B > C]]></p:t></p:is></p:c></w:row>
             <w:row r="2"><p:c r="B2"><p:v>2&amp;3</p:v></p:c></w:row> <?data keep?>
             <w:row r="3"/> </w:sheetData><w:other/></w:worksheet>"#;
-        let p=partition(xml,40).unwrap();
+        let p=partition(xml,40).unwrap().unwrap();
         let joined=p.chunks.iter().map(|r|&xml[r.clone()]).collect::<String>();
         assert_eq!(joined,&xml[p.content.clone()]);
         assert!(roxmltree::Document::parse(&p.skeleton(xml)).is_ok());
@@ -127,7 +134,7 @@ mod tests{
     }
     #[test]fn invalid_boundaries_fall_back(){
         for xml in ["<worksheet><sheetData><row></sheetData></row></worksheet>","<worksheet><sheetData/><sheetData><row/></sheetData></worksheet>","<worksheet><sheetData><row/></sheetData>"]{
-            assert!(partition(xml,1).is_none());
+            assert!(!matches!(partition(xml,1),Ok(Some(_))));
         }
     }
 }

@@ -92,3 +92,28 @@ with ZipFile(f.ROOT/"capacity-dense-14000x30.xlsx") as z:
     expanded=sum(info.file_size for info in z.infolist())
     assert 23*1024*1024 < expanded <= 24*1024*1024,expanded
     print("DENSE NEAR CAPACITY EXPANDED BYTES",expanded)
+
+# Independent post-certification stress cases: keep the original 56 fixture
+# directories/counts, thresholds and pacing unchanged. All variants are within
+# the existing expanded-size limit and differ only in late malformed markup.
+extra_root = Path(__file__).parent / "cert-malformed-tail"
+extra_root.mkdir(exist_ok=True)
+for extra_name, invalid_tail in [
+    ("late-duplicate-attribute", b'<row r="14002"><c r="A14002" r="B14002"/></row>'),
+    ("late-mismatched-xml", b'<row r="14002"><c></row></c>'),
+    ("late-undeclared-prefix", b'<row r="14002"><unbound:c r="A14002"/></row>'),
+]:
+    destination = extra_root / (extra_name + ".xlsx")
+    with ZipFile(f.ROOT / "capacity-dense-14000x30.xlsx") as original, ZipFile(destination, "w", ZIP_DEFLATED) as out:
+        for entry in original.infolist():
+            data = original.read(entry.filename)
+            if entry.filename == "xl/worksheets/sheet1.xml":
+                marker = b"</sheetData>"
+                assert data.count(marker) == 1
+                data = data.replace(marker, invalid_tail + marker)
+            out.writestr(entry.filename, data)
+    with ZipFile(destination) as workbook:
+        expanded = sum(info.file_size for info in workbook.infolist())
+        assert 23 * 1024 * 1024 < expanded <= 24 * 1024 * 1024, expanded
+        assert destination.stat().st_size <= 8 * 1024 * 1024
+        print("CERT EXTRA MALFORMED", extra_name, "expanded", expanded)
