@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boardEmailEnvelope,createResendBoardTransport,createBoardEmailWorker} from '../../supabase/functions/apsyntra-board-email/handler.mjs';
 const id='00000000-0000-4000-8000-000000000001',lease='00000000-0000-4000-8000-000000000002';
-const token='a'.repeat(64);
+const token='a'.repeat(64),session='c'.repeat(64);
 const base={id,lease,to:'synthetic@example.invalid',kind:'mention',boardId:id,itemId:lease,updateId:'123'};
 const request=(value=token)=>new Request('https://example.invalid',{method:'POST',headers:{'x-apsyntra-board-email-token':value}});
 test('safe generic envelope uses existing signed route and no board content',()=>{
@@ -21,16 +21,16 @@ test('Resend stable idempotency, redacted failures and retry bounds',async()=>{
  assert.equal(createResendBoardTransport({from:'sender@example.invalid'}),null);
 });
 test('invalid token cannot claim or send; missing transport pauses without claiming',async()=>{
- const calls=[]; const rpc=async(n,args)=>{calls.push([n,args]);return n==='authorize'?args.p_token===token:true;};
+ const calls=[]; const rpc=async(n,args)=>{calls.push([n,args]);return n==='exchange'?(args.p_token===token?session:null):true;};
  const worker=createBoardEmailWorker({rpc,transport:null});
  assert.equal((await worker(request('bad'))).status,401);assert.deepEqual(calls,[]);
  assert.equal((await worker(request('b'.repeat(64)))).status,401);assert.equal(calls.length,1);
- assert.equal((await worker(request())).status,200);assert.deepEqual(calls.slice(1).map(x=>x[0]),['authorize','heartbeat']);assert.equal(calls.at(-1)[1].p_ready,false);
+ assert.equal((await worker(request())).status,200);assert.deepEqual(calls.slice(1).map(x=>x[0]),['exchange','heartbeat']);assert.equal(calls.at(-1)[1].p_ready,false);
 });
 test('one leased recipient and outcome; no replay on thrown SMTP result',async()=>{
- const calls=[]; let claimed=0;const rpc=async(n,args)=>{calls.push([n,args]);return n==='claim'?(claimed++===0?base:null):true;};
+ const calls=[]; let claimed=0;const rpc=async(n,args)=>{calls.push([n,args]);return n==='exchange'?session:n==='claim'?(claimed++===0?base:null):true;};
  const worker=createBoardEmailWorker({rpc,transport:{ready:async()=>true,send:async()=>{throw Error('unknown provider error');}}});
  assert.equal((await worker(request())).status,200);
- assert.deepEqual(calls.map(x=>x[0]),['authorize','heartbeat','claim','finish','claim']);
- assert.deepEqual(calls[3][1],{p_token:token,p_id:id,p_lease:lease,p_outcome:'uncertain'});
+ assert.deepEqual(calls.map(x=>x[0]),['exchange','heartbeat','claim','finish','claim']);
+ assert.deepEqual(calls[3][1],{p_token:session,p_id:id,p_lease:lease,p_outcome:'uncertain'});
 });

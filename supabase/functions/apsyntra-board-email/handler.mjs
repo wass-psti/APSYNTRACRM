@@ -35,10 +35,12 @@ const response=(status,message)=>new Response(JSON.stringify({status:message}),{
 export function createBoardEmailWorker({rpc,transport,clock=Date.now}={}){
  return async request=>{
   if(request.method!=='POST')return response(405,'method_not_allowed');
-  const token=request.headers.get('x-apsyntra-board-email-token')||'';
-  if(!/^[0-9a-f]{64}$/i.test(token))return response(401,'denied');
+  const challenge=request.headers.get('x-apsyntra-board-email-token')||'';
+  if(!/^[0-9a-f]{64}$/i.test(challenge))return response(401,'denied');
+  let token;
   try{
-   if(await rpc('authorize',{p_token:token})!==true)return response(401,'denied');
+   token=await rpc('exchange',{p_token:challenge});
+   if(typeof token!=='string'||! /^[0-9a-f]{64}$/i.test(token)||token===challenge)return response(401,'denied');
   }catch{return response(401,'denied');}
   try{
    let ready=false;try{ready=Boolean(transport&&await transport.ready());}catch{}

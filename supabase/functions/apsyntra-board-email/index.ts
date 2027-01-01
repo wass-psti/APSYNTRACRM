@@ -1,4 +1,4 @@
-/** Scheduled only: authenticates a dedicated 256-bit Vault-backed scheduler token.
+/** Scheduled only: exchanges a single-use scheduler challenge for a private session.
  * Edge gateway JWT verification is disabled because this is not a user endpoint.
  * All claims and receipts are service-role RPCs with their own token checks. */
 import nodemailer from 'npm:nodemailer@10.6.0';

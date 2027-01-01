@@ -26,8 +26,9 @@ DO $$ BEGIN
  IF to_regprocedure('private.wm_board_shared_rules_v1(uuid)') IS NULL THEN EXECUTE 'CREATE FUNCTION private.wm_board_shared_rules_v1(uuid) RETURNS boolean LANGUAGE sql AS ''SELECT true'''; END IF;
 END $$;
 \ir apply.sql
+\ir worker_hardening.sql
 DO $$
-DECLARE w uuid:='00000000-0000-4000-8000-000000000002'; a uuid:='00000000-0000-4000-8000-000000000003'; b uuid:='00000000-0000-4000-8000-000000000011'; c uuid:='00000000-0000-4000-8000-000000000012'; board uuid:='00000000-0000-4000-8000-000000000001'; item uuid:='00000000-0000-4000-8000-000000000041'; token text:=repeat('a',64); prefs jsonb:='{"mention":true,"owned":true,"subscribed":true,"thread_reply":true,"own_reply":true,"assigned":true,"reminder":true}'; off jsonb:='{"mention":false,"owned":false,"subscribed":false,"thread_reply":false,"own_reply":false,"assigned":false,"reminder":false}'; r jsonb; rev bigint; qid uuid; lease uuid;
+DECLARE w uuid:='00000000-0000-4000-8000-000000000002'; a uuid:='00000000-0000-4000-8000-000000000003'; b uuid:='00000000-0000-4000-8000-000000000011'; c uuid:='00000000-0000-4000-8000-000000000012'; board uuid:='00000000-0000-4000-8000-000000000001'; item uuid:='00000000-0000-4000-8000-000000000041'; token text; challenge text; prefs jsonb:='{"mention":true,"owned":true,"subscribed":true,"thread_reply":true,"own_reply":true,"assigned":true,"reminder":true}'; off jsonb:='{"mention":false,"owned":false,"subscribed":false,"thread_reply":false,"own_reply":false,"assigned":false,"reminder":false}'; r jsonb; rev bigint; qid uuid; lease uuid;
 BEGIN
  PERFORM set_config('fixture.actor',a::text,false); PERFORM set_config('fixture.session','00000000-0000-4000-8000-000000000021',false);
  r:=public.apsyntra_own_board_email_preferences_v1(w);
@@ -46,7 +47,10 @@ BEGIN
  PERFORM set_config('fixture.actor',c::text,false);
  INSERT INTO public.work_board_item_updates VALUES(10,board,item,c);
  IF EXISTS(SELECT 1 FROM private.apsyntra_board_email_queue_v1) THEN RAISE EXCEPTION 'Paused worker queued mail'; END IF;
- IF public.apsyntra_board_email_worker_authorize_v1(repeat('b',64)) OR NOT public.apsyntra_board_email_worker_authorize_v1(token) THEN RAISE EXCEPTION 'Worker token check failed'; END IF;
+ challenge:=private.apsyntra_board_email_issue_challenge_v1();
+ IF public.apsyntra_board_email_worker_authorize_v1(challenge) OR public.apsyntra_board_email_worker_exchange_v1(repeat('b',64)) IS NOT NULL THEN RAISE EXCEPTION 'Challenge accepted as session'; END IF;
+ token:=public.apsyntra_board_email_worker_exchange_v1(challenge);
+ IF token IS NULL OR token=challenge OR public.apsyntra_board_email_worker_exchange_v1(challenge) IS NOT NULL OR NOT public.apsyntra_board_email_worker_authorize_v1(token) OR public.apsyntra_board_email_worker_authorize_v1(repeat('a',64)) THEN RAISE EXCEPTION 'Worker token exchange check failed'; END IF;
  PERFORM public.apsyntra_board_email_worker_heartbeat_v1(token,true);
  INSERT INTO public.work_board_item_updates VALUES(11,board,item,c);
  IF NOT EXISTS(SELECT 1 FROM private.apsyntra_board_email_queue_v1 WHERE update_id=11 AND recipient_id=a AND kind='owned') OR EXISTS(SELECT 1 FROM private.apsyntra_board_activity_notifications_v1 WHERE update_id=11 AND recipient_id=a) THEN RAISE EXCEPTION 'Email-only event failed'; END IF;
