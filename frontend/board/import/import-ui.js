@@ -20,7 +20,7 @@ let styleReady;
 function loadImportStyle(){
  if(!styleReady)styleReady=new Promise(resolve=>{
   const link=document.createElement('link');link.rel='stylesheet';
-  link.href=new URL('./import-parity.css?v=cp-board-import-parity-01a',import.meta.url).href;
+  link.href=new URL('./import-parity.css?v=cp-board-import-parity-01c',import.meta.url).href;
   link.addEventListener('load',resolve,{once:true});
   link.addEventListener('error',resolve,{once:true});
   document.head.append(link);
@@ -49,7 +49,7 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
  overlay.className='aps-import-overlay';
  overlay.setAttribute('role','presentation');
  const previousFocus=document.activeElement;
- const [{mountBoardImportReact}]=await Promise.all([import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-10d-pdf-cp-ws-teams-14-cp-board-file-viewer-15'),loadImportStyle()]);
+ const [{mountBoardImportReact}]=await Promise.all([import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-10d-pdf-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-import-parity-01c'),loadImportStyle()]);
  const chrome=mountBoardImportReact(overlay);
  const close=()=>{
   if(state.busy)return;
@@ -203,7 +203,7 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
   return '<section class="aps-import-config"><h2>Map your file columns to this board</h2>'+
    '<p>Existing compatible columns are reused. Item is required and cannot be duplicated.</p>'+
    sourceInfo+formulaWarningInfo+formulaAcknowledgement+omittedRowsAcknowledgement+
-   '<div class="aps-import-controls">'+(state.file.sheets.length>1?'<label>Worksheet<select name="imp-sheet" data-imp-sheet>'+state.file.sheets.map((x,i)=>choice(i,x.name,i===state.sheet)).join('')+'</select></label>':'')+'<label>Add items to<select name="imp-group" data-imp-group>'+groupChoices+
+   '<div class="aps-import-controls"><label>Item name column<select name="imp-primary" data-imp-primary>'+choice('', 'Select item name column',!state.mappings.some(m=>m.action==='item'))+state.mappings.map((m,i)=>choice(i,m.source,m.action==='item')).join('')+'</select></label>'+(state.file.sheets.length>1?'<label>Worksheet<select name="imp-sheet" data-imp-sheet>'+state.file.sheets.map((x,i)=>choice(i,x.name,i===state.sheet)).join('')+'</select></label>':'')+'<label>Add items to<select name="imp-group" data-imp-group>'+groupChoices+
    '</select></label>'+(state.group==='create'?'<label>New group name<input name="imp-group-name" maxlength="120" data-imp-group-name value="'+esc(state.groupName)+'"></label>':'')+
    '<label>Unmapped columns<select name="imp-default" data-imp-default>'+choice('','Choose default',!state.defaultChoice)+choice('skip',"Don't import",state.defaultChoice==='skip')+
    (state.manage?choice('create','Create columns on import',state.defaultChoice==='create'):'')+'</select></label></div>'+
@@ -661,6 +661,7 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
    state.mappings[index].name=el.value.trim();
    state.confirmed=false;render();return;
   }
+  if(el.dataset.impPrimary!=null){if(el.value!=='')adjustMapping(Number(el.value),'item');render();return;}
   if(el.dataset.impMap!=null){adjustMapping(Number(el.dataset.impMap),el.value);render();return;}
   if(el.dataset.impGroup!=null){state.group=el.value;state.confirmed=false;render();return;}
   if(el.dataset.impDefault!=null){

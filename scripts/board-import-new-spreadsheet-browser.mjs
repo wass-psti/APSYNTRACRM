@@ -8,7 +8,7 @@ import {chromium} from 'playwright';
 const base=resolve(import.meta.dirname,'..');
 const server=createServer(async(req,res)=>{
  const path=new URL(req.url,'http://localhost').pathname;
- if(path==='/fixture'){res.setHeader('Content-Type','text/html');return res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/board-import.css"></head><body><main>Disposable spreadsheet Board import</main></body></html>');}
+ if(path==='/fixture'){res.setHeader('Content-Type','text/html');return res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/board-import.css"><link rel="stylesheet" href="/frontend/sidebar-content-tree.css"></head><body><main id="app">Disposable spreadsheet Board import</main></body></html>');}
  if(!/^\/frontend\/[\w/.-]+\.(?:js|css)$/.test(path))return res.writeHead(404).end();
  const file=resolve(base,'.'+path);
  if(!file.startsWith(resolve(base,'frontend')+'/'))return res.writeHead(403).end();
@@ -37,7 +37,7 @@ try{
    document.documentElement.dataset.apsMondayTheme=theme;
    const uid=n=>'10000000-0000-4000-8000-'+String(n).padStart(12,'0');
    const [workspace,userId,boardId,groupId,folder]=[1,2,3,4,5].map(uid);
-   let current,writes=0,creates=0,done=null,rejectFresh=false;
+   let current,writes=0,creates=0,done=null,rejectFresh=false,verifiedReads=0;
    const api={context:async()=>({user_id:userId,workspace_id:workspace,profile:{status:'active'}}),allowed:async()=>true,
     board:async()=>structuredClone(current),rpc:async(name,args)=>{
      if(name==='wm_board_ui_read')return {board_id:boardId};
@@ -59,53 +59,95 @@ try{
      current.board.updated_at='2026-12-25T00:00:01Z';
      return {created:args.p_payload.rows.length,updated:0,skipped:0,columnsCreated:0,groupsCreated:0};
     }};
-   const auth={userId,getVerifiedUser:async()=>({id:userId})};
+   const auth={userId,getVerifiedUser:async()=>{verifiedReads++;await new Promise(r=>setTimeout(r,20));return {id:userId};}};
    const {openSpreadsheetBoardWizard}=await import('/frontend/board/import/spreadsheet-board-ui.js');
    window.openFixture=()=>openSpreadsheetBoardWizard({api,auth,workspaceId:workspace,workspaceLabel:'QA workspace',folderId:folder,folderLabel:'QA folder',onComplete:async result=>{done=result;}});
-   window.checkState=()=>({writes,creates,done,current});
+   window.checkState=()=>({writes,creates,done,current,verifiedReads});
    window.rejectNextCreate=()=>{rejectFresh=true;};
-   await window.openFixture();
+   const {renderContentSection,mountContentTree}=await import('/frontend/sidebar-content-ui.js');
+   const host=document.getElementById('app');
+   host.innerHTML=renderContentSection({view:[],canCreateBoard:true});
+   mountContentTree(host,{model:()=>({tree:[],canCreateBoard:true,canEdit:false}),importSpreadsheet:()=>Promise.all([window.openFixture(),window.openFixture()])});
   },theme);
+  const assertLayout=async step=>{
+   const dialog=page.getByRole('dialog',{name:'Create board from spreadsheet'});
+   await dialog.locator('[aria-current="step"]').filter({hasText:step}).waitFor();
+   await page.waitForFunction(()=>{
+    const d=document.querySelector('.spreadsheet-board-dialog'),h=d.querySelector('.aps-import-head'),n=h.querySelector('nav'),a=n.querySelector('[aria-current="step"]'),c=h.querySelector('.aps-import-close');
+    const rect=e=>e.getBoundingClientRect(),dr=rect(d),hr=rect(h),nr=rect(n),ar=rect(a),cr=rect(c);
+    return hr.left>=dr.left-1&&hr.right<=dr.right+1&&cr.left>=hr.left-1&&cr.right<=hr.right+1&&
+      ar.left>=nr.left-1&&ar.right<=nr.right+1&&ar.top>=nr.top-1&&ar.bottom<=nr.bottom+1&&
+      n.scrollWidth>=n.clientWidth;
+   });
+   const fit=await dialog.evaluate(d=>({width:d.clientWidth,scroll:d.scrollWidth,body:d.querySelector('.aps-import-body').clientWidth,bodyScroll:d.querySelector('.aps-import-body').scrollWidth}));
+   assert.ok(fit.scroll<=fit.width+1&&fit.bodyScroll<=fit.body+1,'Dialog/body horizontal overflow '+JSON.stringify(fit));
+   const close=dialog.getByRole('button',{name:'Close import'}),last=dialog.locator('.aps-import-footer button:not([disabled])').last();
+   await close.focus();await close.press('Shift+Tab');assert.equal(await last.evaluate(e=>e===document.activeElement),true,'Reverse focus trap');
+   await last.press('Tab');assert.equal(await close.evaluate(e=>e===document.activeElement),true,'Forward focus trap');
+  };
+  const openFromSidebar=async()=>{
+   const before=(await page.evaluate(()=>window.checkState())).verifiedReads;
+   await page.getByRole('button',{name:'Add new',exact:true}).click();
+   await page.getByRole('menuitem',{name:'More',exact:true}).press('Enter');
+   await page.getByRole('menuitem',{name:'Import data',exact:true}).press('Enter');
+   await page.getByRole('menuitem',{name:'Excel / CSV',exact:true}).press('Enter');
+   await page.getByRole('dialog',{name:'Create board from spreadsheet'}).waitFor();
+   assert.equal(await page.getByRole('dialog',{name:'Create board from spreadsheet'}).count(),1);
+   assert.equal((await page.evaluate(()=>window.checkState())).verifiedReads,before+1,'Duplicate entry must not repeat signed reads');
+   await assertLayout('Upload');
+  };
   const upload=async()=>{
    await page.locator('[data-spreadsheet-file]').setInputFiles({name:'fixture.'+ext,mimeType:ext==='csv'?'text/csv':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:ext==='csv'?csv:xlsx});
-   await page.getByRole('heading',{name:'Select the header row and item names'}).waitFor();
-   assert.equal(await page.getByLabel('Header row').inputValue(),'1');
+   await page.getByRole('heading',{name:'Select the header row'}).waitFor();
+   await assertLayout('Header row');
+   assert.equal(await page.getByLabel('Jump to header row').inputValue(),'1');
    assert.match(await page.getByRole('alert').innerText(),/values beyond/);
-   assert.equal(await page.getByRole('button',{name:'Next'}).isDisabled(),true);
+   assert.equal(await page.getByRole('button',{name:'Next',exact:true}).isDisabled(),true);
    if(ext==='xlsx'){
     await page.getByLabel('Worksheet').selectOption('1');
     assert.match(await page.getByRole('alert').innerText(),/No valid header/);
-    assert.equal(await page.getByRole('button',{name:'Next'}).isDisabled(),true);
+    assert.equal(await page.getByRole('button',{name:'Next',exact:true}).isDisabled(),true);
     await page.getByLabel('Worksheet').selectOption('0');
     assert.match(await page.getByRole('alert').innerText(),/values beyond/);
    }
-   await page.getByLabel('Header row').selectOption('2');
+   await page.getByRole('button',{name:'Select header row 2',exact:true}).press('Enter');
    assert.equal(await page.getByRole('alert').count(),0);
-   assert.equal(await page.getByLabel('Header row').inputValue(),'2');
-   assert.equal(await page.getByLabel('Item name column').inputValue(),'1');
-   await page.getByRole('button',{name:'Next'}).click();
+   assert.equal(await page.getByLabel('Jump to header row').inputValue(),'2');
+   await page.getByRole('button',{name:'Next',exact:true}).click();
+   await page.getByRole('heading',{name:'Select the item name column'}).waitFor();
+   await assertLayout('Item names');
+   await page.getByRole('button',{name:'Select item column A: Amount'}).click();
+   assert.equal(await page.getByRole('button',{name:'Select item column A: Amount'}).getAttribute('aria-pressed'),'true');
+   await page.getByRole('button',{name:'Select item column B: Name'}).press('Enter');
+   assert.equal(await page.getByRole('button',{name:'Select item column B: Name'}).getAttribute('aria-pressed'),'true');
+   await page.getByRole('button',{name:'Next',exact:true}).click();
    await page.getByRole('heading',{name:'Configure the new Board'}).waitFor();
+   await assertLayout('Column types');
    assert.equal(await page.getByLabel('Type for Amount').inputValue(),'number');
    assert.equal(await page.getByLabel('Type for Status').inputValue(),'status');
-   await page.getByRole('button',{name:'Next'}).click();
+   await page.getByLabel('Type for Status').selectOption('skip');
+   assert.equal(await page.locator('[data-excluded=true]').count(),2);
+   await page.getByLabel('Type for Status').selectOption('status');
+   await page.getByRole('button',{name:'Next',exact:true}).click();
    await page.getByRole('heading',{name:'Review before creating the Board'}).waitFor();
+   await assertLayout('Review');
    assert.match(await page.locator('.aps-import-body').innerText(),/2 items · 2 columns/);
    const box=await page.locator('.aps-import-dialog').boundingBox();
    assert.ok(box.x>=0&&box.x+box.width<=width+1,'Dialog overflow '+JSON.stringify(box));
    const scroll=await page.locator('.aps-import-body').evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth}));assert.ok(scroll.scroll<=scroll.width+1,'Body horizontal overflow');
   };
-  await upload();
+  await openFromSidebar();await upload();
   assert.equal((await page.evaluate(()=>window.checkState())).creates,0);
   await page.getByRole('button',{name:'Cancel',exact:true}).click();
   assert.equal((await page.evaluate(()=>window.checkState())).creates,0);
-  await page.evaluate(()=>window.openFixture());await upload();
+  await openFromSidebar();await upload();
   await page.evaluate(()=>window.rejectNextCreate());
   await page.getByRole('button',{name:'Create Board',exact:true}).click();
   await page.getByRole('heading',{name:'Configure the new Board'}).waitFor();
   assert.match(await page.getByRole('alert').innerText(),/Invalid folder fixture/);
   assert.equal((await page.evaluate(()=>window.checkState())).creates,0);
   await page.getByLabel('Board name').fill('Corrected board');
-  await page.getByRole('button',{name:'Next'}).click();
+  await page.getByRole('button',{name:'Next',exact:true}).click();
   await page.getByRole('heading',{name:'Review before creating the Board'}).waitFor();
   await page.getByRole('button',{name:'Create Board',exact:true}).click();
   await page.waitForFunction(()=>window.checkState().done!==null);
@@ -114,7 +156,7 @@ try{
   assert.deepEqual(state.current.items.map(i=>i.title),['First','Second']);
   assert.deepEqual(state.current.values.map(v=>v.value),[7,'import_1',9,'import_2']);
   assert.equal(errors.length,0);
-  console.log('BOARD_SPREADSHEET_BROWSER_PASS',JSON.stringify({width,theme,ext,cancelNoWrites:true,creates:state.creates,batches:state.writes,rows:2}));
+  console.log('BOARD_SPREADSHEET_BROWSER_PASS',JSON.stringify({width,theme,ext,cancelNoWrites:true,allStepsLayoutAndFocus:true,duplicateEntryGuard:true,creates:state.creates,batches:state.writes,rows:2}));
   await context.close();
  }
 }finally{await browser.close();server.close();}

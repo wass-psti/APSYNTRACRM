@@ -134,6 +134,8 @@ try{
    const file={name:'signed-parity.csv',mimeType:'text/csv',buffer:Buffer.from('Name,Legacy Ref,Amount,Status\nUpdated '+index+','+sourceRef+',<NULL>,\nCreated '+index+','+sourceRef+'-NEW,5,Open\n')};
    const upload=async()=>{
     await page.locator('#aps-import-file-input').setInputFiles(file);
+    assert.equal(await page.locator('[data-imp-primary]').inputValue(),'0');
+    await page.locator('[data-imp-primary]').selectOption('0');
     await page.locator('[data-imp-group]').selectOption(dest);
     await page.locator('[data-imp=next]').click();
     await page.locator('input[name=imp-behavior][value=update]').check();
@@ -203,8 +205,11 @@ try{
    const file={name:'signed-new-'+i+'.csv',mimeType:'text/csv',buffer:Buffer.from('Report title\nAmount,Name,Status\n7,First,Open\n9,Second,Done')};
    const preview=async()=>{
     await page.locator('[data-spreadsheet-file]').setInputFiles(file);
-    await page.getByRole('heading',{name:'Select the header row and item names'}).waitFor();
+    await page.getByRole('heading',{name:'Select the header row'}).waitFor();
     await page.getByRole('button',{name:'Next'}).click();
+    await page.getByRole('heading',{name:'Select the item name column'}).waitFor();
+    await page.getByRole('button',{name:'Select item column B: Name'}).click();
+    await page.getByRole('button',{name:'Next',exact:true}).click();
     await page.getByRole('heading',{name:'Configure the new Board'}).waitFor();
     await page.getByRole('button',{name:'Next'}).click();
     await page.getByRole('heading',{name:'Review before creating the Board'}).waitFor();

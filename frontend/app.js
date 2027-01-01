@@ -105,7 +105,7 @@ import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from
 import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a-shell01-cp-shell-06-cp-ws-teams-14';
 import {parseContentTree,createContentTreeRefresh,buildContentView,materializeTree,flattenTree,nodeKey,moveNode,addFolder,renameFolder,
  recolorFolder,deleteFolder,sortTreeAlphabetically,moveTargets,findFolder,readOpenFolders} from './sidebar-content-tree.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01';
-import {renderContentSection,mountContentTree,openContentMenu} from './sidebar-content-ui.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01-stable-nav-01';
+import {renderContentSection,mountContentTree,openContentMenu} from './sidebar-content-ui.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01-stable-nav-01-cp-board-import-parity-01c';
 import {setWorkspaceDirectory} from './organization/workspace-directory.js?v=cp-ws-dir-07';
 import {installPersonCards} from './organization/person-card.js?v=cp-ws-teams-14';
 import {AccountInviteClient,accountInviteDraft} from './account-invite-client.js?v=cp-ws-account-invite-06';
@@ -282,7 +282,7 @@ import {startupVerifiedRead,startupFailureDescription,startupFailureDiagnostic} 
 import {boardTable,boardColumnMenu,ordinaryBoardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
  normalizeLayout,preferenceKey,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,BOARD_DEFAULT_WIDTH,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7-cp-board-toolbar-parity-01-cp-board-rows-01-cp-board-views-12-views-13-cp-board-sharing-13-perf-01-mobile-01';
 import {syncTeamBoardTheme,syncEssentialColumnsTheme,prepareTeamBoardTheme} from './board/presentation/team-board-theme.js?v=mobile-01-perf-01-views-13-team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10d-pdf-cp-board-column-menu-discussion-parity-09-polish-03-cp-crm-perf-02b-cp-board-rows-01-cp-board-views-12-cp-board-sharing-13';
-import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-archive-trash-parity-01-mobile-clamp-cp-board-rows-01-cp-crm-profile-settings-01d-cp-board-sharing-13';
+import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-archive-trash-parity-01-mobile-clamp-cp-board-rows-01-cp-crm-profile-settings-01d-cp-board-sharing-13-cp-board-import-parity-01c';
 import {renderBoardTitleInfo} from './board/presentation/board-title-info.js';
 import {renderTeamBoardQuickActions} from './board/presentation/team-board-header.js?v=team-boards-r143e5';
 import {teamBoardToolbarLabel,teamBoardNewItemControl,teamBoardRowDetailIcon,rowUpdatesTip,teamBoardChecklistRing,teamBoardIcon} from './board/presentation/team-board-controls.js?v=team-boards-r143e5-r143e10-cp-board-updates-11';
@@ -4581,7 +4581,7 @@ function boardPage(){
  const canEditTitle=teamDesign&&BOARD_CARD_LIFECYCLE_ENABLED&&state.boardManage===true&&!isProtectedBoard(b);
  const boardToolbarMore = teamDesign?renderBoardOptions({
   catalog:true,canTrash:true,items:true,engineering:engineeringUi,
-  canImport:state.edit&&canManuallyEditBoard(b,true),canRename:canEditTitle,
+  canImport:state.edit&&canManuallyEditBoard(b,true),importPlural:plural,canRename:canEditTitle,
   canFavorite:!!state.context?.user_id,canExport:canExportCompleteBoard(),canArchive:canArchiveDeleteBoard(b),canLink:state.boardManage===true
  }):`<details class="board-actions-menu"><summary aria-label="More board actions" title="More board actions">⋯</summary><div class="board-actions-popover"><button type="button" data-action="board-activity">Activity history</button><button type="button" data-action="board-members">People &amp; members</button><button type="button" data-action="board-structure">Advanced board settings &amp; views</button>${engineeringUi?'<button type="button" data-action="profile-rendering">Profile board rendering (5 seconds)</button>':''}<button type="button" data-action="board-layout-reset">Reset board layout</button><button type="button" data-action="refresh-board">Refresh board</button>${state.tab==='items'?'<button type="button" data-action="board-groups-collapse-all">Collapse all groups</button><button type="button" data-action="board-groups-expand-all">Expand all groups</button>':''}${state.edit&&canManuallyEditBoard(b,true)?'<button type="button" data-action="board-import">Import CSV/XLSX</button>':''}</div></details>`;
  return `<div class="page-head"><div><span class="label-top">Workspace / ${e(workspaceName())} / Board</span>
@@ -7631,14 +7631,16 @@ function openCreateBoard(folderId){
   if(event.target?.name==='board_type')modal.querySelector('[data-create-board-hint]').textContent=event.target.dataset.hint||'';
  });
  const nameField=modal?.querySelector('#modal-name');if(nameField){nameField.focus();nameField.select();}
- modal?.querySelector('[data-create-board-spreadsheet]')?.addEventListener('click',async()=>{
+ modal?.querySelector('[data-create-board-spreadsheet]')?.addEventListener('click',()=>void openSpreadsheetImport(folderId,modal));
+}
+async function openSpreadsheetImport(folderId,sourceModal=null){
+  const folder=folderId?findFolder(currentContentTree().tree,folderId):null;
   const workspaceId=state.context?.workspace_id,actorId=auth.userId;
   const workspaceLabel=workspaceName()||'Current workspace';
-  const sourceModal=modal;
   try{
-   const {openSpreadsheetBoardWizard}=await import('./board/import/spreadsheet-board-ui.js?v=cp-board-import-parity-01b');
-   if(modal!==sourceModal||auth.userId!==actorId||state.context?.workspace_id!==workspaceId)return;
-   hideModal();
+   const {openSpreadsheetBoardWizard}=await import('./board/import/spreadsheet-board-ui.js?v=cp-board-import-parity-01b-cp-board-import-parity-01c');
+   if((sourceModal&&modal!==sourceModal)||auth.userId!==actorId||state.context?.workspace_id!==workspaceId)return;
+   if(sourceModal)hideModal();
    await openSpreadsheetBoardWizard({api:db,auth,workspaceId,workspaceLabel,
     folderId:folder?.id||null,folderLabel:folder?.name||'',onComplete:async result=>{
      if(auth.userId!==actorId||state.context?.workspace_id!==workspaceId)return;
@@ -7653,7 +7655,6 @@ function openCreateBoard(folderId){
      }catch(error){notice(new ApiError('Board and '+result.rows+' rows were verified. Navigation could not finish; refresh Boards to open it. Do not repeat the import.',503,'SPREADSHEET_BOARD_NAVIGATION_FAILED'));}
     }});
   }catch(error){notice(error);}
- });
 }
 function contentEditModel(){
  const model=currentContentTree();
@@ -7666,6 +7667,7 @@ mountContentTree(root,{
  labelOf:contentLabel,
  commit:(next,message,redo)=>saveWorkspaceContentTree(next,message,redo),
  createBoard:folderId=>openCreateBoard(folderId),
+ importSpreadsheet:folderId=>openSpreadsheetImport(folderId),
  manageItems:manageWorkspaceItems,
  newId:()=>crypto.randomUUID(),
  ops:{moveNode,addFolder,renameFolder,recolorFolder,deleteFolder,sortTreeAlphabetically,moveTargets,findFolder,flattenTree,nodeKey}
@@ -17587,7 +17589,7 @@ async function action(name,button){
   const routeBoard=()=>location.hash.match(/^#\/boards\/([0-9a-f-]{36})(?:\/|$)/i)?.[1];
   if(routeBoard()!==selected)
    throw new ApiError('Board navigation is still updating. Retry import after the destination loads.',409);
-  const {openBoardImportWizard}=await import('./board/import/import-ui.js?v=cp-board-import-sync-01-20261115-cp-form-dismissal-01a');
+  const {openBoardImportWizard}=await import('./board/import/import-ui.js?v=cp-board-import-sync-01-20261115-cp-form-dismissal-01a-cp-board-import-parity-01c');
   if(state.boardId!==selected||routeBoard()!==selected||
      !auth.isSignedIn||!canManuallyEditBoard(state.board?.board,state.edit))
    throw new ApiError('Board access changed before import opened.',403);
