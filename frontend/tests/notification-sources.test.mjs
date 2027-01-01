@@ -20,7 +20,7 @@ function fixture({ workspaceId = WORK_MANAGEMENT_WORKSPACE_ID } = {}) {
     async rpc(name, args) {
       calls.push({ name, args });
       if(name==='fueltrans_notification_inbox_v1')return null;
-      if(name==='wm_board_update_mentions_inbox_v1'||name==='wm_board_update_reminders_inbox_v1'||name==='wm_board_update_inbox_v2'||name==='wm_board_update_inbox_v3')throw Object.assign(new Error('Not installed'),{code:'PGRST202'});
+      if(name==='wm_board_update_mentions_inbox_v1'||name==='wm_board_update_reminders_inbox_v1'||name==='wm_board_update_inbox_v2'||(name==='wm_board_update_inbox_v3'||name==='wm_board_update_inbox_v4'))throw Object.assign(new Error('Not installed'),{code:'PGRST202'});
       if (name === "chatroom_list_conversations_v1") {
         return {
           workspaceId,
@@ -444,6 +444,6 @@ test('filtered Board inbox replaces v2 without changing reminders, Feed or manda
   requests.length=0;
   f.api.rpc=async(name,args)=>{requests.push(name);if(name==='wm_board_update_inbox_v3')throw Object.assign(new Error('Expected failure'),failure);return rpc(name,args);};
   await assert.rejects(f.sources.loadBoardMentions());
-  assert.deepEqual(requests,['wm_board_update_inbox_v3'],'Never fall back on denied/unavailable/failed v3');
+  assert.deepEqual(requests,['wm_board_update_inbox_v4','wm_board_update_inbox_v3'],'Never fall back on denied/unavailable/failed v3');
  }
 });

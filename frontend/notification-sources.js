@@ -425,7 +425,8 @@ export function createNotificationSources({
   async function loadBoardMentions(){
     current();let inbox,reminders=null,feedBadge=null,combined,desktopMeta={},activities=null;
     try{
-      combined=await api.rpc('wm_board_update_inbox_v3',{p_workspace_id:workspaceId});
+      try{combined=await api.rpc('wm_board_update_inbox_v4',{p_workspace_id:workspaceId});}
+      catch(v4Error){if(v4Error?.code!=='PGRST202')throw v4Error;combined=await api.rpc('wm_board_update_inbox_v3',{p_workspace_id:workspaceId});}
     }catch(v3Error){
       // Fall back only if this new RPC is absent during a mixed-version release.
       // An actual denial or a failed query must not reveal muted alerts via v2.
@@ -467,12 +468,12 @@ export function createNotificationSources({
     let activityItems=[],activityUnread=0;
     if(activities!==null){
       if(activities.workspaceId!==workspaceId||activities.userId!==userId||!Array.isArray(activities.items)||activities.items.length>50)throw Error('Board activity inbox scope is invalid.');
-      const titles={own_reply:'Replied to your update',thread_reply:'Replied in a followed thread',reactions:'Reacted to your update'};
+      const titles={own_reply:'Replied to your update',thread_reply:'Replied in a followed thread',reactions:'Reacted to your update',owned:'Posted on your item',subscribed:'Posted on a followed item',assigned:'Assigned an item to you'};
       activityItems=activities.items.map(row=>{
-        if(!Object.hasOwn(titles,row?.kind)||!isWorkspaceId(row.id)||ids.has(row.id)||remindersSeen.has(row.id)||!isWorkspaceId(row.boardId)||!isWorkspaceId(row.itemId)||!(/^[1-9][0-9]{0,18}$/.test(row.updateId||''))||!(row.replyId===null||isWorkspaceId(row.replyId))||!validDate(row.createdAt)||!(row.readAt===null||validDate(row.readAt))||typeof row.boardName!=='string'||typeof row.itemTitle!=='string')throw Error('Invalid Board activity notification.');
+        if(!Object.hasOwn(titles,row?.kind)||!isWorkspaceId(row.id)||ids.has(row.id)||remindersSeen.has(row.id)||!isWorkspaceId(row.boardId)||!isWorkspaceId(row.itemId)||!(row.kind==='assigned'?row.updateId===null&&row.replyId===null:/^[1-9][0-9]{0,18}$/.test(row.updateId||''))||!(row.replyId===null||isWorkspaceId(row.replyId))||!validDate(row.createdAt)||!(row.readAt===null||validDate(row.readAt))||typeof row.boardName!=='string'||typeof row.itemTitle!=='string')throw Error('Invalid Board activity notification.');
         ids.add(row.id);
         return notification('boards',row.id,{kind:row.kind,title:titles[row.kind],message:row.boardName+' · '+row.itemTitle,createdAt:row.createdAt,isUnread:row.readAt===null,
-         href:'#/boards/'+row.boardId+'/items?updateItem='+row.itemId+'&update='+row.updateId,metadata:{boardId:row.boardId,itemId:row.itemId,updateId:row.updateId,replyId:row.replyId,boardName:row.boardName,itemTitle:row.itemTitle}});
+         href:'#/boards/'+row.boardId+'/items?updateItem='+row.itemId+(row.updateId?'&update='+row.updateId:''),metadata:{boardId:row.boardId,itemId:row.itemId,updateId:row.updateId,replyId:row.replyId,boardName:row.boardName,itemTitle:row.itemTitle}});
       });
       activityUnread=requireCount(activities.unread,'Board activity unread count');
     }
@@ -594,7 +595,7 @@ export function createNotificationSources({
       if (receipt !== item.sourceId) throw new Error("FuelTrans receipt mismatch.");
     } else if (item.source === 'boards') {
       if(!isWorkspaceId(item.sourceId))throw Error('Invalid mention receipt reference.');
-      receipt=await api.rpc(item.kind==='reminder'?'wm_board_update_reminder_read_v1':['own_reply','thread_reply','reactions'].includes(item.kind)?'wm_board_activity_notification_read_v1':'wm_board_update_mention_read_v1',{p_workspace_id:workspaceId,p_id:item.sourceId},{retryUnauthorized:false});
+      receipt=await api.rpc(item.kind==='reminder'?'wm_board_update_reminder_read_v1':['own_reply','thread_reply','reactions','owned','subscribed','assigned'].includes(item.kind)?'wm_board_activity_notification_read_v1':'wm_board_update_mention_read_v1',{p_workspace_id:workspaceId,p_id:item.sourceId},{retryUnauthorized:false});
       if(receipt!==item.sourceId)throw Error('Board mention receipt mismatch.');
     } else if (item.source === 'tradelink') {
       throw new Error('TradeLink approvals are action-required items and do not have an unread state.');
