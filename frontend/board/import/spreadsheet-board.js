@@ -1,11 +1,12 @@
 /** New-board spreadsheet preparation is read-only until explicit commit. */
 import {validateImportSheet} from './import-parse.js';
-import {buildImportPlan,inferImportType,MAX_IMPORT_DESTINATION_COLUMNS} from './import-core.js';
-import {executeBoardImportBatched} from './import-batches.js';
-import {importDigest} from './import-durable.js';
+import {buildImportPlan,inferImportType,valueAsType,MAX_IMPORT_DESTINATION_COLUMNS} from './import-core.js?v=cp-board-import-parity-01d1';
+import {executeBoardImportBatched} from './import-batches.js?v=cp-board-import-parity-01d1';
+import {importDigest} from './import-durable.js?v=cp-board-import-parity-01d1';
 import {validUuid} from '../../data.js';
+import {detectMondayCheckboxMarkers} from '../../monday-import-compat.js';
 
-export const spreadsheetBoardTypes=['text','number','status','email','date'];
+export const spreadsheetBoardTypes=['text','long_text','number','status','email','date','checkbox','url','timeline'];
 const fail=message=>{throw new Error(message);};
 const clean=value=>String(value??'').trim();
 const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
@@ -36,20 +37,42 @@ export function selectSpreadsheetHeader(raw,row){
 }
 function statusLabels(values){
  const labels=[...new Set(values.map(clean).filter(Boolean))];
- if(labels.length<1||labels.length>40||labels.some(x=>x.length>80||/^[=+@]/.test(x)||/^-(?!\d)/.test(x))||
+ if(labels.length>50||labels.some(x=>x.length>80||/^[=+@]/.test(x)||/^-(?!\d)/.test(x))||
   new Set(labels.map(x=>x.toLowerCase())).size!==labels.length)
-  fail('Status needs 1–40 unambiguous labels of at most 80 characters. Choose Text to keep incompatible labels.');
- return labels.map((name,i)=>({id:'import_'+(i+1),name,color:colors[i%colors.length],active:true,description:''}));
+  fail('Status needs up to 50 unambiguous labels of at most 80 characters. Choose Text to keep incompatible labels.');
+ // Keep legacy IDs when safe, including for unfinished imports.
+ // Otherwise choose a deterministic prefix disjoint from all source labels.
+ const names=new Set(labels.map(x=>x.toLowerCase()));
+ let prefix='import_';
+ while(labels.some((_,i)=>names.has(prefix+(i+1))))prefix='_'+prefix;
+ return (labels.length?labels:['Default Label']).map((name,i)=>({id:prefix+(i+1),name,color:colors[i%colors.length],active:true,description:''}));
+}
+export function spreadsheetHasTime(values){
+ return values.some(value=>/\d{2}:\d{2}/.test(clean(value)));
+}
+function validType(values,type,config={}){
+ try{values.forEach(v=>valueAsType(v,type,config,true));return true;}catch{return false;}
 }
 export function suggestSpreadsheetTypes(sheet,itemIndex){
  return sheet.headers.map((name,i)=>{
   if(i===itemIndex)return 'item';
-  const values=sheet.rows.map(row=>row[i]).filter(v=>clean(v));
+  const values=sheet.rows.map(row=>row[i]).filter(v=>clean(v)&&clean(v)!=='<NULL>');
   if(!values.length)return 'text';
   const inferred=inferImportType(name,values);
-  if(['number','email','date'].includes(inferred))return inferred;
-  if(new Set(values.map(clean)).size<=9){
-   try{statusLabels(values);return 'status';}catch{/* avoid collapsing case-distinct labels */}
+  if(/^long text$/i.test(name))return 'long_text';
+  if(/^text$/i.test(name))return 'text';
+  if(validType(values,'timeline'))return 'timeline';
+  if(validType(values,'url'))return 'url';
+  if(validType(values,'email'))return 'email';
+  if(values.some(v=>clean(v).length>1000||/[\r\n]/.test(clean(v))))return 'long_text';
+  if(detectMondayCheckboxMarkers(sheet,name)||inferred==='checkbox'&&validType(values,'checkbox')&&(!values.every(v=>/^[01]$/.test(clean(v)))||/checkbox|^is |checked|enabled|active/i.test(name)))return 'checkbox';
+  if(inferred==='number')return validType(values,'number')?'number':'text';
+  if(values.every(v=>/^[+-]?[\d.,]+$/.test(clean(v))))return validType(values,'number')?'number':'text';
+  if(inferred==='date'||spreadsheetHasTime(values)){
+   return validType(values,'date',{include_time:spreadsheetHasTime(values)})?'date':'text';
+  }
+  if(new Set(values.map(clean)).size<=9||inferred==='status'){
+   try{statusLabels(values);return 'status';}catch{/* keep distinct labels as Text */}
   }
   return 'text';
  });
@@ -70,7 +93,7 @@ function planFor(sheet,detail,types,extendedReferences){
  const group={action:'existing',groupId:detail.groups[0].id};
  return {mappings,group,plan:buildImportPlan({sheet,detail,mappings,group,matches,extendedReferences})};
 }
-export function reviewSpreadsheetBoard({sheet,types,name,description='',workspaceId,formulaConfirmed=false,extendedReferences=false}){
+export function reviewSpreadsheetBoard({sheet,types,name,description='',workspaceId,formulaConfirmed=false,extendedReferences=false,dateModes={}}){
  name=clean(name);
  if(!name||name.length>120)fail('Enter a Board name of 1–120 characters.');
  if(typeof description!=='string'||description.length>1200)fail('Board description must not exceed 1,200 characters.');
@@ -82,7 +105,16 @@ export function reviewSpreadsheetBoard({sheet,types,name,description='',workspac
  const columns=sheet.headers.flatMap((source,i)=>{
   const type=types[i];
   if(type==='item'||type==='skip')return [];
-  return [{name:source,data_type:type,config:type==='status'?{labels:statusLabels(sheet.rows.map(row=>row[i]))}:{}}];
+  const values=sheet.rows.map(row=>row[i]).filter(v=>clean(v)!=='<NULL>');
+  let config={};
+  if(type==='status')config={labels:statusLabels(values)};
+  if(type==='date'){
+   const mode=dateModes[i];
+   if(mode!==undefined&&!['date-only','date-time'].includes(mode))fail('Choose a valid date format for '+source+'.');
+   if(spreadsheetHasTime(values)&&mode===undefined)fail('Select Date only or Date and time explicitly for '+source+'.');
+   if(mode==='date-time')config={include_time:true};
+  }
+  return [{name:source,data_type:type,config}];
  });
  const reviewedSheet={...sheet,formulaWarningsConfirmed:formulaConfirmed};
  const detail={board:{id:uuid(1),workspace_id:workspaceId,name,description,status:'active',updated_at:'2026-01-01T00:00:00.000Z'},
@@ -93,11 +125,40 @@ export function reviewSpreadsheetBoard({sheet,types,name,description='',workspac
  return {name,description,sheet:reviewedSheet,types:[...types],columns,workspaceId,
   primaryLabel:sheet.headers[types.indexOf('item')],extendedReferences,preview:draft.plan.preview};
 }
-function same(a,b){return JSON.stringify(a)===JSON.stringify(b);}
+function same(a,b){
+ if(Object.is(a,b))return true;
+ if(!a||!b||typeof a!=='object'||typeof b!=='object')return false;
+ if(Array.isArray(a)||Array.isArray(b))return Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>same(v,b[i]));
+ const ak=Object.keys(a).sort(),bk=Object.keys(b).sort();
+ return ak.length===bk.length&&ak.every((k,i)=>k===bk[i]&&same(a[k],b[k]));
+}
+function normalizedSpreadsheetColumnConfig(column){
+ const c=column.config||{};
+ let shape={};
+ switch(column.data_type){
+  case 'number':shape={unit:{symbol:'',position:'right'},decimals:'auto',thousands:true,separator:'comma_period',function:'sum'};break;
+  case 'date':shape={include_time:c.include_time===true,first_day:'sunday'};break;
+  case 'status':shape={labels:c.labels.map((label,position)=>({...label,position})),default_label_id:c.labels[0].id};break;
+  case 'timeline':shape={show_as_milestone:false,include_weekends:true,deadline:false,duration_column_id:null,reminder_days:null};break;
+ }
+ // Revision 141 applies default validation to every native column shape.
+ return {...shape,validation:{required:false,rules:[]}};
+}
 function checkExistingPrefix(review,detail){
  if(detail.board?.workspace_id!==review.workspaceId||detail.board?.name!==review.name||
    detail.board?.description!==review.description||detail.columns.length!==review.columns.length)
   fail('The recovered Board is different from the reviewed source. Inspect it before continuing.');
+ // The configured writer normalizes default settings and Status positions.
+ // Compare that canonical schema to the actual sorted persisted columns,
+ // rather than raw request JSON (or only names/types).
+ const ordered=[...detail.columns].sort((a,b)=>a.position-b.position);
+ for(const [i,c] of review.columns.entries()){
+  const actual=ordered[i];
+  if(!actual||actual.position!==i||actual.name!==c.name||actual.data_type!==c.data_type||
+    actual.visible===false||actual.required===true||actual.system_key!=null||
+    !same(actual.config||{},normalizedSpreadsheetColumnConfig(c)))
+   fail('The recovered Board column order or configuration differs from the reviewed source. No more rows were submitted.');
+ }
  const draft=planFor(review.sheet,detail,review.types,review.extendedReferences);
  const group=draft.group.groupId,items=[...(detail.items||[])].sort((a,b)=>a.position-b.position);
  if(items.length>draft.plan.readback.rows.length||items.some((item,i)=>item.group_id!==group||item.archived_at||item.position!==i))
@@ -130,7 +191,8 @@ export async function createSpreadsheetBoard({api,auth,review,folderId=null,stor
    ctx.workspace_id!==review.workspaceId||ctx.profile?.status!=='active')fail('Signed workspace changed. Review again.');
  if(!storage||!crypto?.randomUUID)fail('Secure recovery storage is unavailable. No Board was created.');
  const digest=await importDigest({name:review.name,description:review.description,types:review.types,
-  sheet:review.sheet,folderId,extendedReferences:review.extendedReferences},crypto);
+  sheet:review.sheet,folderId,extendedReferences:review.extendedReferences,
+  ...(review.columns.some(c=>c.data_type==='date'&&c.config.include_time===true)?{dateTimeColumns:review.columns.filter(c=>c.data_type==='date'&&c.config.include_time===true).map(c=>c.name)}:{})},crypto);
  const storageKey=markerKey(actor.id,review.workspaceId);
  const run=async()=>{
  const stored=storage.getItem(storageKey);
@@ -164,6 +226,8 @@ export async function createSpreadsheetBoard({api,auth,review,folderId=null,stor
     editable.canEditReview=true;throw editable;
    }
   }
+  if(stored&&Number(error?.status)===409)
+   throw Error('The prior creation request cannot be replayed exactly. Its recovery marker is retained; inspect its existing Board before making a new import.',{cause:error});
   throw error;
  }
  if(!validUuid(boardId)||intent.boardId&&intent.boardId!==boardId)fail('Board creation confirmation is uncertain. Reopen this import with the same source.');

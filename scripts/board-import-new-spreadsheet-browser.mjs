@@ -16,17 +16,27 @@ const server=createServer(async(req,res)=>{
  try{res.end(await readFile(file));}catch{res.writeHead(404).end();}
 });
 await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+const typedRows=[
+ ['Report','December'],
+ ['Amount','Name','Status','Text','Description','Email','Date','Checked','Link','Timeline'],
+ ['7','First','Open','alpha','Line 1\nLine 2','QA@EXAMPLE.TEST','2026-12-31T15:45:00Z','yes','https://example.test/a','2026-12-01..2026-12-31'],
+ ['9','Second','Done','beta','Line 3\nLine 4','SECOND@EXAMPLE.TEST','2027-01-01','false','http://example.test/b','2027-01-01..2027-01-05']
+];
 const xlsx=execFileSync('python3',['-c',`
-import io,zipfile,sys
+import io,zipfile,sys,json
+from xml.sax.saxutils import escape
 out=io.BytesIO()
 with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as f:
  f.writestr('xl/workbook.xml','<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Import" sheetId="1" r:id="rId1"/><sheet name="Invalid" sheetId="2" r:id="rId2"/></sheets></workbook>')
  f.writestr('xl/_rels/workbook.xml.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/></Relationships>')
- f.writestr('xl/worksheets/sheet1.xml','<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Report</t></is></c><c r="B1" t="inlineStr"><is><t>December</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>Amount</t></is></c><c r="B2" t="inlineStr"><is><t>Name</t></is></c><c r="C2" t="inlineStr"><is><t>Status</t></is></c></row><row r="3"><c r="A3"><v>7</v></c><c r="B3" t="inlineStr"><is><t>First</t></is></c><c r="C3" t="inlineStr"><is><t>Open</t></is></c></row><row r="5"><c r="A5"><v>9</v></c><c r="B5" t="inlineStr"><is><t>Second</t></is></c><c r="C5" t="inlineStr"><is><t>Done</t></is></c></row></sheetData></worksheet>')
+ rows=list(zip([1,2,3,5],json.loads(sys.argv[1])))
+ cells=''.join('<row r="'+str(n)+'">'+''.join('<c r="'+chr(65+i)+str(n)+'" t="inlineStr"><is><t>'+escape(v)+'</t></is></c>' for i,v in enumerate(row))+'</row>' for n,row in rows)
+ cells=cells.replace('<c r="A3" t="inlineStr"><is><t>7</t></is></c>','<c r="A3"><f>3+4</f><v>7</v></c>')
+ f.writestr('xl/worksheets/sheet1.xml','<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'+cells+'</sheetData></worksheet>')
  f.writestr('xl/worksheets/sheet2.xml','<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Only one cell</t></is></c></row></sheetData></worksheet>')
 sys.stdout.buffer.write(out.getvalue())
-`]);
-const csv=Buffer.from('Report,December\nAmount,Name,Status\n7,First,Open\n9,Second,Done');
+` ,JSON.stringify(typedRows)]);
+const csv=Buffer.from(typedRows.map(row=>row.map(v=>'"'+v.replaceAll('"','""')+'"').join(',')).join('\n'));
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||'/usr/bin/chromium',args:['--no-sandbox']});
 try{
  for(const [width,theme,ext] of [[1440,'light','csv'],[1440,'dark','xlsx'],[390,'light','xlsx'],[390,'dark','csv']]){
@@ -38,6 +48,14 @@ try{
    const uid=n=>'10000000-0000-4000-8000-'+String(n).padStart(12,'0');
    const [workspace,userId,boardId,groupId,folder]=[1,2,3,4,5].map(uid);
    let current,writes=0,creates=0,done=null,rejectFresh=false,verifiedReads=0;
+   const normalizeConfig=c=>{
+ const validation={required:false,rules:[]};
+ if(c.data_type==='number')return {unit:{symbol:'',position:'right'},decimals:'auto',thousands:true,separator:'comma_period',function:'sum',validation};
+ if(c.data_type==='date')return {include_time:c.config.include_time===true,first_day:'sunday',validation};
+ if(c.data_type==='status')return {labels:c.config.labels.map((l,position)=>({...l,position})),default_label_id:c.config.labels[0].id,validation};
+ if(c.data_type==='timeline')return {show_as_milestone:false,include_weekends:true,deadline:false,duration_column_id:null,reminder_days:null,validation};
+ return {validation};
+};
    const api={context:async()=>({user_id:userId,workspace_id:workspace,profile:{status:'active'}}),allowed:async()=>true,
     board:async()=>structuredClone(current),rpc:async(name,args)=>{
      if(name==='wm_board_ui_read')return {board_id:boardId};
@@ -46,7 +64,7 @@ try{
       if(rejectFresh){rejectFresh=false;const error=Error('Invalid folder fixture');error.status=400;throw error;}
       creates++;if(args.p_folder_id!==folder)throw Error('Folder mismatch');
       current={board:{id:boardId,status:'active',workspace_id:workspace,name:args.p_name,description:args.p_description,updated_at:'2026-12-25T00:00:00Z'},
-       columns:args.p_columns.map((c,i)=>({...c,id:uid(20+i),column_key:'col_'+i,position:i,system_key:null})),groups:[{id:groupId,title:'Main group'}],items:[],values:[]};
+       columns:args.p_columns.map((c,i)=>({...c,config:normalizeConfig(c),id:uid(20+i),column_key:'col_'+i,position:i,system_key:null})),groups:[{id:groupId,title:'Main group'}],items:[],values:[]};
       return boardId;
      }
      if(name!=='wm_spreadsheet_board_batch_once')throw Error('Unexpected RPC '+name);
@@ -123,19 +141,41 @@ try{
    await page.getByRole('button',{name:'Next',exact:true}).click();
    await page.getByRole('heading',{name:'Configure the new Board'}).waitFor();
    await assertLayout('Column types');
+   assert.match(await page.locator('.aps-import-body').innerText(),/formulas are not recalculated; available saved results are imported/);
+   assert.match(await page.locator('.aps-import-body').innerText(),/Choose Text for numbers that cannot be preserved without rounding/);
+   assert.ok(await page.getByLabel('Date format for Date').locator('option[value=date-only]').textContent()==='Date only (discard time)');
    assert.equal(await page.getByLabel('Type for Amount').inputValue(),'number');
    assert.equal(await page.getByLabel('Type for Status').inputValue(),'status');
    await page.getByLabel('Type for Status').selectOption('skip');
    assert.equal(await page.locator('[data-excluded=true]').count(),2);
    await page.getByLabel('Type for Status').selectOption('status');
+   for(const [name,type] of [['Text','text'],['Description','long_text'],['Email','email'],['Date','date'],['Checked','checkbox'],['Link','url'],['Timeline','timeline']])
+    assert.equal(await page.getByLabel('Type for '+name).inputValue(),type);
+   await page.getByRole('button',{name:'Next',exact:true}).click();
+   await page.getByRole('alert').waitFor();
+   assert.match(await page.getByRole('alert').innerText(),/Select Date only or Date and time explicitly/);
+   await page.getByLabel('Date format for Date').selectOption('date-time');
    await page.getByRole('button',{name:'Next',exact:true}).click();
    await page.getByRole('heading',{name:'Review before creating the Board'}).waitFor();
    await assertLayout('Review');
-   assert.match(await page.locator('.aps-import-body').innerText(),/2 items · 2 columns/);
+   assert.match(await page.locator('.aps-import-body').innerText(),/2 items · 9 columns/);
    const box=await page.locator('.aps-import-dialog').boundingBox();
    assert.ok(box.x>=0&&box.x+box.width<=width+1,'Dialog overflow '+JSON.stringify(box));
    const scroll=await page.locator('.aps-import-body').evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth}));assert.ok(scroll.scroll<=scroll.width+1,'Body horizontal overflow');
   };
+  await openFromSidebar();
+  await page.locator('[data-spreadsheet-file]').setInputFiles({name:'precision.csv',mimeType:'text/csv',buffer:Buffer.from('Name,Amount\nFirst,9007199254740993')});
+  await page.getByRole('heading',{name:'Select the header row'}).waitFor();
+  await page.getByRole('button',{name:'Next',exact:true}).click();
+  await page.getByRole('button',{name:'Select item column A: Name'}).click();
+  await page.getByRole('button',{name:'Next',exact:true}).click();
+  await page.getByRole('heading',{name:'Configure the new Board'}).waitFor();
+  assert.equal(await page.getByLabel('Type for Amount').inputValue(),'text');
+  await page.getByLabel('Type for Amount').selectOption('number');
+  await page.getByRole('button',{name:'Next',exact:true}).click();
+  assert.match(await page.getByRole('alert').innerText(),/cannot be represented exactly without rounding/);
+  assert.equal((await page.evaluate(()=>window.checkState())).creates,0);
+  await page.getByRole('button',{name:'Cancel',exact:true}).click();
   await openFromSidebar();await upload();
   assert.equal((await page.evaluate(()=>window.checkState())).creates,0);
   await page.getByRole('button',{name:'Cancel',exact:true}).click();
@@ -154,9 +194,9 @@ try{
   const state=await page.evaluate(()=>window.checkState());
   assert.equal(state.creates,1);assert.equal(state.writes,1);assert.equal(state.current.board.name,'Corrected board');
   assert.deepEqual(state.current.items.map(i=>i.title),['First','Second']);
-  assert.deepEqual(state.current.values.map(v=>v.value),[7,'import_1',9,'import_2']);
+  assert.deepEqual(state.current.values.map(v=>v.value),[7,'import_1','alpha','Line 1\nLine 2','qa@example.test','2026-12-31T15:45',true,'https://example.test/a',{start:'2026-12-01',end:'2026-12-31'},9,'import_2','beta','Line 3\nLine 4','second@example.test','2027-01-01',false,'http://example.test/b',{start:'2027-01-01',end:'2027-01-05'}]);
   assert.equal(errors.length,0);
-  console.log('BOARD_SPREADSHEET_BROWSER_PASS',JSON.stringify({width,theme,ext,cancelNoWrites:true,allStepsLayoutAndFocus:true,duplicateEntryGuard:true,creates:state.creates,batches:state.writes,rows:2}));
+  console.log('BOARD_SPREADSHEET_BROWSER_PASS',JSON.stringify({width,theme,ext,cancelNoWrites:true,allStepsLayoutAndFocus:true,duplicateEntryGuard:true,creates:state.creates,batches:state.writes,rows:2,types:9}));
   await context.close();
  }
 }finally{await browser.close();server.close();}

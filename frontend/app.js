@@ -7638,7 +7638,7 @@ async function openSpreadsheetImport(folderId,sourceModal=null){
   const workspaceId=state.context?.workspace_id,actorId=auth.userId;
   const workspaceLabel=workspaceName()||'Current workspace';
   try{
-   const {openSpreadsheetBoardWizard}=await import('./board/import/spreadsheet-board-ui.js?v=cp-board-import-parity-01b-cp-board-import-parity-01c');
+   const {openSpreadsheetBoardWizard}=await import('./board/import/spreadsheet-board-ui.js?v=cp-board-import-parity-01b-cp-board-import-parity-01c-cp-board-import-parity-01d1');
    if((sourceModal&&modal!==sourceModal)||auth.userId!==actorId||state.context?.workspace_id!==workspaceId)return;
    if(sourceModal)hideModal();
    await openSpreadsheetBoardWizard({api:db,auth,workspaceId,workspaceLabel,
@@ -17589,7 +17589,7 @@ async function action(name,button){
   const routeBoard=()=>location.hash.match(/^#\/boards\/([0-9a-f-]{36})(?:\/|$)/i)?.[1];
   if(routeBoard()!==selected)
    throw new ApiError('Board navigation is still updating. Retry import after the destination loads.',409);
-  const {openBoardImportWizard}=await import('./board/import/import-ui.js?v=cp-board-import-sync-01-20261115-cp-form-dismissal-01a-cp-board-import-parity-01c');
+  const {openBoardImportWizard}=await import('./board/import/import-ui.js?v=cp-board-import-sync-01-20261115-cp-form-dismissal-01a-cp-board-import-parity-01c-cp-board-import-parity-01d1');
   if(state.boardId!==selected||routeBoard()!==selected||
      !auth.isSignedIn||!canManuallyEditBoard(state.board?.board,state.edit))
    throw new ApiError('Board access changed before import opened.',403);

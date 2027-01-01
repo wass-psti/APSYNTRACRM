@@ -169,6 +169,11 @@ try{
  assert.equal(await viewer.page.evaluate(()=>window.fixtureWrites()),0);
  await viewer.context.close();
  console.log('BOARD_IMPORT_REAL_SIGNED_VIEWER_DENIED');
+ // Exercise actual deployed typed normalization/value validator bodies
+ // after the legacy existing-board fixture acceptance has completed.
+ for(const migration of ['20261223214542_board_essential_column_config_normalizer.sql','20261223214620_board_essential_column_value_validator.sql','20261223230000_board_column_validation_and_timeline_config.sql','20261223230500_board_column_validation_enforcement.sql'])
+  psql(await readFile('supabase/migrations/'+migration,'utf8'));
+ psql(`DO $typed_fixture$ DECLARE definition text; needle text:='VALUES(p_item_id,p_column_id,p_value,auth.uid())'; BEGIN SELECT pg_get_functiondef('public.wm_set_board_cell(uuid,uuid,jsonb)'::regprocedure) INTO definition; IF position(needle IN definition)=0 THEN RAISE EXCEPTION 'Typed fixture cell writer shape changed'; END IF; EXECUTE replace(definition,needle,'VALUES(p_item_id,p_column_id,public.work_board_validate_column_value(bid,p_column_id,p_value),auth.uid())'); END $typed_fixture$;`);
  const folder=randomUUID();
  psql(`INSERT INTO private.apsyntra_workspace_content_tree(workspace_id,tree,updated_by)
   VALUES('${workspace}',jsonb_build_array(jsonb_build_object('k','folder','id','${folder}','name','QA spreadsheet','color',NULL,'children','[]'::jsonb)),'${users.owner.id}')`);
@@ -202,7 +207,13 @@ try{
     window.openNewSpreadsheet=()=>openSpreadsheetBoardWizard({api,auth,workspaceId:c.workspace,workspaceLabel:'Disposable',folderId:c.folder,folderLabel:'QA spreadsheet',onComplete:async result=>{done=result;}});
     window.newSpreadsheetState=()=>({attempts,done});await window.openNewSpreadsheet();
    },{base:base.origin,key,token:users.owner.token,userId:users.owner.id,workspace,folder,theme});
-   const file={name:'signed-new-'+i+'.csv',mimeType:'text/csv',buffer:Buffer.from('Report title\nAmount,Name,Status\n7,First,Open\n9,Second,Done')};
+   const typedRows=[
+    ['Report title'],
+    ['Amount','Name','Status','Text','Description','Email','Date','Checked','Link','Timeline'],
+    ['7','First','Open','alpha','Line 1\nLine 2','QA@EXAMPLE.TEST','2026-12-31T15:45:00Z','yes','https://example.test/a','2026-12-01..2026-12-31'],
+    ['9','Second','import_1','beta','Line 3\nLine 4','SECOND@EXAMPLE.TEST','2027-01-01','false','http://example.test/b','2027-01-01..2027-01-05']
+   ];
+   const file={name:'signed-new-'+i+'.csv',mimeType:'text/csv',buffer:Buffer.from(typedRows.map(row=>row.map(v=>'"'+v.replaceAll('"','""')+'"').join(',')).join('\n'))};
    const preview=async()=>{
     await page.locator('[data-spreadsheet-file]').setInputFiles(file);
     await page.getByRole('heading',{name:'Select the header row'}).waitFor();
@@ -211,6 +222,7 @@ try{
     await page.getByRole('button',{name:'Select item column B: Name'}).click();
     await page.getByRole('button',{name:'Next',exact:true}).click();
     await page.getByRole('heading',{name:'Configure the new Board'}).waitFor();
+    await page.getByLabel('Date format for Date').selectOption('date-time');
     await page.getByRole('button',{name:'Next'}).click();
     await page.getByRole('heading',{name:'Review before creating the Board'}).waitFor();
    };
@@ -224,10 +236,20 @@ try{
    const newBoard=await req('/rest/v1/rpc/import_parity_fixture_snapshot',{token:users.owner.token,body:{p_board_id:result.done.boardId}});
    assert.equal(newBoard.board.name,'signed-new-'+i);
    assert.deepEqual(newBoard.items.sort((a,b)=>a.position-b.position).map(r=>r.title),['First','Second']);
-   assert.deepEqual(newBoard.values.map(v=>v.value).sort(),[7,9,'import_1','import_2'].sort());
+   const typeOrder=['number','status','text','long_text','email','date','checkbox','url','timeline'];
+   const cols=newBoard.columns.sort((a,b)=>a.position-b.position);
+   assert.deepEqual(cols.map(c=>c.data_type),typeOrder);
+   assert.equal(cols[5].config.include_time,true);
+   assert.ok(cols.every(c=>c.config.validation.required===false&&c.config.validation.rules.length===0));
+   assert.deepEqual(cols[8].config,{show_as_milestone:false,include_weekends:true,deadline:false,duration_column_id:null,reminder_days:null,validation:{required:false,rules:[]}});
+   const ids=cols[1].config.labels.map(l=>l.id);
+   assert.notEqual(ids[0],ids[1]);assert.ok(!ids.includes('import_1'));
+   const items=newBoard.items.sort((a,b)=>a.position-b.position);
+   const actual=items.map(item=>cols.map(col=>newBoard.values.find(v=>v.item_id===item.id&&v.column_id===col.id)?.value));
+   assert.deepEqual(actual,[[7,ids[0],'alpha','Line 1\nLine 2','qa@example.test','2026-12-31T15:45',true,'https://example.test/a',{start:'2026-12-01',end:'2026-12-31'}],[9,ids[1],'beta','Line 3\nLine 4','second@example.test','2027-01-01',false,'http://example.test/b',{start:'2027-01-01',end:'2027-01-05'}]]);
    const count=psql(`SELECT count(*) FROM public.work_boards WHERE name='signed-new-${i}';`).toString();
    assert.match(count,/\n\s+1\s*\n/);
-   console.log('BOARD_SPREADSHEET_REAL_SIGNED_PASS',JSON.stringify({width,theme,createRetries:1,batchRetries:1,boards:1,rows:2,folder}));
+   console.log('BOARD_SPREADSHEET_REAL_SIGNED_PASS',JSON.stringify({width,theme,createRetries:1,batchRetries:1,boards:1,rows:2,types:9,folder}));
   }finally{await ctx.close();}
  }
 

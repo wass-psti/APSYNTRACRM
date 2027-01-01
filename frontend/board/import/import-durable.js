@@ -2,8 +2,8 @@
  * The user must reselect the identical source and review the remaining mapping.
  * This does not retry unknown/uncertain writes or change backend authorization.
  */
-import {buildImportPlan,isBoardWideImport} from './import-core.js';
-import {boardImportFingerprint} from './import-batches.js';
+import {buildImportPlan,isBoardWideImport} from './import-core.js?v=cp-board-import-parity-01d1';
+import {boardImportFingerprint} from './import-batches.js?v=cp-board-import-parity-01d1';
 import {ApiError} from '../../session.js';
 
 const VERSION=1;
