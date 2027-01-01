@@ -1,0 +1,412 @@
+{
+  "sourceRevision": "28abeb023027bd789df421173a4e1a09ec7b6fa0",
+  "priorFreshSource": "bf6f4183037b13902931452e3fa9ff00d3f49945",
+  "priorFreshRunId": 53126829618,
+  "priorFreshArtifactId": 18396837730,
+  "priorFreshArtifactSha256": "68dc904fc9f3d1172a3767d8999ee8be10ad5539c516a6d817974483076ba490",
+  "priorFreshActualExecutions": {
+    "expected": 34,
+    "passed": 33,
+    "failed": 1
+  },
+  "priorFreshGates": {
+    "passed": 55,
+    "failed": 5,
+    "details": [
+      {
+        "name": "functional all planned lanes and markers",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "1440 clear mid exact canonical DOM/ARIA/filter/status/badges",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "1440 clear mid geometry",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "1440 clear mid actual positive badge/required header",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "1440 clear end exact canonical DOM/ARIA/filter/status/badges",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "1440 clear end geometry",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "1440 clear end actual positive badge/required header",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "1440 clear actual canonical heading retention both stages, no attr/root/control movement",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "1440 actual canonical row retention both stages, no movement/unrelated mutation",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "1440 baseline actual native editor/route/selection/Clear markers",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "1440 baseline real native group menu keyboard selection and pending open fallback and viewer reentry",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "1440 clear actual native editor/route/selection/Clear markers",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "1440 clear real native group menu keyboard selection and pending open fallback and viewer reentry",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "1440 clear exact initial count/select menu label",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "1440 clear narrow exact RPC",
+        "passed": false,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "390 clear mid exact canonical DOM/ARIA/filter/status/badges",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "390 clear mid geometry",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "390 clear mid actual positive badge/required header",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "390 clear end exact canonical DOM/ARIA/filter/status/badges",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "390 clear end geometry",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "390 clear end actual positive badge/required header",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "390 clear actual canonical heading retention both stages, no attr/root/control movement",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "390 actual canonical row retention both stages, no movement/unrelated mutation",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "390 baseline actual native editor/route/selection/Clear markers",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "390 baseline real native group menu keyboard selection and pending open fallback and viewer reentry",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "390 clear actual native editor/route/selection/Clear markers",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "390 clear real native group menu keyboard selection and pending open fallback and viewer reentry",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "390 clear exact initial count/select menu label",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "390 clear narrow exact RPC",
+        "passed": false,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "malformed-first exact RPC",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "138 1440 rail 1 exact RPC",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "138 390 rail 1 exact RPC",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "31 1440 rail 1 exact RPC",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "31 390 rail 1 exact RPC",
+        "passed": true,
+        "scope": "functional-qualification-summary.json"
+      },
+      {
+        "name": "four real equal windows (current baseline and Clear candidate)",
+        "passed": true,
+        "scope": "02d24-prerequisite-summary.json"
+      },
+      {
+        "name": "1440/baseline exact verified ID/scope/actual scheduler",
+        "passed": true,
+        "scope": "02d24-prerequisite-summary.json"
+      },
+      {
+        "name": "1440/clear exact verified ID/scope/actual scheduler",
+        "passed": true,
+        "scope": "02d24-prerequisite-summary.json"
+      },
+      {
+        "name": "1440/clear causal and equal lifecycle full parity",
+        "passed": true,
+        "scope": "02d24-prerequisite-summary.json"
+      },
+      {
+        "name": "390/baseline exact verified ID/scope/actual scheduler",
+        "passed": true,
+        "scope": "02d24-prerequisite-summary.json"
+      },
+      {
+        "name": "390/clear exact verified ID/scope/actual scheduler",
+        "passed": true,
+        "scope": "02d24-prerequisite-summary.json"
+      },
+      {
+        "name": "390/clear causal and equal lifecycle full parity",
+        "passed": true,
+        "scope": "02d24-prerequisite-summary.json"
+      },
+      {
+        "name": "12 exact direct Clear lanes",
+        "passed": false,
+        "scope": "02d24-prerequisite-summary.json"
+      },
+      {
+        "name": "31/1440/baseline exact canonical/ownership/controls/causal zero/real CAS",
+        "passed": true,
+        "scope": "02d24-prerequisite-summary.json"
+      },
+      {
+        "name": "31/1440/clear exact canonical/ownership/controls/causal zero/real CAS",
+        "passed": true,
+        "scope": "02d24-prerequisite-summary.json"
+      },
+      {
+        "name": "31/1440 exact canonical and causal parity",
+        "passed": true,
+        "scope": "02d24-prerequisite-summary.json"
+      },
+      {
+        "name": "31/390/baseline exact canonical/ownership/controls/causal zero/real CAS",
+        "passed": false,
+        "scope": "02d24-prerequisite-summary.json"
+      },
+      {
+        "name": "31/390/clear exact canonical/ownership/controls/causal zero/real CAS",
+        "passed": true,
+        "scope": "02d24-prerequisite-summary.json"
+      },
+      {
+        "name": "31/390 complete direct Clear arms",
+        "passed": false,
+        "scope": "02d24-prerequisite-summary.json"
+      },
+      {
+        "name": "138/1440/baseline exact canonical/ownership/controls/causal zero/real CAS",
+        "passed": true,
+        "scope": "02d24-prerequisite-summary.json"
+      },
+      {
+        "name": "138/1440/clear exact canonical/ownership/controls/causal zero/real CAS",
+        "passed": true,
+        "scope": "02d24-prerequisite-summary.json"
+      },
+      {
+        "name": "138/1440 exact canonical and causal parity",
+        "passed": true,
+        "scope": "02d24-prerequisite-summary.json"
+      },
+      {
+        "name": "138/390/baseline exact canonical/ownership/controls/causal zero/real CAS",
+        "passed": true,
+        "scope": "02d24-prerequisite-summary.json"
+      },
+      {
+        "name": "138/390/clear exact canonical/ownership/controls/causal zero/real CAS",
+        "passed": true,
+        "scope": "02d24-prerequisite-summary.json"
+      },
+      {
+        "name": "138/390 exact canonical and causal parity",
+        "passed": true,
+        "scope": "02d24-prerequisite-summary.json"
+      },
+      {
+        "name": "138/1440/baseline-autosave exact canonical/ownership/controls/causal zero/real CAS",
+        "passed": true,
+        "scope": "02d24-prerequisite-summary.json"
+      },
+      {
+        "name": "138/1440/clear-autosave exact canonical/ownership/controls/causal zero/real CAS",
+        "passed": true,
+        "scope": "02d24-prerequisite-summary.json"
+      },
+      {
+        "name": "138/1440-autosave exact canonical and causal parity",
+        "passed": true,
+        "scope": "02d24-prerequisite-summary.json"
+      },
+      {
+        "name": "138/390/baseline-autosave exact canonical/ownership/controls/causal zero/real CAS",
+        "passed": true,
+        "scope": "02d24-prerequisite-summary.json"
+      },
+      {
+        "name": "138/390/clear-autosave exact canonical/ownership/controls/causal zero/real CAS",
+        "passed": true,
+        "scope": "02d24-prerequisite-summary.json"
+      },
+      {
+        "name": "138/390-autosave exact canonical and causal parity",
+        "passed": true,
+        "scope": "02d24-prerequisite-summary.json"
+      }
+    ]
+  },
+  "priorSourceContract": "69/69 passed",
+  "priorEqualWindows": "4/4 actual windows and all associated exact causal/required/lifecycle parity passed on prior source only",
+  "candidatePatchSha256": "6872db178e05af5b99a8a922195fbba9e4431ac3881bf050bf0c1bb1b07fa25d",
+  "baseAppSha256": "91c5910c53fa550cc54b05cbce8ed42f64d274e7f606cea1b7e1368471db156b",
+  "candidateAppSha256": "0098972b060cf04319ced663397817ea05c0584b3d1c82d15b569073e701335c",
+  "sourceBlobComparison": [
+    {
+      "path": "frontend/app.js",
+      "base": "86ea8aaf11380c9587996beb0d7beef97df1999e",
+      "anticipated": "a340ee0bdcfb45ddb77da24b556fb3e206242cd5"
+    },
+    {
+      "path": "frontend/board/presentation/horizontal-rail.js",
+      "base": "7842b27925f6b2709757e6fb311e22291bf1b464",
+      "anticipated": "7842b27925f6b2709757e6fb311e22291bf1b464"
+    },
+    {
+      "path": "frontend/board/presentation/window.js",
+      "base": "892aae230fbe813ca264c0229459804e23777ef7",
+      "anticipated": "892aae230fbe813ca264c0229459804e23777ef7"
+    },
+    {
+      "path": "frontend/board/presentation/presentation.js",
+      "base": "f4edddce1ac5319c349bf4aee5c7f3aa70927587",
+      "anticipated": "f4edddce1ac5319c349bf4aee5c7f3aa70927587"
+    },
+    {
+      "path": "frontend/data.js",
+      "base": "aa2b2c8ac4e97bea9f1f39ab0a5ff8d2caa8cf9d",
+      "anticipated": "aa2b2c8ac4e97bea9f1f39ab0a5ff8d2caa8cf9d"
+    },
+    {
+      "path": "frontend/session.js",
+      "base": "0d1fe65446d4ad40637b5e8db744f8fee44617a1",
+      "anticipated": "0d1fe65446d4ad40637b5e8db744f8fee44617a1"
+    },
+    {
+      "path": "frontend/platform-sync.js",
+      "base": "9db736a10388adff747d63ae2a56cc7178ed1af6",
+      "anticipated": "9db736a10388adff747d63ae2a56cc7178ed1af6"
+    },
+    {
+      "path": "frontend/board/inline/ui/mount.tsx",
+      "base": "b5910bde56ea98aa35f2292ddf3478abecf3e24e",
+      "anticipated": "b5910bde56ea98aa35f2292ddf3478abecf3e24e"
+    },
+    {
+      "path": "frontend/board/inline/ui/BoardCellEditor.tsx",
+      "base": "05e13306fecfedc691a7693abdd02b869edba3a3",
+      "anticipated": "05e13306fecfedc691a7693abdd02b869edba3a3"
+    },
+    {
+      "path": "frontend/board/collaboration/ui/BoardFileViewer.tsx",
+      "base": "4ff8b4a0561d9e2e00764c400dd97360e45b5e99",
+      "anticipated": "4ff8b4a0561d9e2e00764c400dd97360e45b5e99"
+    },
+    {
+      "path": "frontend/board/inline/ui/generated/board-inline-react-host.js",
+      "base": "1ddb08449f4a23ad2d2c335c0ef6cade27fd59b1",
+      "anticipated": "e64c2e9f51e66f36b697fccc2881170c31d019c6"
+    },
+    {
+      "path": "package-lock.json",
+      "base": "f442d6504f33b4055efffb37f143775acb749051",
+      "anticipated": "f442d6504f33b4055efffb37f143775acb749051"
+    }
+  ],
+  "sourceChange": "Two import-only lazy cache suffixes in app.js; shared generated host from wizard source changed, ordinary Board/search/rail/auth/editor/viewer source and lock untouched.",
+  "scope": "12 actual affected contexts: four narrow, two broad autosave, two 31x390 Clear reverse rail, four direct restored CAS. Prior 55 green gates and equal windows remain explicitly historical; exact unchanged source hashes and prior CI support unaffected criteria, no claim fresh execution there. All failed prior predicates and shared editor runtime rechecked. 24 actual same-source A/A then 48 actual six-pair qualification only on green. No threshold or production source change.",
+  "freshContextCounts": {
+    "native": 6,
+    "direct": 6,
+    "total": 12
+  },
+  "requiredFreshGateCounts": {
+    "native": 29,
+    "direct": 10,
+    "sealedIdentityAndRail": 12
+  },
+  "anticipatedHead": "ac14a4ce2eb4acec79472d75587114670bf3270e",
+  "mergeComparison": {
+    "ahead": 1,
+    "behind": 0,
+    "changedFiles": 0,
+    "sameTreeConfirmed": true
+  },
+  "importPremergeCI": {
+    "passed": 46,
+    "total": 46,
+    "head": "ac14a4ce2eb4acec79472d75587114670bf3270e",
+    "signedImportTypes": 9,
+    "teamSignedAndSynthetic": true,
+    "productionCertification": "Required before dispatch; not claimed by this file."
+  }
+}
