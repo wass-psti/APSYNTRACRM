@@ -3,7 +3,7 @@ import {cellColumn,visibleValue} from '../inline/inline-items.js';
 import {toolbarIcon} from './toolbar-search-sort.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const timeValue=v=>{const m=String(v??'').trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?$/i);if(!m)return null;let h=Number(m[1]),min=Number(m[2]),sec=Number(m[3]||0);if(min>59||sec>59||h>(m[4]?12:23)||m[4]&&h<1)return null;if(m[4])h=h%12+(m[4].toUpperCase()==='PM'?12:0);return h*3600+min*60+sec;};
-const supported=new Set(['text','long_text','number','date','status','dropdown','people','checkbox','email','url','phone','rating','percentage']);
+const supported=new Set(['text','long_text','number','date','status','dropdown','people','checkbox','email','url','phone','rating','percentage','formula','connect']);
 export function groupingColumns(detail,columns,index){return columns.filter(c=>c.key!=='record'&&supported.has(c.type)).map(c=>{const vals=[...index.values()].map(row=>row.get(c.key)?.raw).filter(v=>v!=null&&v!=='');return {...c,groupType:c.type==='date'?'date':c.type==='text'&&vals.length&&vals.every(v=>timeValue(v)!==null)?'time':c.type};});}
 export function groupDirections(col){return ['date','time'].includes(col?.groupType)?['Earliest to latest','Latest to earliest']:['number','rating','percentage'].includes(col?.groupType)?['Lowest to highest','Highest to lowest']:['A → Z','Z → A'];}
 const empty=v=>v==null||v==='';

@@ -26,7 +26,7 @@ test('the group footer leaves the item column blank and the coloured edge stops 
   assert.match(css, /\.mb-board-grid\.mb-summaries::before \{[\s\S]*?bottom: var\(--mb150-footer-h, 37px\);[\s\S]*?background: var\(--mb-group-current\);/);
   assert.match(css, /td\.board-summary-lead::before,[\s\S]*?content: none !important;/);
   assert.match(css, /\.board-group-scroll\.mb-summaries\.mb-summaries \{ border-bottom-color: transparent !important; \}/);
-  assert.match(readFileSync('frontend/board/presentation/team-board-theme.js', 'utf8'), /essential-monday\.css\?v=155/);
+  assert.match(readFileSync('frontend/board/presentation/team-board-theme.js', 'utf8'), /essential-monday\.css\?v=156/);
 });
 
 test('people subtitles read "Department - Team" without repeating the same name', () => {

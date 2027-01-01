@@ -2,6 +2,7 @@ import {filterColumns,matchesFilters} from './toolbar-filter.js';
 import {searchColumns,createSearchIndex,matchesBoardColumns} from './toolbar-search-sort.js';
 import {gridXlsx} from './activity-export.js';
 import {genericBoardColumns,cellColumn,visibleValue} from '../inline/inline-items.js';
+import {boardValues} from '../columns/derived-values.js';
 const icon=(body,size=18)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const closeIcon=icon('<path d="m6 6 12 12M18 6 6 18"/>',20);
@@ -11,7 +12,7 @@ export function boardExportRows(detail,{toolbarFilters=null,query='',searchKeys=
  const q=String(query).trim().toLocaleLowerCase();
  const groups=new Map((detail.groups||[]).map(g=>[g.id,g.title||g.name||'Ungrouped']));
  const members=new Map((detail.members||[]).map(m=>[String(m.user_id||m.id),m.display_name||m.name||m.email||'Assigned member']));
- const values=new Map((detail.values||[]).map(v=>[`${v.item_id}:${v.column_id}`,v]));
+ const values=new Map(boardValues(detail).map(v=>[`${v.item_id}:${v.column_id}`,v]));
  const defs=columns.map(c=>cellColumn(detail,c.key));
  const searchIndex=Array.isArray(searchKeys)&&q?createSearchIndex(detail,searchColumns(detail,columns)):null;
  const facetColumns=filterColumns(searchColumns(detail,columns));

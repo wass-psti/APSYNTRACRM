@@ -209,7 +209,8 @@ test('every supported authorized ordinary cell has one full-cell native edit but
   assert.match(markup,/^<button type="button" class="board-inline-cell-trigger board-full-cell-trigger/);
   assert.match(markup,/data-action="inline-cell-start"/);
   if(key==='col:'+typed.find(column=>column.data_type==='files').id)assert.match(markup,/board-full-files-trigger/);
-  assert.match(markup,/aria-label="Edit /);
+  if(key==='col:'+typed.find(column=>column.data_type==='checkbox').id)assert.match(markup,/role="checkbox" aria-checked="false" aria-label="checkbox for /);
+  else assert.match(markup,/aria-label="Edit /);
   assert.doesNotMatch(markup,/board-inline-pencil|✎/);
   assert.equal(editableCellButton({...options,writable:false}),options.cellContent);
   assert.equal(editableCellButton({...options,writable:true,editing:true}),options.cellContent);

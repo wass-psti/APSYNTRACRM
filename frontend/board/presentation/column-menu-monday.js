@@ -35,11 +35,12 @@ const svg = (name, extra = '') => {
 };
 
 export const COLUMN_TYPE_TILES = {
-  status: ['#00c875', 'align-left'], dropdown: ['#00c875', 'circle-chevron-down'], text: ['#fdab3d', 'type'],
-  date: ['#a25ddc', 'calendar'], people: ['#579bfc', 'user-round'], number: ['#fdab3d', 'hash'],
+  status: ['#00c875', 'align-left'], dropdown: ['#00c875', 'circle-chevron-down'], text: ['#ffcb00', 'type'],
+  date: ['#a25ddc', 'calendar'], people: ['#66ccff', 'user-round'], number: ['#ffcb00', 'hash'],
   timeline: ['#a25ddc', 'align-left'], checkbox: ['#fdab3d', 'square-check'], long_text: ['#fdab3d', 'file-text'],
   email: ['#579bfc', 'at-sign'], url: ['#e2445c', 'link'], phone: ['#579bfc', 'phone'], rating: ['#fdab3d', 'star'],
-  percentage: ['#fdab3d', 'hash']
+  percentage: ['#fdab3d', 'hash'], files: ['#ff7575', 'file'], doc: ['#ff7575', 'file-text'],
+  connect: ['#ff7575', 'git-merge'], formula: ['#4eccc6', 'sigma']
 };
 
 const tile = type => {

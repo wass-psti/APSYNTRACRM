@@ -1,4 +1,4 @@
-import {isColumnAccessTarget,EDIT_ONLY_ACCESS_TYPES,readColumnAccessIndicators,readColumnAccessPolicy,saveColumnAccessPolicy,duplicateColumn} from './board/columns/column-access.js?v=cp-board-sharing-13';
+import {isColumnAccessTarget,EDIT_ONLY_ACCESS_TYPES,readColumnAccessIndicators,readColumnAccessPolicy,saveColumnAccessPolicy,duplicateColumn} from './board/columns/column-access.js?v=cp-board-sharing-13-cp-board-column-types-16';
 import {readStatusViewPolicy,saveStatusViewPolicy} from './board/columns/status-view-settings.js';
 import {usesStatusViewProjection,sameBoardColumnProjection} from './board/status-view-projection.js';
 import {statusHeaderIndicators,statusEditorChoices,editorPickerMarkup,STATUS_PROVIDERS,providerSetupMarkup} from './board/columns/status-settings-ui.js';
@@ -17,13 +17,17 @@ import {beginTradeLinkActivityRequest,finishTradeLinkActivityRequest} from './tr
 import './brand-fonts.js?v=cp-shell-04-20261204-uniform-font-01';
 import {currentOrganizationalDepartment} from './organization/department-directory.js';
 import {openPeoplePicker,openDatePicker,openDropdownPicker,closeEssentialPicker} from './board/presentation/essential-pickers.js';
-import {openNumberSettings,closeNumberSettings} from './board/presentation/number-settings.js';
+import {openNumberSettings,holdNumberSettings,resumeNumberSettings} from './board/presentation/number-settings.js';
 import {openColumnValidation,openTimelineSettings,closeColumnAdvanced} from './board/presentation/column-advanced.js';
 import {peopleMembers,personInitials,personColor,dropdownChips,dropdownList} from './board/columns/essential-formats.js';
 import {openStatusPicker,newStatusConfig} from './board/presentation/status-picker.js';
 import {icon as essentialIcon,placeColumnPicker as placeBoardColumnPicker,placeUnderCell as placeStatusPolicyPicker,reanchorOpenPicker,closeOpenPicker} from './board/presentation/essential-popup.js';
 import {renderColumnMenu,installColumnSubmenus} from './board/presentation/column-menu-monday.js';
 import {openTimelinePicker,timelineCellMarkup} from './board/presentation/timeline-picker.js';
+import {checkboxCellMarkup,docCellMarkup,connectCellMarkup,formulaCellMarkup,openFormulaDialog,openConnectBoardsDialog,openConnectPicker} from './board/presentation/column-types.js?v=cp-board-column-types-16';
+import {boardValues,clearConnected,connectedOf,formulaColumns,formulaValue,linkedRows,setConnected} from './board/columns/derived-values.js?v=cp-board-column-types-16';
+import {storeFormula,showFormula} from './board/columns/formula.js?v=cp-board-column-types-16';
+import {BoardDocImages,callMissing,listConnectBoards,listConnectRows,loadBoardDoc,loadConnected,needsUpdate,removeBoardDoc,saveBoardDoc,setConnectedBoards,setConnectedRows} from './board/collaboration/board-docs.js?v=cp-board-column-types-16';
 import {openStatusSummaryPopup} from './board/presentation/column-summary.js';
 import {openColumnCenter} from './board/presentation/column-center.js';
 import {savedHeaderSort,saveHeaderSort} from './board/presentation/column-sort.js';
@@ -136,7 +140,7 @@ import {createSidebarResize} from './sidebar-resize.js?v=cp-crm-perf-02-board-mo
 import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
-import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer-cp-board-import-parity-01b-cp-content-persist-02-cp-board-invite-departments-01-cp-crm-cache-01a-cp-crm-db-query-01a-cp-ws-mgmt-01-cp-ws-delete-01-cp-board-rows-01-cp-board-profile-availability-11-cp-board-views-12-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15';
+import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer-cp-board-import-parity-01b-cp-content-persist-02-cp-board-invite-departments-01-cp-crm-cache-01a-cp-crm-db-query-01a-cp-ws-mgmt-01-cp-ws-delete-01-cp-board-rows-01-cp-board-profile-availability-11-cp-board-views-12-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16';
 import {nativeApplicationContextMatches,nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,workspaceRouteAllowsBoardCatalogFallback} from './native-application-access.js?v=cp-ft-native-refresh-context-01-20261229';
 import {applicationRoleModuleForState,auxiliaryAccessModuleForState,nativeRoleModuleForMountedRoute} from './application-role-tabs.js?v=cp-native-application-discovery-01a';
 import {BoardCacheChannel,invalidateBoardCacheFromHint} from './board/cache-channel.js';
@@ -255,7 +259,7 @@ import {planBoardColumnRemoval} from './board/columns/column-removal-plan.js';
 import {cmp02CreationConfig} from './board/inline/typed-cmp02.js';
 import {resetBoardWindows,mountBoardWindows,filterBoardWindows,visibleBoardWindowIds} from './board/presentation/window.js';
 import {mountBoardPagination,renderBoardPagination} from './board/presentation/pagination-ui.js?v=cp-board-import-sync-01-20261115';
-import {canManuallyEditBoard,genericBoardColumns,cellColumn,expectedCellValue,createBoardCellValueIndex,visibleValue,editableCellButton,renderInlineCellEditor,renderGroupAddRow,groupColumnSummaries,groupColumnSummaryMarkup,parseCellForm,configuredStatus,statusColorClass,readInlineDraft,inlineComparableValue,inlineDraftValue,inlineValuesEqual,inlineEditorProps} from './board/inline/inline-items.js?v=cp-board-fullcell-01-cp-board-rows-01';
+import {canManuallyEditBoard,genericBoardColumns,cellColumn,expectedCellValue,createBoardCellValueIndex,visibleValue,editableCellButton,renderInlineCellEditor,renderGroupAddRow,groupColumnSummaries,groupColumnSummaryMarkup,parseCellForm,configuredStatus,statusColorClass,readInlineDraft,inlineComparableValue,inlineDraftValue,inlineValuesEqual,inlineEditorProps} from './board/inline/inline-items.js?v=cp-board-fullcell-01-cp-board-rows-01-cp-board-column-types-16';
 import {canBulkEditBoard,BoardBulkClient} from './board/bulk/bulk02-client.js';
 import {probeBulk02SignedSession} from './board/acceptance/bulk02-signed-acceptance.js';
 import {createStarterBoard,enableItemOnlyBoard,isItemOnlyBoard,itemOnlyColumnKeys} from './board/foundation/minimal-default.js?v=cp-board-updates-11-cp-board-views-12';
@@ -281,7 +285,7 @@ import {readWorkspaceStartup} from './workspace-startup-read.js?v=cp-crm-account
 import {startupVerifiedRead,startupFailureDescription,startupFailureDiagnostic} from './startup-recovery-policy.js?v=cp-client-error-diagnostic-01';
 import {boardTable,boardColumnMenu,ordinaryBoardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
  normalizeLayout,preferenceKey,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,BOARD_DEFAULT_WIDTH,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7-cp-board-toolbar-parity-01-cp-board-rows-01-cp-board-views-12-views-13-cp-board-sharing-13-perf-01-mobile-01';
-import {syncTeamBoardTheme,syncEssentialColumnsTheme,prepareTeamBoardTheme} from './board/presentation/team-board-theme.js?v=mobile-01-perf-01-views-13-team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10d-pdf-cp-board-column-menu-discussion-parity-09-polish-03-cp-crm-perf-02b-cp-board-rows-01-cp-board-views-12-cp-board-sharing-13';
+import {syncTeamBoardTheme,syncEssentialColumnsTheme,prepareTeamBoardTheme} from './board/presentation/team-board-theme.js?v=mobile-01-perf-01-views-13-team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10d-pdf-cp-board-column-menu-discussion-parity-09-polish-03-cp-crm-perf-02b-cp-board-rows-01-cp-board-views-12-cp-board-sharing-13-cp-board-column-types-16';
 import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-archive-trash-parity-01-mobile-clamp-cp-board-rows-01-cp-crm-profile-settings-01d-cp-board-sharing-13-cp-board-import-parity-01c';
 import {renderBoardTitleInfo} from './board/presentation/board-title-info.js';
 import {renderTeamBoardQuickActions} from './board/presentation/team-board-header.js?v=team-boards-r143e5';
@@ -296,7 +300,7 @@ import {toolbarIcon as toolbar71Icon,searchColumns,createSearchIndex,matchesBoar
 import {readBoardGroupRecovery,changeBoardGroupRecovery,createGroupRestoreReconciler,compareRecoveryRevisions} from './board/services/team-group-recovery.js?v=team-boards-r143e4c';
 import {signedGroupDestinations,signedGroupOperation,signedGroupAppearance,assertGroupOperationReadback} from './board/services/team-group-operations.js';
 import {normalizeGroupAccent,renderGroupColorPicker,installGroupColorPicker} from './board/presentation/group-color.js';
-import {boardExcelXlsx,boardExportRows,openBoardExcel} from './board/presentation/board-excel.js?v=cp-board-rows-01';
+import {boardExcelXlsx,boardExportRows,openBoardExcel} from './board/presentation/board-excel.js?v=cp-board-rows-01-cp-board-column-types-16';
 import {boardActivityXlsx,workbookXlsx} from './board/presentation/activity-export.js?v=cp-board-rows-01';
 import {boardRowsAction,boardRowsMovePreview,boardRowsExportExtras,boardRowsHistory,boardTrashItemView,boardLifecycle} from './board/services/board-rows.js?v=cp-board-rows-01';
 import {syncRowsBar,closeRowsMenu,openRowsMoveMenu,openRowsPicker,confirmRowsDialog,showRowsItemView} from './board/presentation/selection-footer.js?v=cp-board-updates-11';
@@ -3073,15 +3077,17 @@ function boardReadableCell(value,definition,detail){
  // Revision 146: Timeline is a pill even when empty, as in the reference boards.
  if(type==='timeline'&&definition?.id&&definition.system_key==null)return timelineCellMarkup(value);
  if(type==='files'&&definition?.id)return filesCellMarkup(value,{boardId:definition.board_id||detail?.board?.id||state.board?.board?.id});
+ if(type==='doc')return docCellMarkup(value,definition?.id);
+ if(type==='connect')return connectCellMarkup(value,definition?.id);
+ if(type==='formula')return formulaCellMarkup(value,definition?.config,definition?.id||'');
+ // A box that was never checked and one that was unchecked look the same: blank.
+ if(type==='checkbox')return checkboxCellMarkup(value);
  if(value===null||value===undefined||value==='')return emptyBoardCell();
  const plain=visibleValue(value,type,definition?.config,null,detail?.members||[]);
  if(type==='date'&&definition?.id&&definition.system_key==null)return '<span class="board-custom-date">'+e(plain)+'</span>';
  if(type==='date')return boardFriendlyDate(value)||'<span class="board-wrap-cell">'+e(plain)+'</span>';
  if(type==='number')
   return '<span class="board-number-cell">'+e(plain)+'</span>';
- if(type==='checkbox')
-  return '<span class="board-checkbox-cell'+(value===true?' is-checked':'')+'" role="img" aria-label="'+
-   (value===true?'Checked':'Unchecked')+'">'+(value===true?'✓':'')+'</span>';
  if(type==='rating'&&Number.isInteger(Number(value))&&Number(value)>=0&&Number(value)<=10)
   return '<span class="board-rating-cell" aria-label="'+e(value)+' stars">'+
    '★'.repeat(Number(value))+'</span>';
@@ -5230,7 +5236,7 @@ function render(){
  if(modal?.dataset.mb101Profile&&!modal.mb101Authorized?.())hideModal();
  // Essential column surfaces are anchored popovers, so a re-render that
  // replaces their trigger must dismiss them rather than leave them floating.
- closeEssentialPicker();closeNumberSettings();closeColumnAdvanced();
+ closeEssentialPicker();holdNumberSettings();closeColumnAdvanced();
  if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();
  // Open subitem tables move to the new rows; those of another board or session close.
  for(const panel of [...teamSubitemPanels.values()])if(panel.active())panel.hold();else panel.close();
@@ -5851,7 +5857,7 @@ root.addEventListener('focusout',event=>{
 });
 /** Runs after every redraw of an ordinary board. */
 function mountBoardTable(){
- mountBoardSubitems();boardNewRows.paint();syncBoardViewButtons();
+ mountBoardSubitems();boardNewRows.paint();syncBoardViewButtons();void syncConnectedRows();
  if(usesTeamBoardDesign(state.board?.board,state.tab)){void loadBoardViews();void loadSharedWidths();}
 }
 const boardRowMenu=installItemRowMenu(root,{enabled:()=>state.view==='board'&&state.tab==='items'&&usesTeamBoardDesign(state.board?.board,state.tab),
@@ -5896,7 +5902,7 @@ installGridKeys(root,{notify:message=>toast(message,true),
    }
    if(!column||column.virtual||columnEditDenied(key)){problems.push('You cannot edit this column.');continue;}
    if(text===''&&column.required){problems.push('“'+column.name+'” is required.');continue;}
-   if(text===''&&['files','timeline'].includes(column.data_type)){problems.push('Open the cell to change it.');continue;}
+   if(text===''&&['files','timeline','doc','connect','formula'].includes(column.data_type)){problems.push('Open the cell to change it.');continue;}
    const next=text===''?{value:column.data_type==='checkbox'?false:null}:pastedValue(text,column.data_type,column.config||{});
    if(next.error)problems.push(next.error);
    else try{if(queueEssentialCell({itemId,key,column,value:next.value}))saved++;}catch(error){problems.push(errorMessage(error));}
@@ -6419,7 +6425,7 @@ function currentInlineKey(itemId,key){
 }
 function prepareBoardInlineReact(){
  if(inlineReactHost)return Promise.resolve(inlineReactHost);
- if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-thread-read-16')
+ if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-thread-read-16-cp-board-column-types-16')
   .then(module=>{inlineReactHost=module;root.dataset.boardInlineHostReady="true";return module;}).catch(()=>{inlineReactLoad=null;return null;});
  return inlineReactLoad;
 }
@@ -6472,8 +6478,22 @@ function newInlineTrigger(cell){
   inlineCellValueMarkup(item,cell.key,state.board,expectedCellValue(state.board,item,cell.key)));
  return template.content.firstElementChild;
 }
+/** Formula cells of a row show the new result as soon as another cell changes. */
+function repaintFormulaCells(itemId){
+ const detail=state.board,item=detail?.items?.find(x=>x.id===itemId),columns=(detail?.columns||[]).filter(c=>c.data_type==='formula');
+ if(!item||!columns.length)return;
+ const row=root.querySelector('tr[data-bulk-row="'+CSS.escape(itemId)+'"]');if(!row)return;
+ const saved=createBoardCellValueIndex({...detail,columns:[]}),title=inlineSaves.get(currentInlineKey(itemId,'record'));
+ const stored=(id,columnId)=>{const entry=id===itemId&&inlineSaves.get(currentInlineKey(itemId,'col:'+columnId));return entry?.status==='pending'?entry.value:saved.get(id+':'+columnId)??null;};
+ for(const column of columns){
+  const cell=row.querySelector('[data-ct-formula="'+CSS.escape(column.id)+'"]');
+  if(cell)cell.outerHTML=formulaCellMarkup(formulaValue(detail,title?.status==='pending'?{...item,title:title.value}:item,column,stored),column.config,column.id);
+ }
+}
 function repaintInlineCell(cell){
- if(!inlineScopeCurrent(cell)||state.inlineCell?.itemId===cell.itemId&&state.inlineCell?.key===cell.key)return;
+ if(!inlineScopeCurrent(cell))return;
+ repaintFormulaCells(cell.itemId);
+ if(state.inlineCell?.itemId===cell.itemId&&state.inlineCell?.key===cell.key)return;
  const trigger=inlineCellTrigger(cell.itemId,cell.key),next=newInlineTrigger(cell);
  if(trigger?.isConnected&&next){
   const selected=document.activeElement===trigger;
@@ -6747,6 +6767,7 @@ function saveBoardInlineCell(form){
  const entry={cell:stateCell,column:col,expected:stateCell.expected,raw,value,status:'pending',message:'Saving cell…'};
  inlineSaves.set(inlineSaveKey(stateCell),entry);refreshInlineBusy();
  closeBoardInlineEdit(stateCell,{focus:!stateCell.leaveFocus,next:true});
+ repaintFormulaCells(stateCell.itemId);
  inlineSaveTail=inlineSaveTail.then(()=>persistBoardInlineCell(entry)).catch(notice);
  return true;
 }
@@ -8137,7 +8158,7 @@ async function refreshVisibleBoard(boardId,tab,attempt=0){
    closeBoardColumnContext();hideModal();closeEssentialPicker();closeTeamSubitems();
    globalSearchController?.close?.({restoreFocus:false});render();
   }else if(changed)deferVisibleBoardContent();
-  mountBoardUpdateCounts();void syncStatusIndicators();void loadSharedWidths();
+  mountBoardUpdateCounts();void syncStatusIndicators();void loadSharedWidths();void syncConnectedRows();
   return true;
  }catch(error){
   if(!current())return false;
@@ -14773,7 +14794,7 @@ function openWorkspaceUpdateFeed(){
   if(!current())return;
   if(typeof react?.mountBoardUpdateFeedReact!=='function')throw Error('Feed host unavailable');
   const authorized=()=>{if(!current())throw new ApiError('Workspace access changed.',403);};
-  for(const [key,href] of [['boardRichStyle','./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15'],['boardAttachmentStyle','./board/collaboration/ui/board-update-attachments.css?v=cp-board-updates-02b-polish-03-cp-board-sharing-13']]){
+  for(const [key,href] of [['boardRichStyle','./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16'],['boardAttachmentStyle','./board/collaboration/ui/board-update-attachments.css?v=cp-board-updates-02b-polish-03-cp-board-sharing-13']]){
    if(document.head.querySelector(key==='boardRichStyle'?'link[data-board-rich-style]':'link[data-board-attachment-style]'))continue;
    const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.dataset[key]='true';stylesheet.href=new URL(href,import.meta.url).href;document.head.append(stylesheet);
   }
@@ -14791,12 +14812,12 @@ function openWorkspaceUpdateFeed(){
    markAll:(filter,boardId,snapshot)=>{authorized();return feed.markFeedAllRead(db,workspaceId,actor,filter,boardId,snapshot);},
    subscribe:(boardId,desired)=>{authorized();return feed.setFeedSubscription(db,workspaceId,actor,boardId,desired);},
    actions:row=>feed.feedRowActions(db,auth,row,current,()=>auth.isSignedIn&&auth.userId===actor&&state.context?.user_id===actor&&state.context?.workspace_id===workspaceId&&!state.workspaceTransitionPending),
-   loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15'),
+   loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16'),
    schedules:client.boardScheduleMediaCallbacks(db,auth,workspaceId,actor,current,{
-    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15'),
+    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16'),
     prepareRichStyle:()=>{if(document.head.querySelector('link[data-board-rich-style]'))return;
      const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';
-     style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15',import.meta.url).href;document.head.append(style);}
+     style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16',import.meta.url).href;document.head.append(style);}
    })
   });
  }).catch(()=>{if(current())host.querySelector('.bu-scroll').textContent='The Update Feed could not be loaded. Close and retry.';});
@@ -14851,7 +14872,7 @@ async function exportItemUpdates(boardId,item){
 function prepareBoardRichStyle(){
  if(document.head.querySelector('link[data-board-rich-style]'))return;
  const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';
- style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15',import.meta.url).href;
+ style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16',import.meta.url).href;
  document.head.append(style);
 }
 /** The shell every updates panel shares: focus, Escape, route changes, closing.
@@ -14932,7 +14953,7 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false,widt
     import('./board/collaboration/board-updates-files.js'),
     import('./board/collaboration/board-update-attachments.js'),
     import('./board/collaboration/board-updates-social.js'),
-    import('./board/collaboration/board-update-mentions.js?v=cp-board-updates-11-cp-ws-teams-14-cp-board-file-viewer-15'),
+    import('./board/collaboration/board-update-mentions.js?v=cp-board-updates-11-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16'),
     import('./board/collaboration/board-update-management.js?v=cp-board-updates-11'),
     import('./board/collaboration/board-item-workspace.js'),
     import('./board/collaboration/board-update-scheduling.js')
@@ -15003,10 +15024,10 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false,widt
     },
     openUpdate:(board,id,update)=>{if(current()){close();location.hash=boardUpdateLinkHash(board,id,update);}},
     scheduling:scheduling.boardScheduleMediaCallbacks(db,auth,snapshot.workspaceId,snapshot.userId,current,{
-     boardId:snapshot.boardId,itemId,loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15'),
+     boardId:snapshot.boardId,itemId,loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16'),
      prepareRichStyle:()=>{if(document.head.querySelector('link[data-board-rich-style]'))return;
       const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';
-      style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15',import.meta.url).href;document.head.append(style);}
+      style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16',import.meta.url).href;document.head.append(style);}
     }),
     loadWorkspace:()=>current()?workspace.loadItemWorkspace(db,snapshot.boardId,itemId):Promise.reject(new ApiError('Board access changed.',403)),
     fileComments:{
@@ -15022,8 +15043,8 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false,widt
        return await comments.mutateRichFileComment(db,snapshot.boardId,itemId,fileId,request,action,data);
       }catch(error){if(selected.length&&!current()&&attachmentScope())try{await cleanupAttachments(request);}catch{/* Retain unconfirmed files rather than deleting registered attachments. */}throw error;}
      },
-     tools:{loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15'),prepareRichStyle:()=>{
-      if(document.head.querySelector('link[data-board-rich-style]'))return;const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15',import.meta.url).href;document.head.append(style);
+     tools:{loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16'),prepareRichStyle:()=>{
+      if(document.head.querySelector('link[data-board-rich-style]'))return;const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16',import.meta.url).href;document.head.append(style);
      },findMentions:query=>canEdit()?mentions.findBoardMentionPeople(db,snapshot.boardId,itemId,query):Promise.reject(new ApiError('Board edit access changed.',403)),selectAttachments:chosen=>fileStorage.selectBoardUpdateFiles(chosen)},
      cleanup:cleanupAttachments,
      link:id=>location.origin+location.pathname+boardUpdateLinkHash(snapshot.boardId,itemId,id),
@@ -15136,7 +15157,7 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false,widt
      setTimeout(()=>URL.revokeObjectURL(url),1000);
     },
     prepareRichStyle:prepareBoardRichStyle,
-    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15'),
+    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16'),
     postRich:async draft=>{
      if(!canEdit()||await db.allowed(snapshot.boardId,'edit')!==true||!canEdit())throw new ApiError('Board edit access changed.',403);
      return rich.postBoardUpdateRich(db,snapshot.boardId,itemId,draft);
@@ -15218,7 +15239,7 @@ function openBoardDiscussionPanel(target=null){
     selectAttachments:()=>[],cleanupAttachments:async()=>{},prepareAttachmentStyle:()=>{},
     postFiles:async()=>{throw new ApiError('Files are not available in Board Discussion.',400);},downloadAttachment:async()=>{},
     prepareRichStyle:prepareBoardRichStyle,
-    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15')
+    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16')
    });
   }catch(error){
    const missing=error?.code==='PGRST202'||error?.status===404;
@@ -16176,7 +16197,7 @@ function openBoardFileViewer(itemId,fileId,{panel=null}={}){
   try{
    const [react,updateFiles,fileStorage,comments,mentions]=await Promise.all([prepareBoardInlineReact(),
     import('./board/collaboration/board-updates-files.js'),import('./board/collaboration/board-update-attachments.js'),
-    import('./board/collaboration/board-file-comments.js'),import('./board/collaboration/board-update-mentions.js?v=cp-board-updates-11-cp-ws-teams-14-cp-board-file-viewer-15')]);
+    import('./board/collaboration/board-file-comments.js'),import('./board/collaboration/board-update-mentions.js?v=cp-board-updates-11-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16')]);
    if(!current())return;
    if(typeof react?.mountBoardFileViewerReact!=='function')throw Error('Viewer unavailable');
    unmount=react.mountBoardFileViewerReact(host,{
@@ -16187,7 +16208,7 @@ function openBoardFileViewer(itemId,fileId,{panel=null}={}){
     remove:file=>removeRowFile(itemId,file),
     describe:async(file,text)=>{const saved=await setColumnFileNote(db,snapshot.boardId,file,text);columnFileDetails.delete(itemId);return saved;},
     comments:columnFileComments({files:updateFiles,fileStorage,comments},snapshot,current),
-    tools:{loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15'),
+    tools:{loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16'),
      prepareRichStyle:prepareBoardRichStyle,selectAttachments:chosen=>fileStorage.selectBoardUpdateFiles(chosen)},
     loadDirectory:()=>mentions.loadBoardMentionDirectory(db,snapshot.boardId,itemId),
     loadAvatar:(path,userId)=>profileAvatarClient.signedUrl(path,userId),
@@ -16259,6 +16280,148 @@ document.addEventListener('scroll',event=>{if(columnFileCard&&!columnFileCard.ho
 document.addEventListener('pointerdown',event=>{if(columnFileCard&&!columnFileCard.host.contains(event.target))closeColumnFileCard();},true);
 document.addEventListener('keydown',event=>{if(event.key==='Escape')closeColumnFileCard();},true);
 window.addEventListener('hashchange',closeColumnFileCard);
+// ---------------------------------------------------------------------------
+// CP-BOARD-COLUMN-TYPES-16: Formula, Connect boards and Doc columns. Formulas
+// are worked out here from the loaded row; links and documents are read and
+// saved through signed calls.
+// ---------------------------------------------------------------------------
+/** The columns a formula can name, with the titles the board shows now. */
+function boardFormulaColumns(){
+ const detail=state.board,columns=genericBoardColumns(detail,{primaryTitle:rowsItemLabel(),columnLabels:{},
+  minimal:isItemOnlyBoard(detail,state.boardUi),hiddenVirtual:state.boardUi?.hiddenVirtual});
+ return formulaColumns(detail,columns).filter(c=>!c.itemId);
+}
+function openFormulaEditor(key,create=null){
+ const snapshot=inlineColumnSnapshot(),column=key?cellColumn(state.board,key):null;
+ if(!snapshot||key&&(column?.data_type!=='formula'||!state.boardManage))return;
+ const columns=boardFormulaColumns().filter(c=>c.ref!==column?.id),here=()=>state.boardId===snapshot.boardId&&state.view==='board';
+ openFormulaDialog(document,{text:column?showFormula(column.config,columns):'',columns,submitLabel:create?'Add column':'Save',
+  preview:text=>{
+   const stored=storeFormula(text,columns),draft={id:column?.id||'new',data_type:'formula',config:{...(column?.config||{}),...stored}};
+   const order=new Map((state.board?.groups||[]).map((group,at)=>[group.id,at]));
+   return (state.board?.items||[]).filter(item=>!item.archived_at).sort((a,b)=>(order.get(a.group_id)??0)-(order.get(b.group_id)??0)||(a.position??0)-(b.position??0)).slice(0,3).map(item=>{
+    const value=formulaValue(state.board,item,draft);
+    return {title:item.title||'Untitled',text:value?.error||visibleValue(value,'formula',draft.config).replace(/^—$/,''),error:!!value?.error};});
+  },
+  onSubmit:async text=>{
+   if(!here())throw new ApiError('The board changed. Open it again.',409);
+   const stored=storeFormula(text,columns);
+   if(create)await create(stored);
+   else await saveEssentialColumnConfig({snapshot,key,column,config:{...column.config,...stored}});
+  }});
+}
+// ---- Connect boards -------------------------------------------------------
+let connectedRead=null;
+/** Reads the links of the open board: once per version of the board, and again after a minute. */
+async function syncConnectedRows(){
+ const detail=state.board,boardId=detail?.board?.id;
+ if(!boardId||state.view!=='board'||state.tab!=='items'||!usesTeamBoardDesign(detail.board,state.tab)||!detail.columns?.some(c=>c.data_type==='connect'))return;
+ const scope=[auth.userId,state.context?.workspace_id,boardId].join('|'),version=scope+'|'+detail.board.updated_at;
+ if(connectedRead?.version===version&&Date.now()-connectedRead.at<60000)return;
+ connectedRead={version,at:Date.now()};
+ try{keepConnectedRows(await loadConnected(db,boardId),scope);}catch{if(connectedRead?.version===version)connectedRead=null;/* The cells keep what they show. */}
+}
+const connectedText=data=>data?JSON.stringify([[...data.columns],[...data.cells]]):'';
+function keepConnectedRows(data,scope){
+ const boardId=state.board?.board?.id;
+ if(scope!==[auth.userId,state.context?.workspace_id,boardId].join('|'))return;
+ const changed=connectedText(connectedOf(boardId))!==connectedText(data);
+ setConnected(boardId,data);
+ if(!changed)return;
+ // Redraw the cells in place, so an open list stays where it is, then whatever depends on them.
+ for(const column of state.board.columns.filter(c=>c.data_type==='connect'))for(const row of root.querySelectorAll('tr[data-bulk-row]')){
+  const cell=row.querySelector('[data-ct-connect="'+CSS.escape(column.id)+'"]');
+  if(cell)cell.outerHTML=connectCellMarkup(linkedRows(state.board,row.dataset.bulkRow,column.id),column.id);
+  repaintFormulaCells(row.dataset.bulkRow);
+ }
+ if(!root.querySelector('.mb144-popup'))deferVisibleBoardContent();
+}
+const connectScope=()=>[auth.userId,state.context?.workspace_id,state.board?.board?.id].join('|');
+function openConnectSetup(key,create=null){
+ const boardId=state.board?.board?.id,column=key?cellColumn(state.board,key):null,scope=connectScope();
+ if(!boardId||key&&column?.data_type!=='connect')return;
+ openConnectBoardsDialog(document,{selected:(column&&connectedOf(boardId)?.columns.get(column.id)||[]).filter(b=>b.name!==null).map(b=>b.id),
+  submitLabel:create?'Add column':'Save',load:()=>listConnectBoards(db,boardId),
+  onSubmit:async ids=>{
+   if(connectScope()!==scope)throw new ApiError('The board changed. Open it again.',409);
+   const connect=async columnId=>{
+    const data=await setConnectedBoards(db,boardId,columnId,ids);
+    // Those boards have a new column; a copy read before this does not show it.
+    for(const id of ids)db.invalidateBoardCache(id,{invalidateContext:false});
+    return data;
+   };
+   if(create)return create({},connect);
+   keepConnectedRows(await connect(column.id),scope);
+   updatesToast('Connected boards saved');
+  }});
+}
+function openConnectCell(itemId,key,trigger){
+ const boardId=state.board.board.id,columnId=key.slice(4),scope=connectScope();
+ openConnectPicker(trigger,{rows:linkedRows(state.board,itemId,columnId),boards:connectedOf(boardId)?.columns.get(columnId)||[],
+  search:query=>listConnectRows(db,boardId,columnId,query),onSetup:()=>openConnectSetup(key),onOpen:openConnectedRow,
+  onChange:async ids=>{
+   const data=await setConnectedRows(db,boardId,itemId,columnId,ids);keepConnectedRows(data,scope);
+   return data.cells.get(itemId+':'+columnId)||[];
+  }});
+}
+function openConnectedRow(row){location.hash=boardItemLinkHash(row.boardId,row.id);}
+root.addEventListener('click',event=>{
+ // People who cannot edit open a linked row or a document straight from its cell.
+ const doc=event.target.closest?.('.board-table-custom .ct-doc[data-ct-doc]'),row=doc?.closest('tr[data-bulk-row]')?.dataset.bulkRow;
+ if(row&&!doc.closest('[data-action="inline-cell-start"]')){event.preventDefault();event.stopImmediatePropagation();openBoardDoc(row,'col:'+doc.dataset.ctDoc);return;}
+ const link=event.target.closest?.('.board-table-custom .ct-link[data-ct-row]');
+ if(!link||link.closest('[data-action="inline-cell-start"]'))return;
+ event.preventDefault();event.stopImmediatePropagation();openConnectedRow({id:link.dataset.ctRow,boardId:link.dataset.ctBoard});
+},true);
+// ---- Doc ------------------------------------------------------------------
+function openBoardDoc(itemId,key){
+ const item=ordinaryUpdatesItem(itemId),column=cellColumn(state.board,key);
+ if(!item||column?.data_type!=='doc')return false;
+ const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context.workspace_id},columnId=column.id;
+ // Leaving the page still saves, as long as the same person is signed in.
+ const mine=()=>auth.isSignedIn&&auth.userId===snapshot.userId&&state.context?.workspace_id===snapshot.workspaceId;
+ const images=new BoardDocImages(auth,snapshot.boardId,itemId,{current:mine});
+ const shown=(value)=>{
+  if(state.board?.board?.id!==snapshot.boardId)return;
+  const now=currentEssentialValue(itemId,key),same=JSON.stringify(now)===JSON.stringify(value);
+  const cell={boardId:snapshot.boardId,itemId,key,expected:now,userId:snapshot.userId,workspaceId:snapshot.workspaceId,route:routeSerial};
+  // A background refresh may know the title already while the board behind this window still shows the old one.
+  if(!same)projectConfirmedInlineValue(cell,value);
+  repaintInlineCell(cell);
+  if(!same){inlineReconcileScope=cell;refreshInlineBoardWhenIdle(cell);}
+ };
+ let unmount=null,opening=false;
+ const {overlay,host,current,close}=openBoardUpdatesShell({
+  title:item.title||'Document',closeLabel:'Close document',loadingText:'Opening document…',expanded:true,
+  allowed:()=>ordinaryUpdatesItem(itemId),retry:()=>void mount(),closed:()=>{unmount?.();unmount=null;}
+ });
+ overlay.classList.add('bd-overlay');host.classList.add('bd');
+ async function mount(){
+  if(opening||!current())return;
+  opening=true;
+  try{
+   const react=await prepareBoardInlineReact();
+   if(!current())return;
+   if(typeof react?.mountBoardDocReact!=='function')throw Error('Editor unavailable');
+   unmount=react.mountBoardDocReact(host,{
+    boardName:state.board.board.name||'Board',itemTitle:item.title||'Untitled',columnName:column.name||'Doc',
+    load:async()=>{const r=await loadBoardDoc(db,snapshot.boardId,itemId,columnId);if(r.doc)shown({doc:r.doc.id,title:r.doc.title});return r;},
+    save:async value=>{
+     if(!mine())throw new ApiError('Your session changed. Sign in again.',403);
+     const r=await saveBoardDoc(db,snapshot.boardId,itemId,columnId,value);shown({doc:value.id,title:r.title});return r;
+    },
+    remove:async id=>{const paths=await removeBoardDoc(db,snapshot.boardId,itemId,columnId,id);shown(null);void images.remove(paths).catch(()=>{/* Unused images can stay. */});},
+    uploadImage:(imageKey,file)=>images.upload(columnId,imageKey,file),readImage:path=>images.read(path),
+    tools:{loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16'),prepareRichStyle:prepareBoardRichStyle},
+    current,close,toast:updatesToast
+   });
+  }catch{
+   if(current())host.querySelector('.bu-scroll').innerHTML='<div class="bu-state" role="status"><h3>The document could not be opened</h3><p>Check the connection and try again.</p><button class="bu-secondary" type="button" data-bu-retry>Try again</button></div>';
+  }finally{opening=false;}
+ }
+ void mount();
+ return true;
+}
 function queueEssentialCell({itemId,key,column,value}){
  const item=state.board?.items?.find(x=>x.id===itemId);
  if(!item||item.archived_at||!auth.isSignedIn||state.workspaceTransitionPending)
@@ -16294,9 +16457,11 @@ function hydrateEssentialAvatars(node){
  * reloads and the picker re-opens on the fresh cell, so the next pick compares
  * against the value just stored. */
 function openEssentialCellPicker(itemId,key,trigger,extra={}){
+ // A document can always be opened; its own check decides who can write in it.
+ if(key?.startsWith('col:')&&cellColumn(state.board,key)?.data_type==='doc'){openBoardDoc(itemId,key);return true;}
  if(columnEditDenied(key)){toast('You do not have permission to edit this column.',true);return true;}
  const col=cellColumn(state.board,key);
- if(!['status','people','date','dropdown','timeline','files'].includes(col?.data_type)||col.virtual||!key?.startsWith('col:'))return false;
+ if(!['status','people','date','dropdown','timeline','files','checkbox','connect','formula'].includes(col?.data_type)||col.virtual||!key?.startsWith('col:'))return false;
  if(!activeBoardLayout()||!canManuallyEditBoard(state.board?.board,state.edit))return false;
  const snapshot=inlineColumnSnapshot(),item=state.board.items?.find(x=>x.id===itemId);
  if(!item||item.archived_at||!snapshot||!trigger?.isConnected)return true;
@@ -16324,6 +16489,13 @@ function openEssentialCellPicker(itemId,key,trigger,extra={}){
   const fresh=cellColumn(state.board,key);
   if(fresh?.id===col.id)labelColumn=fresh;
  };
+ // One click checks or unchecks. Quick clicks each count, even before the first is saved.
+ if(col.data_type==='checkbox'){closeOpenPicker();saveCell(value!==true);return true;}
+ if(col.data_type==='connect'){openConnectCell(itemId,key,trigger);return true;}
+ if(col.data_type==='formula'){
+  if(canManage)openFormulaEditor(key);else toast('Only a board owner can change this formula.');
+  return true;
+ }
  if(col.data_type==='files'){
   openFilesPicker(trigger,{value,boardId:state.board.board.id,canEdit:true,
    onUpload:(picked,progress)=>uploadFilesToCell({itemId,key,column:col,picked,progress}),
@@ -16436,6 +16608,8 @@ async function changeBoardColumnType(key,type){
  await loadBoard(snapshot.boardId,'items');
  const label=BOARD_STANDARD_COLUMN_CATALOG.find(entry=>entry.type===selection.type)?.label||selection.type;
  toast(target.name+' is now a '+label+' column.');
+ if(type==='formula')openFormulaEditor(key);
+ else if(type==='connect')openConnectSetup(key);
 }
 /** Signed save for an Essential column's own configuration.
  * The database re-normalizes the config, so this sends the picker's draft as-is. */
@@ -16453,16 +16627,26 @@ async function saveEssentialColumnConfig({snapshot,key,column,config}){
   name:target.name,type:target.data_type,config,visible:target.visible!==false},
   {verifiedManagerPreflight:true});
  await loadBoard(snapshot.boardId,'items');
+ // The panel stays open: its next change is compared with what was just saved.
+ column.config=cellColumn(state.board,key)?.config||config;
 }
+/** A copy, so a board read meanwhile does not change what the open panel is compared with. */
+function settingsColumn(key){const column=cellColumn(state.board,key);return column?{...column}:null;}
 /** Opens the Essential column's own settings panel from its header menu. */
 function openEssentialColumnSettings(key,trigger){
  const snapshot=inlineColumnSnapshot();
- const column=cellColumn(state.board,key);
+ const column=settingsColumn(key);
  if(!snapshot||!column||!trigger)return;
  const canManage=state.boardManage&&BOARD_STRUCTURE_ADMIN_ENABLED&&column.system_key==null;
  const onApply=config=>saveEssentialColumnConfig({snapshot,key,column,config});
+ // A Numbers or Formula panel stays open while its changes are saved one by one.
+ const findTrigger=()=>columnMenuAnchor(key),keepOpen=async config=>{try{await onApply(config);}finally{resumeNumberSettings();}};
  if(column.data_type==='number'){
-  openNumberSettings(trigger,{column,canManage,onApply});
+  openNumberSettings(trigger,{column,findTrigger,canManage,onApply:keepOpen});
+  return;
+ }
+ if(column.data_type==='formula'){
+  openNumberSettings(trigger,{column,findTrigger,canManage,onApply:config=>keepOpen({...column.config,...config})});
   return;
  }
  const options={column,value:null,canManage,settings:true,
@@ -16477,7 +16661,7 @@ function openEssentialColumnSettings(key,trigger){
  * config so unrelated settings on the column are preserved. */
 function openBoardColumnValidation(key,trigger){
  const snapshot=inlineColumnSnapshot();
- const column=cellColumn(state.board,key);
+ const column=settingsColumn(key);
  if(!snapshot||!column||!trigger)return;
  openColumnValidation(trigger,{column,
   canManage:state.boardManage&&BOARD_STRUCTURE_ADMIN_ENABLED&&column.system_key==null,
@@ -16487,7 +16671,7 @@ function openBoardColumnValidation(key,trigger){
 /** "Customize Timeline column" from the column menu. */
 function openBoardTimelineSettings(key,trigger){
  const snapshot=inlineColumnSnapshot();
- const column=cellColumn(state.board,key);
+ const column=settingsColumn(key);
  if(!snapshot||!column||!trigger)return;
  const numberColumns=(state.board?.columns||[])
   .filter(col=>col.data_type==='number'&&col.visible!==false)
@@ -16610,13 +16794,15 @@ async function contextualColumnDelete(key){
  * Choosing a type creates the column at once with Monday's defaults. */
 let boardQuickPicker=null,boardQuickPickerTrigger=null,boardQuickPickerAfterKey=null;
 const BOARD_PICKER_ESSENTIALS=['status','dropdown','text','date','people','number'];
-const BOARD_PICKER_SUPER_USEFUL=['files','timeline','checkbox','long_text','email','url','phone','rating','percentage'];
+const BOARD_PICKER_SUPER_USEFUL=['files','timeline','doc','checkbox','connect','formula'];
+/** In "More columns"; a search in the picker finds them too. */
+const BOARD_PICKER_MORE=['long_text','email','url','phone','rating','percentage'];
 const BOARD_TYPE_TILES={
- status:['#00c875','align-left'],dropdown:['#00c875','circle-chevron-down'],text:['#fdab3d','type'],
- date:['#a25ddc','calendar'],people:['#579bfc','user-round'],number:['#fdab3d','hash'],
+ status:['#00c875','align-left'],dropdown:['#00c875','circle-chevron-down'],text:['#ffcb00','type'],
+ date:['#a25ddc','calendar'],people:['#66ccff','user-round'],number:['#ffcb00','hash'],
  timeline:['#a25ddc','align-left'],checkbox:['#fdab3d','square-check'],long_text:['#fdab3d','file-text'],
  email:['#579bfc','at-sign'],url:['#e2445c','link'],phone:['#579bfc','phone'],rating:['#fdab3d','star'],
- percentage:['#fdab3d','hash'],files:['#e2445c','file']};
+ percentage:['#fdab3d','hash'],files:['#ff7575','file'],doc:['#ff7575','file-text'],connect:['#ff7575','git-merge'],formula:['#4eccc6','sigma']};
 function closeBoardQuickColumnPicker({restoreFocus=false}={}){
  const previous=boardQuickPickerTrigger;
  boardQuickPicker?.remove();
@@ -16648,8 +16834,8 @@ function openBoardQuickColumnPicker(trigger){
  closeBoardQuickColumnPicker();
  const catalog=BOARD_STANDARD_COLUMN_CATALOG;
  const pick=types=>types.map(type=>catalog.find(entry=>entry.type===type)).filter(Boolean);
- const tileGroup=(title,entries)=>entries.length?
-  '<section class="board-quick-type-section" data-board-quick-group><h4>'+e(title)+'</h4>'+
+ const tileGroup=(title,entries,more=false)=>entries.length?
+  '<section class="board-quick-type-section'+(more?' is-more" data-board-quick-more hidden':'"')+' data-board-quick-group><h4>'+e(title)+'</h4>'+
   '<div class="board-quick-type-grid">'+entries.map(boardQuickTypeTile).join('')+'</div></section>':'';
  const picker=document.createElement('section');
  picker.className='board-quick-column-picker mb144-column-picker';picker.setAttribute('role','dialog');
@@ -16664,6 +16850,7 @@ function openBoardQuickColumnPicker(trigger){
   '<div class="board-quick-picker-list">'+
    tileGroup('Essentials',pick(BOARD_PICKER_ESSENTIALS))+
    tileGroup('Super useful',pick(BOARD_PICKER_SUPER_USEFUL))+
+   tileGroup('More columns',pick(BOARD_PICKER_MORE),true)+
    '<p class="mb144-empty" data-board-picker-none hidden>No column types match this search.</p>'+
   '</div><button type="button" class="board-quick-picker-more" data-board-picker-more>More columns</button>';
  (trigger.closest('.aps-board-shell')||root).append(picker);
@@ -16682,6 +16869,7 @@ function openBoardQuickColumnPicker(trigger){
     tile.hidden=!terms.every(word=>(tile.dataset.boardTypeSearch||'').includes(word));
     if(!tile.hidden)visible++;
    }
+   if(group.hasAttribute('data-board-quick-more')&&!terms.length)visible=0;
    group.hidden=visible===0;total+=visible;
   }
   picker.querySelector('[data-board-picker-none]').hidden=total>0;
@@ -16741,10 +16929,19 @@ function newEssentialColumnConfig(type){
  if(type==='status')return newStatusConfig();
  if(type==='dropdown')return {options:[],limit_one:false};
  if(type==='date')return {include_time:false,first_day:'monday'};
- if(type==='files')return {};
+ if(type==='files'||type==='doc'||type==='connect')return {};
+ if(type==='formula')return {formula:'',refs:{}};
  return null;
 }
+/** A formula needs its text and a connection its boards, so those are asked first and no empty column is left behind. */
 async function createBoardQuickColumn(type){
+ const afterKey=boardQuickPickerAfterKey;
+ const create=(config,finish)=>{boardQuickPickerAfterKey=afterKey;return writeBoardQuickColumn(type,config,finish).finally(()=>{boardQuickPickerAfterKey=null;});};
+ if(type==='formula')return openFormulaEditor(null,create);
+ if(type==='connect')return openConnectSetup(null,create);
+ return create();
+}
+async function writeBoardQuickColumn(type,givenConfig=null,finish=null){
  if(type!=='priority_preset'&&!BOARD_STANDARD_COLUMN_CATALOG.some(x=>x.type===type))return;
  const snapshot=inlineColumnSnapshot();
  if(!snapshot||!canAddBoardColumns()||!BOARD_STRUCTURE_ADMIN_ENABLED||
@@ -16755,11 +16952,13 @@ async function createBoardQuickColumn(type){
  const name=nextBoardColumnName(type==='long_text'?'Long text':label,detail.columns||[]);
  const selection=resolveColumnTypeSelection(type,'');
  // A preset (Priority) keeps its own labels; other types start from defaults.
- const config=selection.preset?parseChoiceConfig(selection.type,selection.options):
+ const config=givenConfig||(selection.preset?parseChoiceConfig(selection.type,selection.options):null)||
   newEssentialColumnConfig(selection.type)||parseChoiceConfig(selection.type,selection.options);
  const receipt=await boardStructureClient.mutate(detail,{
   action:'create',name,type:selection.type,config
- },{verifiedManagerPreflight:true});
+ },{verifiedManagerPreflight:true}).catch(error=>{throw ['doc','connect','formula'].includes(type)&&callMissing(error)?needsUpdate():error;});
+ let problem=null;
+ if(finish)try{await finish(receipt.column_id);}catch(error){problem=error;}
  if(state.boardId!==snapshot.boardId||state.context?.user_id!==snapshot.userId||
     state.context?.workspace_id!==snapshot.workspaceId)return;
  await reloadBoardAfterColumnWrite(snapshot.boardId);
@@ -16774,6 +16973,7 @@ async function createBoardQuickColumn(type){
   }))render();
   revealNewBoardColumn(created);
  }
+ if(problem)throw problem;
 }
 /** CP-BOARD-ROWS-01: a column write is followed by realtime broadcasts and a
  * sync of the same board. Those can supersede this read; the board then shows
@@ -17301,7 +17501,7 @@ async function action(name,button){
       state.ws02dB3HandoffPending=true;
       await auth.signOut({scope:'local'});
     }
-    clearOrderIntake();paseoReadRunId++;state.paseoManagement=null;    state.row01Busy=false;state.row01Result=null;inlineSaves.clear();state.inlineCell=null;inlineCellView?.dispose?.();inlineCellView=null;state.inlineCellBusy=false;if(!isB3LocalRevoke&&!isTl03LocalRevoke&&!isB3RlsHandoff)await auth.signOut({scope:'local'});ttWorkNoteDraft.clear();clearTimeTrackerGpsDiagnostics();timeTrackerPendingRecovery.clear(state.ttClockPending||timeTrackerClockScope());state.ttClockPending=null;stopTimeTrackerClock();state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttOverviewFilters={search:'',location:'all',department:'all',status:'all',sort:'newest'};state.ttLogFilters={...TT_LOG_INITIAL_FILTERS};state.ttReportPeriod='all';state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtExpandedRequestIds=[];state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.ttGeofenceRunId++;state.ttGeofence=null;state.ttGeofenceDraft={};state.ttGeofenceAssignDraft={};state.ttGeofenceBusy=false;state.ttGeofenceError='';state.ttGeofenceSuccess='';boardCacheChannel.stop();db.invalidateBoardCache();state.tradeLinkActivity=null;state.tradeLinkActivityError='';state.tradeLinkActivityBusy=false;state.tradeLinkAnalytics=null;state.tradeLinkAnalyticsError='';state.tradeLinkAnalyticsRunId++;state.tradeLinkAnalyticsBusy=false;state.tl03ReadRunId++;state.tl03ReadBusy=false;state.tl03ReadResult=null;state.context=null;state.ws01B2RunId++;state.ws01B2Busy=false;state.ws01B2Result=null;state.ws02dB3RunId++;state.ws02dB3Busy=false;state.ws02dB3Report=null;state.ws02dB3HttpsRunId++;state.ws02dB3HttpsBusy=false;state.ws02dB3HttpsReport=null;state.ws02dB3RlsRunId++;state.ws02dB3RlsBusy=false;state.ws02dB3RlsReport=null;state.ws02dB3RevokeArmed=false;state.ws02dB3RevokedReport=revoked;state.b2QaRunId++;state.b2QaBusy=false;state.b2QaReport=null;state.b4QaRunId++;state.b4QaBusy=false;state.b4QaReport=null;state.phaseBDenialRunId++;state.phaseBDenialBusy=false;state.phaseBDenialReport=null;state.roleVerified=false;state.adminVerified=false;state.roleData=null;state.userRoleData=null;state.systemAdminData=null;state.systemAdminError='';state.boards=[];state.board=null;state.securityResult=null;state.securityProgress=[];state.securityWriteResult=null;state.ci07Result=null;state.ci07RunId++;state.ci07Busy=false;state.sec14Result=null;state.sec14RunId++;state.sec14Busy=false;state.sec14DenialResult=null;state.sec14DenialRunId++;state.sec14DenialBusy=false;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.frtSecurityResult=null;state.sec07Result=null;state.sec09Result=null;state.sec09RunId++;state.sec10Result=null;state.sec10RunId++;state.effectiveAccessResult=null;state.effectiveAccessRunId++;state.effectiveAccessBusy=false;location.hash='#/login';state.tl03RevokeArmed=false;state.tl03RevokedReport=isTl03LocalRevoke?state.tl03RevokedReport:null;renderLogin();toast(isB3RlsHandoff?'Local sign-out complete. Sign in as another existing user in another workspace; then click B3 Step 2 without refreshing.':
+    clearOrderIntake();paseoReadRunId++;state.paseoManagement=null;    state.row01Busy=false;state.row01Result=null;inlineSaves.clear();clearConnected();state.inlineCell=null;inlineCellView?.dispose?.();inlineCellView=null;state.inlineCellBusy=false;if(!isB3LocalRevoke&&!isTl03LocalRevoke&&!isB3RlsHandoff)await auth.signOut({scope:'local'});ttWorkNoteDraft.clear();clearTimeTrackerGpsDiagnostics();timeTrackerPendingRecovery.clear(state.ttClockPending||timeTrackerClockScope());state.ttClockPending=null;stopTimeTrackerClock();state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttOverviewFilters={search:'',location:'all',department:'all',status:'all',sort:'newest'};state.ttLogFilters={...TT_LOG_INITIAL_FILTERS};state.ttReportPeriod='all';state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtExpandedRequestIds=[];state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.ttGeofenceRunId++;state.ttGeofence=null;state.ttGeofenceDraft={};state.ttGeofenceAssignDraft={};state.ttGeofenceBusy=false;state.ttGeofenceError='';state.ttGeofenceSuccess='';boardCacheChannel.stop();db.invalidateBoardCache();state.tradeLinkActivity=null;state.tradeLinkActivityError='';state.tradeLinkActivityBusy=false;state.tradeLinkAnalytics=null;state.tradeLinkAnalyticsError='';state.tradeLinkAnalyticsRunId++;state.tradeLinkAnalyticsBusy=false;state.tl03ReadRunId++;state.tl03ReadBusy=false;state.tl03ReadResult=null;state.context=null;state.ws01B2RunId++;state.ws01B2Busy=false;state.ws01B2Result=null;state.ws02dB3RunId++;state.ws02dB3Busy=false;state.ws02dB3Report=null;state.ws02dB3HttpsRunId++;state.ws02dB3HttpsBusy=false;state.ws02dB3HttpsReport=null;state.ws02dB3RlsRunId++;state.ws02dB3RlsBusy=false;state.ws02dB3RlsReport=null;state.ws02dB3RevokeArmed=false;state.ws02dB3RevokedReport=revoked;state.b2QaRunId++;state.b2QaBusy=false;state.b2QaReport=null;state.b4QaRunId++;state.b4QaBusy=false;state.b4QaReport=null;state.phaseBDenialRunId++;state.phaseBDenialBusy=false;state.phaseBDenialReport=null;state.roleVerified=false;state.adminVerified=false;state.roleData=null;state.userRoleData=null;state.systemAdminData=null;state.systemAdminError='';state.boards=[];state.board=null;state.securityResult=null;state.securityProgress=[];state.securityWriteResult=null;state.ci07Result=null;state.ci07RunId++;state.ci07Busy=false;state.sec14Result=null;state.sec14RunId++;state.sec14Busy=false;state.sec14DenialResult=null;state.sec14DenialRunId++;state.sec14DenialBusy=false;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.frtSecurityResult=null;state.sec07Result=null;state.sec09Result=null;state.sec09RunId++;state.sec10Result=null;state.sec10RunId++;state.effectiveAccessResult=null;state.effectiveAccessRunId++;state.effectiveAccessBusy=false;location.hash='#/login';state.tl03RevokeArmed=false;state.tl03RevokedReport=isTl03LocalRevoke?state.tl03RevokedReport:null;renderLogin();toast(isB3RlsHandoff?'Local sign-out complete. Sign in as another existing user in another workspace; then click B3 Step 2 without refreshing.':
      isTl03LocalRevoke?'Signed out of this session only. TradeLink revocation: '+(state.tl03RevokedReport?.status||'BLOCKED')+'.':
      isB3LocalRevoke?'Signed out of this session only. B3 revocation: '+(revoked?.status||'BLOCKED')+'.':isMobileSwitch?'Sign in to the existing account to continue.':'Signed out successfully.');break;}
  case 'teams-open':
@@ -19562,21 +19762,23 @@ async function action(name,button){
  }
  case 'column-access-edit':
  case 'column-access-view':{
-  const key=button.dataset.key,anchor=boardColumnMenuTrigger,mode=name==='column-access-edit'?'edit':'view';closeBoardColumnContext();
+  const key=button.dataset.key,anchor=columnMenuAnchor(button.dataset.key),mode=name==='column-access-edit'?'edit':'view';closeBoardColumnContext();
   if(cellColumn(state.board,key)?.data_type==='status'){if(mode==='edit')await openStatusPolicy(key,'status-edit-restrict',anchor);else await openStatusViewPolicy(key,'toggle',anchor);}
   else await openGenericColumnAccess(key,mode,'toggle',anchor);
   break;
  }
- case 'column-status-configure':{const key=button.dataset.key,anchor=boardColumnMenuTrigger;closeBoardColumnContext();openBoardStatusSettings(key,anchor);break;}
- case 'column-status-required':{const key=button.dataset.key,anchor=boardColumnMenuTrigger;closeBoardColumnContext();await openStatusPolicy(key,'status-required',anchor);break;}
- case 'column-status-notifications':{const key=button.dataset.key,anchor=boardColumnMenuTrigger;closeBoardColumnContext();await openStatusPolicy(key,'status-provider:catalog',anchor);break;}
+ case 'column-status-configure':{const key=button.dataset.key,anchor=columnMenuAnchor(button.dataset.key);closeBoardColumnContext();openBoardStatusSettings(key,anchor);break;}
+ case 'column-status-required':{const key=button.dataset.key,anchor=columnMenuAnchor(button.dataset.key);closeBoardColumnContext();await openStatusPolicy(key,'status-required',anchor);break;}
+ case 'column-status-notifications':{const key=button.dataset.key,anchor=columnMenuAnchor(button.dataset.key);closeBoardColumnContext();await openStatusPolicy(key,'status-provider:catalog',anchor);break;}
  case 'column-status-template':{const key=button.dataset.key;closeBoardColumnContext();await openStatusColumnOperation(key,'status-template-save');break;}
  case 'column-summary-toggle':{const key=button.dataset.key;closeBoardColumnContext();toggleColumnSummary(key);break;}
- case 'board-column-essential-settings':{const key=button.dataset.key;const anchor=boardColumnMenuTrigger;
+ case 'board-column-essential-settings':{const key=button.dataset.key;const anchor=columnMenuAnchor(button.dataset.key);
   closeBoardColumnContext();openEssentialColumnSettings(key,anchor);break;}
- case 'board-column-timeline-settings':{const key=button.dataset.key;const anchor=boardColumnMenuTrigger;
+ case 'board-column-formula':closeBoardColumnContext();openFormulaEditor(button.dataset.key);break;
+ case 'board-column-connect':closeBoardColumnContext();openConnectSetup(button.dataset.key);break;
+ case 'board-column-timeline-settings':{const key=button.dataset.key;const anchor=columnMenuAnchor(button.dataset.key);
   closeBoardColumnContext();openBoardTimelineSettings(key,anchor);break;}
- case 'board-column-validation':{const key=button.dataset.key;const anchor=boardColumnMenuTrigger;
+ case 'board-column-validation':{const key=button.dataset.key;const anchor=columnMenuAnchor(button.dataset.key);
   closeBoardColumnContext();openBoardColumnValidation(key,anchor);break;}
  case 'team-item-id-copy':{
   if(!usesTeamBoardDesign(state.board?.board,state.tab)||!teamGroupScope().current())break;
@@ -23321,10 +23523,17 @@ async function openStatusColumnOperation(key,action){
   disableOnConflict:true,recoveryAction:()=>loadBoard(snapshot.boardId,'items')});
 }
 
-let boardColumnMenuNode=null,boardColumnMenuTrigger=null,boardColumnMenuCleanup=null;
+let boardColumnMenuNode=null,boardColumnMenuTrigger=null,boardColumnMenuCleanup=null,boardColumnMenuLast=null;
+/** Where a settings panel opens. The menu closes itself on a click before the click reaches the
+ * action, so the button it belonged to is remembered; after a redraw the column's own button is used. */
+function columnMenuAnchor(key){
+ const button=boardColumnMenuTrigger||boardColumnMenuLast,own='th[data-column-key="'+CSS.escape(key||'')+'"]';
+ return button?.isConnected&&button.closest(own)?button:root.querySelector(own+' [data-action="board-column-context"]');
+}
 function closeBoardColumnContext({restoreFocus=false}={}){
  boardColumnMenuCleanup?.();boardColumnMenuCleanup=null;
  const trigger=boardColumnMenuTrigger;
+ if(trigger)boardColumnMenuLast=trigger;
  boardColumnMenuNode?.remove();
  boardColumnMenuNode=null;boardColumnMenuTrigger=null;
  if(trigger?.isConnected){
@@ -23359,12 +23568,14 @@ function openBoardColumnContext(trigger){
  const accessReady=signed&&flags.access_supported===true;
  const duplicateReady=signed&&flags.duplicate_supported===true;
  const essentialSettings={number:'Customize Numbers column',people:'Customize People column',
-  date:'Customize Date column',dropdown:'Customize Dropdown column'};
+  date:'Customize Date column',dropdown:'Customize Dropdown column',formula:'Customize Formula column'};
  const customized=!!editableCustom&&(!!essentialSettings[generated?.data_type]||generated?.data_type==='timeline');
  // Revision 145: the reference column menu: Settings, Duplicate, Add column to
  // the right, Change column type, Rename, Hide and Delete.
  const settings=[
   ...(editableCustom&&essentialSettings[generated?.data_type]?[['board-column-essential-settings',essentialSettings[generated.data_type]]]:[]),
+  ...(editableCustom&&generated?.data_type==='formula'?[['board-column-formula','Edit formula','sigma']]:[]),
+  ...(generated?.data_type==='connect'&&canManuallyEditBoard(state.board?.board,state.edit)&&!columnEditDenied(key)?[['board-column-connect','Connected boards','git-merge']]:[]),
   ...(editableCustom&&generated?.data_type==='timeline'?[['board-column-timeline-settings','Customize Timeline column']]:[]),
   ...(status?[['column-status-configure','Customize Status column','align-left']]:manageable&&key!=='record'&&!customized?[['board-column-manage','Column settings','settings']]:[]),
   ...(editableCustom&&teamDesign?[['team-column-description','Add column description','align-left']]:[]),
@@ -23379,14 +23590,14 @@ function openBoardColumnContext(trigger){
   ...(customized&&manageable&&!status?[['board-column-manage','Advanced column settings','sliders-horizontal']]:[]),
   ...(!teamDesign&&editableCustom?[['board-column-validation','Validation rules','list-checks']]:[]),
   ...(canResizeBoardColumns()?[['board-column-set-width','Set width','unfold-horizontal'],['board-column-reset-width','Reset width','rotate-ccw']]:[])];
- const types=[...BOARD_PICKER_ESSENTIALS,...BOARD_PICKER_SUPER_USEFUL]
+ const types=[...BOARD_PICKER_ESSENTIALS,...BOARD_PICKER_SUPER_USEFUL,...BOARD_PICKER_MORE]
   .map(type=>BOARD_STANDARD_COLUMN_CATALOG.find(entry=>entry.type===type)).filter(Boolean)
   .map(entry=>({type:entry.type,label:entry.type==='long_text'?'Long text':entry.label}));
  const node=document.createElement('div');
  node.className='board-header-context-menu';node.id='board-header-context-menu';
  node.setAttribute('role','menu');node.setAttribute('aria-label','Column options: '+name);
  node.innerHTML=renderColumnMenu({key,name,type:generated?.data_type||'',types,settings,extensions,
-  storedValues:customId?columnStoredValueCount(state.board,customId):0,
+  storedValues:customId?generated?.data_type==='connect'?boardValues(state.board).filter(v=>v.column_id===customId).length:columnStoredValueCount(state.board,customId):0,
   duplicateBlocked:dedicated&&!duplicateReady,duplicateTip:flags?.editing_restricted||flags?.view_restricted?'Remove column restrictions before duplicating.':'Signed column duplication is unavailable until the backend confirms eligibility.',
   statusConversion:status?STATUS_CONVERSION_TYPES:null,
   can:{duplicate:writable&&editableCustom&&!isItemId(generated),addRight:writable||canAddBoardColumns()&&BOARD_STRUCTURE_ADMIN_ENABLED&&canManuallyEditBoard(state.board?.board,state.edit),
@@ -25539,7 +25750,7 @@ window.addEventListener('keydown',event=>{
   if(state.ttOtModalOpen){state.ttOtModalOpen=false;render();}
 }});
 auth.onExpired=()=>{boardCacheChannel.stop();db.invalidateBoardCache();boardPreferences.clearMemory();ttWorkNoteDraft.clear();clearTimeTrackerGpsDiagnostics();mobileAccountChoices.clear();clearOrderIntake();mobileAccountEmail='';mobileClockRead=null;paseoReadRunId++;state.paseoManagement=null;timeTrackerPendingRecovery.clear(state.ttClockPending||timeTrackerClockScope());state.ttClockPending=null;globalSearchController?.close({restoreFocus:false});pendingGlobalSearchItem=null;pendingNativeSearchSelection=null;startupCriticalPath.clear();performanceProfileAbort?.abort();performanceProfileAbort=null;state.performanceBusy=false;state.performanceReport=null;invitationAcceptanceStatus='';// Keep an open invitation through session expiry so the user can sign in again.
- startupRecoveryActive=false;clearWs02dB3ForeignRlsFixture();state.ws02dB3RevokeArmed=false;closeWorkspacePanels();state.context=null;state.b4QaRunId++;state.b4QaBusy=false;state.b4QaReport=null;state.phaseBDenialRunId++;state.phaseBDenialBusy=false;state.phaseBDenialReport=null;state.frtSecurityResult=null;state.sec07Result=null;state.ws01B2RunId++;state.ws01B2Busy=false;state.ws01B2Result=null;state.ws02dB3RunId++;state.ws02dB3Busy=false;state.ws02dB3Report=null;state.ws02dB3HttpsRunId++;state.ws02dB3HttpsBusy=false;state.ws02dB3HttpsReport=null;state.ws02dB3RlsRunId++;state.ws02dB3RlsBusy=false;state.ws02dB3RlsReport=null;state.sec09Result=null;state.sec09RunId++;state.sec10Result=null;state.sec10RunId++;state.effectiveAccessResult=null;state.effectiveAccessRunId++;state.effectiveAccessBusy=false;state.ci07Result=null;state.ci07RunId++;state.ci07Busy=false;state.sec14Result=null;state.sec14RunId++;state.sec14Busy=false;state.sec14DenialResult=null;state.sec14DenialRunId++;state.sec14DenialBusy=false;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.roleVerified=false;state.adminVerified=false;state.roleData=null;state.userRoleData=null;state.systemAdminData=null;state.systemAdminError='';state.boards=[];platformSync.stop();stopTimeTrackerClock();state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttOverviewFilters={search:'',location:'all',department:'all',status:'all',sort:'newest'};state.ttLogFilters={...TT_LOG_INITIAL_FILTERS};state.ttReportPeriod='all';state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttLogSelectedIds=[];state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogAdminBusy=false;state.ttLogAdminError='';state.ttLogAdminSuccess='';state.ttOtExpandedRequestIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.ttGeofenceRunId++;state.ttGeofence=null;state.ttGeofenceDraft={};state.ttGeofenceAssignDraft={};state.ttGeofenceBusy=false;state.ttGeofenceError='';state.ttGeofenceSuccess='';state.inlineCell=null;inlineCellView?.dispose?.();inlineCellView=null;state.inlineCellBusy=false;inlineSaves.clear();clearBulkActivation();renderLogin('Session expired. Please sign in again.');};
+ startupRecoveryActive=false;clearWs02dB3ForeignRlsFixture();state.ws02dB3RevokeArmed=false;closeWorkspacePanels();state.context=null;state.b4QaRunId++;state.b4QaBusy=false;state.b4QaReport=null;state.phaseBDenialRunId++;state.phaseBDenialBusy=false;state.phaseBDenialReport=null;state.frtSecurityResult=null;state.sec07Result=null;state.ws01B2RunId++;state.ws01B2Busy=false;state.ws01B2Result=null;state.ws02dB3RunId++;state.ws02dB3Busy=false;state.ws02dB3Report=null;state.ws02dB3HttpsRunId++;state.ws02dB3HttpsBusy=false;state.ws02dB3HttpsReport=null;state.ws02dB3RlsRunId++;state.ws02dB3RlsBusy=false;state.ws02dB3RlsReport=null;state.sec09Result=null;state.sec09RunId++;state.sec10Result=null;state.sec10RunId++;state.effectiveAccessResult=null;state.effectiveAccessRunId++;state.effectiveAccessBusy=false;state.ci07Result=null;state.ci07RunId++;state.ci07Busy=false;state.sec14Result=null;state.sec14RunId++;state.sec14Busy=false;state.sec14DenialResult=null;state.sec14DenialRunId++;state.sec14DenialBusy=false;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.roleVerified=false;state.adminVerified=false;state.roleData=null;state.userRoleData=null;state.systemAdminData=null;state.systemAdminError='';state.boards=[];platformSync.stop();stopTimeTrackerClock();state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttOverviewFilters={search:'',location:'all',department:'all',status:'all',sort:'newest'};state.ttLogFilters={...TT_LOG_INITIAL_FILTERS};state.ttReportPeriod='all';state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttLogSelectedIds=[];state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogAdminBusy=false;state.ttLogAdminError='';state.ttLogAdminSuccess='';state.ttOtExpandedRequestIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.ttGeofenceRunId++;state.ttGeofence=null;state.ttGeofenceDraft={};state.ttGeofenceAssignDraft={};state.ttGeofenceBusy=false;state.ttGeofenceError='';state.ttGeofenceSuccess='';state.inlineCell=null;inlineCellView?.dispose?.();inlineCellView=null;state.inlineCellBusy=false;inlineSaves.clear();clearConnected();clearBulkActivation();renderLogin('Session expired. Please sign in again.');};
 let workspacePreferenceSyncPending=false;
 let workspacePreferenceSyncQueued=null;
 let pendingExternalSignIn=false;

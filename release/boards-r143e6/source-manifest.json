@@ -390,7 +390,7 @@
       "source": "frontend/board/presentation/board-excel.js",
       "sha256": "c02d896a3b69dba884860cbba2b0483d86a8f6cd8f89ab12e8610d19bfc52045",
       "status": "imported candidate module",
-      "runtimeSha256": "a47ea393fde8fa99cf194cab7714bede1bbdb32e06839bcd679a32593d3dffbc"
+      "runtimeSha256": "b82147f8db2cdbbad1dc8583efa98fab614d19a0d2a2b55af8ea559430d755e6"
     },
     {
       "path": "frontend/board/presentation/board-manage-duplicates.js",
@@ -523,7 +523,7 @@
       "path": "frontend/board/presentation/toolbar-group-by.js",
       "source": "frontend/board/presentation/toolbar-group-by.js",
       "sha256": "d688f10e8ce5186e06c11f3532c4526040671be054ff31834fef6a4e51dd4a5e",
-      "runtimeSha256": "336313ac6b53161d04305fc3ba7dfaf605d442cf3efed36bc048b24f92427994",
+      "runtimeSha256": "694831f300f51d98fa4dd9f134a9dd414c78161273a2cd586000ac4156354d01",
       "status": "imported candidate module"
     },
     {
@@ -544,7 +544,7 @@
       "source": "frontend/board/presentation/toolbar-search-sort.js",
       "sha256": "e43411d3d26693883a30bebb0ac9f0a8fbd0ec6c2b70b887e87e1374f9c9620c",
       "status": "imported candidate module: CP-BOARD-TOOLBAR-PARITY-02B wrapped-toolbar popup clearance",
-      "runtimeSha256": "c3ad2f4af3431bc938240e0d3d8429aedbe60d8b0f8ee209366e3f2e3074bc9b"
+      "runtimeSha256": "c50d0e21463ba0229a5d6374a8fc58836634979553ea1785221e478efc8956be"
     },
     {
       "path": "frontend/board/presentation/toolbar-sort-drag.js",
