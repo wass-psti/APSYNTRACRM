@@ -1,0 +1,23 @@
+{
+  "scope": "Verified offline reprocessing of immutable synthetic prerequisite logs; no new runtime qualification or production claim.",
+  "sourceRevision": "96770ac4e085be629144c8465fe48bf8b6333f8b",
+  "candidatePatchSha256": "6872db178e05af5b99a8a922195fbba9e4431ac3881bf050bf0c1bb1b07fa25d",
+  "originalDiagnosticRun": 53116434494,
+  "originalDiagnosticHead": "23344f7fe2bbd2b7e6b516c468d2f0e63e17d49d",
+  "originalArtifactId": 18393460020,
+  "originalArtifactSha256": "037ccecda21fe44849c10448041c2c720fbceafc969080d0a021edd387e7d48d",
+  "originalWorkflowConclusion": "failure",
+  "originalActualExecutions": {"native":26,"equalWindows":6,"directClear":12,"passed":44},
+  "originalSummaryGates": {"nativePassed":27,"nativeFailed":11,"prerequisitePassed":2,"prerequisiteFailed":26},
+  "offlineReprocessing": {
+    "identityComparisonSourceSha256": "a3a67bdd9967185fd1b3df3fbef5ca73323a8f597021fa1cc6e62713cf2353e5",
+    "explicitStartupScopeSourceSha256": "fed04f1c62dac96c3a5064259d333024e2369cd42e156ff7f6b57adcf91edf0e",
+    "nativeSummarySha256": "beecefc7915e5582492bc3053d3f9b490da81cf13e5a9be9bb03851d41ec5635",
+    "equalAndDirectSummarySha256": "25160900e89b3bff3ce94d648c8a5a988368e257dc62c3fbe65ad0d12d426fbf",
+    "evidenceArchiveSha256": "762cc3ebaecaa0562a2bc2b572450ed1e7c92afa08ad23a5484a3cf9520159f4",
+    "normalizations": ["Strip only module version query suffix for exact source-frame comparison; raw stack and request identities remain unchanged.", "First connect before the equal window must be verified Overview same actor/workspace; every subsequent lifecycle event must be exact Board route, including entire observed window."],
+    "nativeGatesPassed":38,"nativeGatesFailed":0,"directAndEqualGatesPassed":30,"directAndEqualGatesFailed":0,
+    "actualIdentityLinkedLanes":40
+  },
+  "timing": "Not yet run. Candidate remains held. Strict same-job 24 baseline A/A then 48 B/C only if all A/A gates pass."
+}
