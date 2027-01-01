@@ -88,3 +88,9 @@ jobs:
           for i in $(seq 1 90); do if curl -fsS http://127.0.0.1:8799/ >/dev/null; then break; fi; sleep 1; done
           curl -fsS http://127.0.0.1:8799/
           PILOT_EDGE_URL=http://127.0.0.1:8799/ node certify.mjs
+      - name: Certify dedicated browser XLSX Web Worker
+        run: |
+          set -euo pipefail
+          export CHROME_BIN="$(command -v google-chrome)"
+          node --test browser-worker-client.test.mjs
+          node certify-browser-worker.mjs
