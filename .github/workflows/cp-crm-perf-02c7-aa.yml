@@ -1,8 +1,8 @@
-name: CP-CRM-PERF-02D.17 lean Clear-only causal trace
+name: CP-CRM-PERF-02D.18 scoped Clear restoration targeted screen
 on:
   push:
     branches: [diagnostic/cp-crm-perf-02c7-aa-20270101]
-    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02d17-clear-trace.py', 'scripts/cp-crm-02d17-clear-summary.py']
+    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02d18-clear-qualify.py', 'scripts/cp-crm-02d18-clear-summary.py', 'scripts/cp-crm-02d18-clear.patch', 'scripts/cp-crm-02d18-source-contract.mjs']
 permissions:
   contents: read
 jobs:
@@ -29,10 +29,10 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npx --no-install playwright install --with-deps --only-shell chromium
           test "$(git rev-parse HEAD)" = 96770ac4e085be629144c8465fe48bf8b6333f8b
-          cp ../diagnostic/scripts/cp-crm-02c6-stable-baseline.mjs ../diagnostic/scripts/cp-crm-02d17-clear-summary.py scripts/
+          cp ../diagnostic/scripts/cp-crm-02c6-stable-baseline.mjs ../diagnostic/scripts/cp-crm-02d18-clear-summary.py scripts/
           test "$(git hash-object scripts/cp-crm-02c6-stable-baseline.mjs)" = cb732ca3704aa5b211c86da64bf5494b9ff458d9
-          python3 ../diagnostic/scripts/cp-crm-02d17-clear-trace.py
-          node --check scripts/cp-crm-02d17-clear-trace.mjs
+          python3 ../diagnostic/scripts/cp-crm-02d18-clear-qualify.py
+          node --check scripts/cp-crm-02d18-clear-qualify.mjs
       - name: Build exact combined candidate in disposable fixture
         id: build
         working-directory: fixture
@@ -53,57 +53,105 @@ jobs:
           git restore --source=HEAD -- frontend/app.js frontend/board/presentation/window.js
           test "$(sha256sum frontend/app.js | cut -d' ' -f1)" = 3aed8db6949f4f345ae9e7aa5bb785c865c92afe0c575c74960e6b6ccb20793b
           test "$(sha256sum frontend/board/presentation/window.js | cut -d' ' -f1)" = eeed7b36db5c52dfee3015a388212167a98ce19ffc5b74aa233a24c7e1e11fbb
-          sha256sum frontend/app.js frontend/board/presentation/window.js "$RUNNER_TEMP/board-combined-candidate.mjs" "$RUNNER_TEMP/board-narrow-window.mjs" ../diagnostic/scripts/cp-crm-02d12-combined.patch > artifacts/source-hashes.txt
+          test "$(sha256sum frontend/board/presentation/presentation.js | cut -d' ' -f1)" = 02fe192ef7d55d9251f532b91b0fec92e3f2cd20155f1b399f7c05daa6aa21ae
+          test "$(sha256sum ../diagnostic/scripts/cp-crm-02d18-clear.patch | cut -d' ' -f1)" = 6872db178e05af5b99a8a922195fbba9e4431ac3881bf050bf0c1bb1b07fa25d
+          git apply --check ../diagnostic/scripts/cp-crm-02d18-clear.patch
+          git apply ../diagnostic/scripts/cp-crm-02d18-clear.patch
+          test "$(sha256sum frontend/app.js | cut -d' ' -f1)" = e689a36d0d6e63ae9902c8bf4656dcfe649ab4c6971c97420c81c58ffa11d9d8
+          test "$(sha256sum frontend/board/presentation/window.js | cut -d' ' -f1)" = 5fa84575753c52163737cfae4e78b2f2cf71864cc97dced2eb9f7e9f9b5eaa91
+          test "$(sha256sum frontend/board/presentation/presentation.js | cut -d' ' -f1)" = 5f7a095f1f9b389f1cf7a9c8aa54e064347538ba56d8e5fca9b0fd0144de7162
+          cp frontend/app.js "$RUNNER_TEMP/board-clear-app.mjs"
+          cp frontend/board/presentation/window.js "$RUNNER_TEMP/board-clear-window.mjs"
+          cp frontend/board/presentation/presentation.js "$RUNNER_TEMP/board-clear-presentation.mjs"
+          mkdir -p "$RUNNER_TEMP/contract/candidate/frontend/board/presentation"
+          cp frontend/app.js "$RUNNER_TEMP/contract/candidate/frontend/"
+          cp frontend/board/presentation/{window,presentation}.js "$RUNNER_TEMP/contract/candidate/frontend/board/presentation/"
+          cp ../diagnostic/scripts/cp-crm-02d18-source-contract.mjs "$RUNNER_TEMP/contract/"
+          node "$RUNNER_TEMP/contract/cp-crm-02d18-source-contract.mjs" | tee artifacts/source-contract.log
+          grep -q '^TOTAL_EXACT_SOURCE_CONTRACTS 69$' artifacts/source-contract.log
+          git restore --source=HEAD -- frontend/app.js frontend/board/presentation/window.js frontend/board/presentation/presentation.js
+          test "$(sha256sum frontend/app.js | cut -d' ' -f1)" = 3aed8db6949f4f345ae9e7aa5bb785c865c92afe0c575c74960e6b6ccb20793b
+          test "$(sha256sum frontend/board/presentation/window.js | cut -d' ' -f1)" = eeed7b36db5c52dfee3015a388212167a98ce19ffc5b74aa233a24c7e1e11fbb
+          test "$(sha256sum frontend/board/presentation/presentation.js | cut -d' ' -f1)" = 02fe192ef7d55d9251f532b91b0fec92e3f2cd20155f1b399f7c05daa6aa21ae
+          sha256sum frontend/app.js frontend/board/presentation/{window,presentation}.js "$RUNNER_TEMP"/board-{combined-candidate,narrow-window,clear-app,clear-window,clear-presentation}.mjs ../diagnostic/scripts/cp-crm-02d{12-combined,18-clear}.patch > artifacts/source-hashes.txt
           cat > "$RUNNER_TEMP/run-arm.sh" <<'EOF'
           run_arm() {
             local arm="$1"; shift
             case "$arm" in
-              combined) env PERF_APP_SOURCE="$RUNNER_TEMP/board-combined-candidate.mjs" PERF_WINDOW_SOURCE="$RUNNER_TEMP/board-narrow-window.mjs" HEADING_CANDIDATE=1 ROW_REUSE_CANDIDATE=1 COMBINED_CANDIDATE=1 "$@";;
-              baseline) env -u HEADING_CANDIDATE -u ROW_REUSE_CANDIDATE -u COMBINED_CANDIDATE -u PERF_APP_SOURCE -u PERF_WINDOW_SOURCE "$@";;
+              combined) env -u CLEAR_CANDIDATE -u PERF_PRESENTATION_SOURCE PERF_APP_SOURCE="$RUNNER_TEMP/board-combined-candidate.mjs" PERF_WINDOW_SOURCE="$RUNNER_TEMP/board-narrow-window.mjs" HEADING_CANDIDATE=1 ROW_REUSE_CANDIDATE=1 COMBINED_CANDIDATE=1 "$@";;
+              clear) env PERF_APP_SOURCE="$RUNNER_TEMP/board-clear-app.mjs" PERF_WINDOW_SOURCE="$RUNNER_TEMP/board-clear-window.mjs" PERF_PRESENTATION_SOURCE="$RUNNER_TEMP/board-clear-presentation.mjs" HEADING_CANDIDATE=1 ROW_REUSE_CANDIDATE=1 COMBINED_CANDIDATE=1 CLEAR_CANDIDATE=1 "$@";;
+              baseline) env -u HEADING_CANDIDATE -u ROW_REUSE_CANDIDATE -u COMBINED_CANDIDATE -u CLEAR_CANDIDATE -u PERF_APP_SOURCE -u PERF_WINDOW_SOURCE -u PERF_PRESENTATION_SOURCE "$@";;
               *) return 2;;
             esac
           }
           EOF
-      - name: Two counterbalanced Clear-only trace pairs plus separate untraced telemetry
+      - name: Independent actual Clear restoration and native fallback controls
+        id: functional
         working-directory: fixture
         run: |
           set -euo pipefail
           source "$RUNNER_TEMP/run-arm.sh"
-          mkdir -p artifacts/trace artifacts/untraced
+          mkdir -p artifacts/functional
           export REVISION=$(git rev-parse HEAD)
           failed=0
           record(){
             local log="$1"; shift
             local status=0
             "$@" > "$log" 2>&1 || status=$?
-            printf '%s\t%s\n' "$log" "$status" >> artifacts/status.tsv
+            printf '%s\t%s\n' "$log" "$status" >> artifacts/functional/status.tsv
             if [ "$status" != 0 ]; then failed=1; fi
           }
-          for lane in untraced trace; do
-            for pair in 1 2; do
-              if [ "$pair" = 2 ]; then arms='combined baseline'; else arms='baseline combined'; fi
+          for total in 138 31; do
+            for width in 1440 390; do
+              if [ "$width" = 1440 ]; then arms='baseline combined clear'; else arms='clear combined baseline'; fi
               for arm in $arms; do
-                log="artifacts/$lane/$pair-$arm.log"
+                record "artifacts/functional/$total-$width-$arm.log" run_arm "$arm" CLEAR_QUALIFY=1 TOTAL=$total WIDTH=$width RUN=clear-$arm node scripts/cp-crm-02d18-clear-qualify.mjs
+              done
+            done
+          done
+          for width in 1440 390; do
+            if [ "$width" = 1440 ]; then arms='baseline combined clear'; else arms='clear combined baseline'; fi
+            for arm in $arms; do
+              record "artifacts/functional/138-$width-$arm-autosave.log" run_arm "$arm" CLEAR_QUALIFY=1 CLEAR_AUTOSAVE=1 TOTAL=138 WIDTH=$width RUN=autosave-$arm node scripts/cp-crm-02d18-clear-qualify.mjs
+            done
+          done
+          for width in 1440 390; do
+            record "artifacts/functional/138-$width-complex.log" run_arm clear NARROW_QUALIFY=1 TOTAL=138 WIDTH=$width RUN=complex node scripts/cp-crm-02d18-clear-qualify.mjs
+          done
+          test "$failed" = 0
+      - name: Twelve untraced actual trusted input and Clear timing screens
+        if: always() && !cancelled() && steps.build.conclusion == 'success'
+        working-directory: fixture
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/run-arm.sh"
+          mkdir -p artifacts/timing
+          export REVISION=$(git rev-parse HEAD)
+          failed=0
+          for total in 138 31; do
+            for width in 1440 390; do
+              if [ "$width" = 1440 ]; then arms='baseline combined clear'; else arms='clear combined baseline'; fi
+              for arm in $arms; do
+                log="artifacts/timing/$total-$width-$arm.log"
                 { date -u +%FT%TZ; cat /proc/stat /proc/loadavg /proc/pressure/cpu; } > "$log.host-before"
-                if [ "$lane" = trace ]; then
-                  record "$log" run_arm "$arm" CAUSAL_TIMING=1 NATIVE_CAUSAL_TRACE="artifacts/trace/$pair-$arm.trace.json" TOTAL=138 WIDTH=1440 RUN=$pair-$arm node scripts/cp-crm-02d17-clear-trace.mjs
-                else
-                  record "$log" run_arm "$arm" CAUSAL_TIMING=1 TOTAL=138 WIDTH=1440 RUN=$pair-$arm node scripts/cp-crm-02c6-stable-baseline.mjs
-                fi
+                status=0
+                run_arm "$arm" CAUSAL_TIMING=1 TOTAL=$total WIDTH=$width RUN=timing-$arm node scripts/cp-crm-02d18-clear-qualify.mjs > "$log" 2>&1 || status=$?
+                printf '%s\t%s\n' "$log" "$status" >> artifacts/timing/status.tsv
                 { date -u +%FT%TZ; cat /proc/stat /proc/loadavg /proc/pressure/cpu; } > "$log.host-after"
+                if [ "$status" != 0 ]; then failed=1; fi
               done
             done
           done
           test "$failed" = 0
-      - name: Verify complete trace buffer and exact Clear observations
+      - name: Exact canonical restoration, native control and timing screening gates
         if: always() && !cancelled() && steps.build.conclusion == 'success'
         working-directory: fixture
-        run: python3 scripts/cp-crm-02d17-clear-summary.py artifacts
+        run: python3 scripts/cp-crm-02d18-clear-summary.py artifacts
       - name: Preserve all evidence including failed lanes
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: cp-crm-perf-02d17-clear-trace
+          name: cp-crm-perf-02d18-clear-screen
           path: fixture/artifacts/
           if-no-files-found: warn
           retention-days: 7
