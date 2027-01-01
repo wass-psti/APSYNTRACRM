@@ -1,0 +1,22 @@
+{
+  "baseline": {
+    "wm_import_board_wizard_atomic": {
+      "before": "bf41271e7874c5e0e4b4e3d5366c45ee",
+      "after": "ef1ad2ff47b9fd7ec115825188942630"
+    },
+    "wm_import_board_wizard_extended_atomic": {
+      "before": "4257a3738814ea5dd824dde13765224d",
+      "after": "74504262bb1f76e70a285730e27895ce"
+    }
+  },
+  "attachment": {
+    "wm_import_board_wizard_atomic": {
+      "before": "a329831abda92f8ac1974ea433f25088",
+      "after": "1b2b0598847fe518cdd284ed892bdc41"
+    },
+    "wm_import_board_wizard_extended_atomic": {
+      "before": "026470df0d505369b5075210c5d28ac1",
+      "after": "a9b588308537d0974d04291c9b203268"
+    }
+  }
+}

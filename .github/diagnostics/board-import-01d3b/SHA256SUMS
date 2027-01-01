@@ -1,3 +1,11 @@
 e3dcb1bcd42ab9d1253815cfa0579f04dd6d5f530a0ac32f2e87e55df847c317  .github/diagnostics/board-import-01d3b/candidate-lock-review.sql
 3898c917bcce259cf7d819dfbf15fc4444c3673128aea76858057382b71d82a6  .github/diagnostics/board-import-01d3b/forward-replay-proposed.json
-0ef9f35de370b237016d3a266aedafeb9d651dc67bca4c260ac7faec75acc265  .github/diagnostics/board-import-01d3b/signed-acceptance-draft.mjs
+ad4401b585a1c49321087eaa1f0bd7bb7ff7a185ca12c986935a50f1cecbfdd7  .github/diagnostics/board-import-01d3b/signed-acceptance-draft.mjs
+8e5e4078216ae6adbe332685d061e9975a0ddda63148d71522134e43b4903ec8  .github/diagnostics/board-import-01d3b/match-index/01-preflight.sql
+e1b5bb9aa74a27c9f88d94dda10bc9ab0bc8bb189dd7328b2fdd171aa8c1b857  .github/diagnostics/board-import-01d3b/match-index/02-create-concurrently.sql
+794a3c080a42ccade303eacb6c7c4b2b657fa97349376735d0939abef100d35b  .github/diagnostics/board-import-01d3b/match-index/03-patch-writers.sql
+487970c5da2fe91d5acc55964689a064f40159de6cc57bfe51e31f0d5a7bb78b  .github/diagnostics/board-import-01d3b/match-index/04-retirement-preflight.sql
+17ea44dc0650f9513d3b632fa30b88106839a5a05a85342cd96f198a87012ed4  .github/diagnostics/board-import-01d3b/match-index/05-drop-concurrently.sql
+45f39089afadaf9865ebc01148b9286d20be404e6413284eb615a9f3c20eab09  .github/diagnostics/board-import-01d3b/match-index/06-rollback-writers-retain-safe-index.sql
+80a761a8f09de85f2028efec2dd6803a58b6b9c366155b12a669cac3ba7f8c0e  .github/diagnostics/board-import-01d3b/match-index/BODY-FINGERPRINTS.json
+c20984fdf682972ebc7d8f413e5737a2ec6b493577625a8ca04d2f699c66a857  .github/diagnostics/board-import-01d3b/match-index/index-acceptance.mjs
