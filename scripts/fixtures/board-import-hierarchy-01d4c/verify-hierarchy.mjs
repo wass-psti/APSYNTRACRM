@@ -93,11 +93,17 @@ const dataFingerprint=()=>one(`select
 await db.connect();await held.connect();
 try{
  const draft=await readFile(resolve(process.env.BOARD_HIERARCHY_DRAFT_DIR,'candidate-01d4c-core-rebased.sql'));
- assert.equal(sha(draft),'fa5737841a50e5c1266d487f3402a49739361e026a7287dd92c84ffc10e7ceb5','Exact reviewed SQL hash required');
+ assert.equal(sha(draft),'32a6a6c0c7c964327c079cb66e6bcff1afd85b847953b481742835463ee4e306','Exact reviewed SQL hash required');
  assert.equal((await one("select to_regprocedure('public.wm_spreadsheet_attachment_rows_v1(uuid,uuid,uuid)') is not null ok")).ok,true);
  assert.equal((await one("select to_regclass('private.wm_spreadsheet_hierarchy_plans_v1') is null ok")).ok,true);
  const beforeSource=await sourceFingerprint(),beforeIndex=await indexFingerprint(),beforeStorage=await storageFingerprint(),beforeData=await dataFingerprint();
  assert.equal((await one("select to_regclass('private.wm_spreadsheet_attachment_receipts_v1') is null absent")).absent,true);
+ // Exact actual disposable metadata before candidate mutation. No user data,
+ // no function replacement or ACL changes; actual guard remains authoritative.
+ const guardCatalog=(await db.query("select n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')' identity,md5(p.prosrc) raw_md5,md5(replace(p.prosrc,chr(13)||chr(10),chr(10))) lf_md5,p.prosecdef,pg_get_userbyid(p.proowner) owner,p.proacl::text acl,has_function_privilege('authenticated',p.oid,'execute') authenticated,has_function_privilege('anon',p.oid,'execute') anon,has_function_privilege('service_role',p.oid,'execute') service from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','private') and p.proname=any($1::text[]) order by identity",[
+ ['wm_create_board_configured','wm_status_assert_copy_safe_v1','wm_spreadsheet_board_create_once','wm_spreadsheet_board_batch_once','wm_import_board_wizard_atomic','wm_import_board_wizard_extended_atomic','wm_spreadsheet_attachment_rows_v1','wm_spreadsheet_attachment_scope','wm_add_board_group','wm_update_board_group','wm_board_subitems_mutate_v1','wm_board_subitems_mutate_v2','wm_board_subitems_read_v2','wm_subitem_scope_v1','wm_board_config_session_active','wm_r142_ordinary_board_v1','wm_r143c_hidden_v1','work_board_normalize_column_config','work_board_normalize_column_shape']])).rows;
+ assert.equal(guardCatalog.length,19);
+ console.log('HIERARCHY_EXACT_PREREQUISITE_CATALOG',JSON.stringify(guardCatalog));
  // Exact candidate's own production function+ACL guard is NOT skipped here.
  await db.query(draft.toString('utf8'));await db.query("notify pgrst,'reload schema'");
  assert.deepEqual(await sourceFingerprint(),beforeSource);

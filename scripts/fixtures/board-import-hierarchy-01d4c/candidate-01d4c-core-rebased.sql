@@ -17,15 +17,21 @@ BEGIN
   ('public.wm_add_board_group(uuid,text)','8385d448a485232bc3aaff516d83ee98',true),
   ('public.wm_update_board_group(uuid,text)','cdaec3c5c832a2bdefde809818becca5',true),
   ('public.wm_board_subitems_mutate_v1(uuid,uuid,text,uuid,timestamptz,jsonb)','5b2f5b5b63609dac0810870755ed6940',true),
-  ('public.wm_board_subitems_mutate_v2(uuid,uuid,text,uuid,timestamptz,jsonb)','a6bba31ec72bfa1c385f96656427f927',true),
-  ('public.wm_board_subitems_read_v2(uuid,uuid)','033d085e8f21131e08ec5782612444b0',true),
+  ('public.wm_board_subitems_mutate_v2(uuid,uuid,text,uuid,timestamptz,jsonb)','bea00ab7ecd1f47c20be9919c64c8f16',true),
+  ('public.wm_board_subitems_read_v2(uuid,uuid)','368472cbecaf047e89f50de67fcb1078',true),
   ('private.wm_subitem_scope_v1(uuid,uuid,text)','7c339f2f62d60282b31ae2cfe3bc3555',false),
   ('private.wm_board_config_session_active()','a56f98bfe3c2ac0e74f76eb3f504323f',false),
   ('private.wm_r142_ordinary_board_v1(uuid,text)','9fce951b55ceb684e2b67abb47ad86d8',false),
   ('private.wm_r143c_hidden_v1(uuid)','4e18773c1b278439280ed76474904823',false)
  ) f(signature,body_md5,auth_execute) LOOP
   p:=to_regprocedure(r.signature);
-  IF p IS NULL OR NOT EXISTS(SELECT 1 FROM pg_proc x WHERE x.oid=p AND md5(x.prosrc)=r.body_md5
+  IF p IS NULL OR NOT EXISTS(SELECT 1 FROM pg_proc x WHERE x.oid=p
+     -- Exact source/live LF equality for only these two v2 routines: live
+     -- stores CRLF, registered migration stores LF. All other raw guards remain.
+     AND (CASE WHEN r.signature IN (
+      'public.wm_board_subitems_mutate_v2(uuid,uuid,text,uuid,timestamptz,jsonb)',
+      'public.wm_board_subitems_read_v2(uuid,uuid)')
+      THEN md5(replace(x.prosrc,chr(13)||chr(10),chr(10))) ELSE md5(x.prosrc) END)=r.body_md5
      AND pg_get_userbyid(x.proowner)='postgres' AND x.prosecdef=(r.signature<>'private.wm_spreadsheet_attachment_scope(uuid,uuid,uuid)')
      AND has_function_privilege('authenticated',x.oid,'EXECUTE')=r.auth_execute
      AND NOT has_function_privilege('anon',x.oid,'EXECUTE')
@@ -34,7 +40,9 @@ BEGIN
   THEN RAISE EXCEPTION 'Hierarchy prerequisite body/ACL changed: %',r.signature; END IF;
  END LOOP;
  IF NOT EXISTS(SELECT 1 FROM pg_proc x WHERE x.oid=to_regprocedure('public.work_board_normalize_column_config(text,jsonb)')
-    AND md5(x.prosrc)='7a30da182caa178c7978ca7bd1dd461f' AND NOT x.prosecdef
+    -- The registered replay source and installed same-name ledger source
+    -- differ by exactly three comment lines. Accept only these two raw hashes.
+    AND md5(x.prosrc) IN ('7a30da182caa178c7978ca7bd1dd461f','a3e063bcef37174a05ea300a4085b3e4') AND NOT x.prosecdef
     AND x.proacl::text='{postgres=X/postgres}')
  OR NOT EXISTS(SELECT 1 FROM pg_proc x WHERE x.oid=to_regprocedure('public.work_board_normalize_column_shape(text,jsonb)')
     AND md5(replace(x.prosrc,E'\r\n',E'\n'))='b6f726433cdfacd00f76ca86ea8e0570'

@@ -38,7 +38,7 @@ jobs:
           node --check scripts/fixtures/board-import-row-core/verify-core.mjs
           node --check scripts/fixtures/board-import-row-core/verify-advanced.mjs
           node --check scripts/fixtures/board-import-hierarchy-01d4c/verify-hierarchy.mjs
-          test "$(sha256sum scripts/fixtures/board-import-hierarchy-01d4c/candidate-01d4c-core-rebased.sql | cut -d' ' -f1)" = fa5737841a50e5c1266d487f3402a49739361e026a7287dd92c84ffc10e7ceb5
+          test "$(sha256sum scripts/fixtures/board-import-hierarchy-01d4c/candidate-01d4c-core-rebased.sql | cut -d' ' -f1)" = 32a6a6c0c7c964327c079cb66e6bcff1afd85b847953b481742835463ee4e306
           node scripts/fixtures/board-import-row-core/prepare-script.mjs
           node --check scripts/.board-import-row-core-generated.mjs
           node --input-type=module <<'NODE'
