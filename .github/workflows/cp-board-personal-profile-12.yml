@@ -17,6 +17,7 @@ on:
       - 'sql/cp-board-profile-notifications-18/**'
       - 'sql/cp-board-profile-notifications-19/**'
       - 'sql/cp-board-profile-notifications-20/**'
+      - 'sql/cp-board-profile-notifications-21/**'
       - 'supabase/functions/apsyntra-board-email/**'
       - 'server/tests/board-email-worker.test.mjs'
       - 'frontend/tests/notification-sources.test.mjs'
@@ -75,3 +76,7 @@ jobs:
         with:
           persist-credentials: false
       - run: psql -v ON_ERROR_STOP=1 -f sql/cp-board-profile-notifications-20/verify_fixture.sql
+      - name: Verify scoped mute count and cursor contract
+        run: |
+          createdb profile_mutes
+          psql -d profile_mutes -v ON_ERROR_STOP=1 -f sql/cp-board-profile-notifications-21/verify_fixture.sql

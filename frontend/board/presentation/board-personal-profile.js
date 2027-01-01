@@ -91,7 +91,7 @@ function ensureProfileStyles(){
  if(profileStylesReady)return profileStylesReady;
  const link=document.createElement('link');
  link.rel='stylesheet';
- link.href=new URL('./board-personal-profile.css?v=20',import.meta.url).href;
+ link.href=new URL('./board-personal-profile.css?v=21',import.meta.url).href;
  link.dataset.bpStyles='true';
  profileStylesReady=new Promise((resolve,reject)=>{
   link.addEventListener('load',()=>resolve(),{once:true});
@@ -110,7 +110,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  let editing='',editingWeek=false, photo=profile.avatarPath||null,detailError='',availabilityError='',notice='',error=false;
  let displayName=profile.name,loaded=false,pointerOutside=false,calendar=null;
  let recoveryMessage='',region=null,regionError='',regionSaved='',sessions=null,sessionsError='',sessionRead=0,combo='',comboIndex=-1,zoneOptions=null;
- let notifications=null,notificationError='',notificationRead=0,notificationBusy=false,notificationMenu='',mutedOpen=false,mutedRows=[],mutedMore=false,renderedTab='',desktopDismissed=false;
+ let notifications=null,notificationError='',notificationRead=0,notificationBusy=false,notificationMenu='',channelSetup='',mutedOpen=false,mutedRows=[],mutedMore=false,renderedTab='',desktopDismissed=false;
  const dismissKey='apsyntra:board-desktop-prompt:'+actor+':'+workspace;
  try{desktopDismissed=localStorage.getItem(dismissKey)==='1';}catch{}
  const formatting=()=>region||regionDefaults;
@@ -329,7 +329,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  const infoTip=t=>'<span class="bp-n-info" tabindex="0" data-bp-tip="'+esc(t)+'" aria-label="'+esc(t)+'">'+icon('info',15)+'</span>';
  const boardIdValid=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
  function verifyMentionPrefs(r){
-  if(r?.contract!=='apsyntra-own-board-mention-preferences-v1'||r.actorId!==actor||r.workspaceId!==workspace||r.boardId!==null||typeof r.mentionsEnabled!=='boolean'||!Number.isSafeInteger(r.revision)||r.revision<0||typeof r.hasMore!=='boolean'||!Array.isArray(r.mutedBoards)||r.mutedBoards.length>50||!r.mutedBoards.every(b=>boardIdValid(b.id)&&typeof b.name==='string')||new Set(r.mutedBoards.map(b=>b.id)).size!==r.mutedBoards.length)throw Error('The signed mention preferences could not be verified.');
+  if(r?.contract!=='apsyntra-own-board-mention-preferences-v1'||r.actorId!==actor||r.workspaceId!==workspace||r.boardId!==null||typeof r.mentionsEnabled!=='boolean'||!Number.isSafeInteger(r.revision)||r.revision<0||typeof r.hasMore!=='boolean'||!Array.isArray(r.mutedBoards)||r.mutedBoards.length>50||!r.mutedBoards.every(b=>boardIdValid(b.id)&&typeof b.name==='string')||new Set(r.mutedBoards.map(b=>b.id)).size!==r.mutedBoards.length||(Object.hasOwn(r,'mutedTotal')&&(!Number.isSafeInteger(r.mutedTotal)||r.mutedTotal<r.mutedBoards.length||(r.hasMore&&r.mutedTotal<=r.mutedBoards.length))))throw Error('The signed mention preferences could not be verified.');
   return r;
  }
  function verifyDesktop(r){
@@ -347,7 +347,9 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   try{
    const [mention,desktop,email]=await Promise.all([api.notifications.mentions.read(null,null),api.notifications.desktop.read(),api.notifications.email?Promise.resolve().then(()=>api.notifications.email.read()).then(verifyEmail).catch(()=>null):null]);
    if(!current()||epoch!==notificationRead)return;
-   notifications={mention:verifyMentionPrefs(mention),desktop:verifyDesktop(desktop),email};
+   const checkedMention=verifyMentionPrefs(mention);
+   if(Object.hasOwn(checkedMention,'mutedTotal')&&checkedMention.hasMore!==(checkedMention.mutedTotal>checkedMention.mutedBoards.length))throw Error('The signed muted board count could not be verified.');
+   notifications={mention:checkedMention,desktop:verifyDesktop(desktop),email};
    mutedRows=notifications.mention.mutedBoards;mutedMore=notifications.mention.hasMore;
   }catch(e){if(current()&&epoch===notificationRead){notifications=null;notificationError=e?.message||'Notification preferences could not be loaded.';}}
   if(current()&&tab==='notifications'&&epoch===notificationRead)render();
@@ -402,7 +404,11 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
    const permission=browserPermission();
    if(permission==='unsupported'){note('Desktop notifications are unavailable in this browser or context.',true);return;}
    let granted=permission;
-   if(permission==='default'){try{granted=await Notification.requestPermission();}catch{granted='denied';}}
+   if(permission==='default'){
+    notificationBusy=true;notificationMenu='';channelSetup='';
+    try{const pending=Notification.requestPermission();render(focus);granted=await pending;}catch{granted='denied';}
+    finally{notificationBusy=false;}
+   }
    if(!current()||tab!=='notifications')return;
    if(granted!=='granted'){note('Desktop notifications were not allowed. Enable them in your browser and device settings.',true);render(focus);return;}
   }
@@ -425,7 +431,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   if(notificationBusy||!mutedMore||!mutedRows.length)return;
   notificationBusy=true;render();
   try{const r=verifyMentionPrefs(await api.notifications.mentions.read(null,mutedRows.at(-1).id));if(!current())return;
-   if(r.revision!==notifications.mention.revision)throw Error('Mute preferences changed; refresh to continue.');
+   if(r.revision!==notifications.mention.revision||(Object.hasOwn(r,'mutedTotal')&&(r.mutedTotal!==notifications.mention.mutedTotal||mutedRows.length+r.mutedBoards.length>r.mutedTotal||r.hasMore!==(mutedRows.length+r.mutedBoards.length<r.mutedTotal))))throw Error('Mute preferences changed; refresh to continue.');
    if(r.mutedBoards.some(b=>mutedRows.some(m=>m.id===b.id)))throw Error('Invalid muted board page.');
    mutedRows=[...mutedRows,...r.mutedBoards];mutedMore=r.hasMore;
   }catch(e){if(current())note(e?.message||'Could not load more muted boards.',true);}
@@ -447,19 +453,25 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
    const checked=active&&(isEmail?email.events[key]:key==='mention'?mention.mentionsEnabled:desktop.activity[key]);
    return '<div class="bp-n-cell" role="cell">'+(active?'<input type="checkbox" '+(isEmail?'data-bp-email':'data-bp-notification')+'="'+key+'" aria-label="'+esc(label+' — '+(isEmail?'Email':'In-app'))+'" '+(checked?'checked ':'')+disabled+'>':'<span class="bp-n-disabled" '+tooltip(tip)+'><input type="checkbox" disabled '+(required?'checked ':'')+' aria-label="'+esc(label+' — '+channel)+'"></span>')+'</div>';
   };
-  const emailHeader=email?button(icon('mail',16)+' Email '+icon('chevron-down',14),'notification-email-menu','class="bp-n-channel-button" aria-expanded="'+(notificationMenu==='email')+'" '+disabled)+(notificationMenu==='email'?'<div class="bp-n-menu">'+button('Select all','notification-email-bulk','data-value="all"')+button('Select none','notification-email-bulk','data-value="none"')+'</div>':''):'<span class="bp-n-disabled" '+tooltip(emailTip)+'>'+icon('mail',16)+' Email '+icon('lock',13)+'</span>';
-  const desktopStatus=desktop.enabled?(permission==='granted'?'Enabled on this browser':'Enabled in your account; browser permission is '+(blocked?'blocked or unavailable':'not yet granted')+'.'):'Off for your account';
-  const desktopButton=button('<span class="bp-n-switch-track" aria-hidden="true"><span></span></span><span>'+ (desktop.enabled?'On':'Off') +'</span>','notification-desktop','data-value="'+(desktop.enabled?'off':'on')+'" class="bp-n-switch" role="switch" aria-checked="'+desktop.enabled+'" aria-label="Desktop notifications" '+disabled);
+  const channelMenu=(kind,label,glyph,action,bulkAction)=>button(icon(glyph,16)+' <span>'+label+'</span><span class="bp-n-chevron">'+icon('chevron-down',14)+'</span>',action,'class="bp-n-channel-button" aria-label="'+label+' notification preferences" aria-expanded="'+(notificationMenu===kind)+'" data-bp-tip="Change '+label+' preferences" '+disabled)+(notificationMenu===kind?'<div class="bp-n-menu">'+button('Select all',bulkAction,'data-value="all"')+button('Select none',bulkAction,'data-value="none"')+'</div>':'');
+  const inAppHeader=channelMenu('inapp','In-app','bell','notification-menu','notification-bulk');
+  const emailHeader=email?channelMenu('email','Email','mail','notification-email-menu','notification-email-bulk'):'<span class="bp-n-disabled" '+tooltip(emailTip)+'>'+icon('mail',16)+' Email '+icon('lock',13)+'</span>';
+  const desktopStatus=desktop.enabled?(permission==='granted'?'Enabled on this browser':'Enabled for your account · browser access '+(blocked?'blocked or unavailable':'not yet granted')):'Off for your account';
+  const desktopButton=button('<span class="bp-n-switch-label '+(!desktop.enabled?'bp-n-switch-current':'')+'">Disable</span><span class="bp-n-switch-track" aria-hidden="true"><span></span></span><span class="bp-n-switch-label '+(desktop.enabled?'bp-n-switch-current':'')+'">Enable</span>','notification-desktop','data-value="'+(desktop.enabled?'off':'on')+'" class="bp-n-switch" role="switch" aria-checked="'+desktop.enabled+'" aria-label="Desktop notifications" aria-describedby="bp-desktop-description" '+disabled);
   const prompt=!desktopDismissed&&permission!=='granted'&&!desktop.enabled?'<div class="bp-n-prompt">'+icon('monitor',20)+'<div><strong>Desktop alerts</strong><p>Receive new Boards alerts on this computer. '+infoTip(desktopTip)+'</p></div><div class="bp-n-actions">'+button('Dismiss','notification-dismiss',disabled)+button('Enable desktop notifications','notification-desktop','class="bp-primary" data-value="on" '+disabled)+'</div></div>':'';
+  const providerNames={teams:'Microsoft Teams',slack:'Slack'};
+  const providerButton=(provider,glyph)=>button(icon('plus',14)+icon(glyph,17)+' <span>'+providerNames[provider]+'</span>','notification-connect','data-value="'+provider+'" class="bp-n-connect" aria-label="Set up '+providerNames[provider]+'" aria-expanded="'+(channelSetup===provider)+'" data-bp-tip="Set up '+providerNames[provider]+' — not configured" '+disabled);
+  const providerPanel=channelSetup?'<div class="bp-n-connection-detail" id="bp-n-connection-detail" role="region" aria-label="'+esc(providerNames[channelSetup])+' setup"><div>'+icon('info',18)+'<div><strong>'+esc(providerNames[channelSetup])+' is not connected</strong><p>'+ (channelSetup==='teams'?'Your organization must register and authorize an APSYNTRA Teams integration before notifications can be delivered.':'Your organization must install and authorize an APSYNTRA Slack app before notifications can be delivered.')+' No messages will be sent until a connection is verified.</p></div></div>'+button(icon('x',16),'notification-connect-close','aria-label="Close connection information" class="bp-n-detail-close"')+'</div>':'';
+  const mutedCount=Object.hasOwn(mention,'mutedTotal')?mention.mutedTotal:mutedRows.length+(mutedMore?'+':'');
+  const mutedHeader='<span class="bp-n-muted-copy"><span class="bp-n-muted-title">'+icon('bell-off',19)+' <strong>Muted boards</strong><span class="bp-n-count">'+mutedCount+'</span></span><span class="bp-n-muted-description">Boards you have silenced for your own account.</span><span class="bp-n-muted-secondary">Only your own mutes are listed, not team-wide or owner settings. Scheduled reminders and account notices remain active.</span></span>'+icon(mutedOpen?'chevron-up':'chevron-down',19);
+  const emptyMuted='<div class="bp-n-empty"><span class="bp-n-empty-icon" aria-hidden="true">'+icon('bell-off',32)+'</span><strong>No muted boards yet</strong><p>Mute a board from its board menu. You can manage and unmute your personal selections here.</p></div>';
   return '<section class="bp-notifications">'+header+prompt+
    (email&&!email.deliveryReady?'<div class="bp-n-email-status" role="status">'+icon('mail',16)+' Email preferences can be saved. Delivery is paused while the mail service is unavailable.</div>':'')+
-   '<div class="bp-n-card bp-n-matrix"><div class="bp-n-toolbar"><h4>System notifications</h4>'+button(icon('refresh-cw',16),'notification-retry','class="bp-n-refresh" aria-label="Refresh notification preferences" data-bp-tip="Reload saved preferences" '+disabled)+'</div>'+
-   '<div class="bp-n-grid" role="table" aria-label="Notification preferences"><div class="bp-n-row bp-n-columns" role="row"><div role="columnheader">Event</div><div role="columnheader" class="bp-n-channel">'+button(icon('bell',16)+' In-app '+icon('chevron-down',14),'notification-menu','class="bp-n-channel-button" aria-expanded="'+(notificationMenu==='inapp')+'" '+disabled)+(notificationMenu==='inapp'?'<div class="bp-n-menu">'+button('Select all','notification-bulk','data-value="all"')+button('Select none','notification-bulk','data-value="none"')+'</div>':'')+'</div><div role="columnheader" class="bp-n-channel">'+emailHeader+'</div></div>'+
-   notificationGroups.map(([group,rows])=>'<div class="bp-n-group" role="rowgroup"><div class="bp-n-group-title" role="row"><div role="columnheader" aria-colspan="3">'+esc(group)+'</div></div>'+rows.map(([key,label,desc,glyph,status,tip])=>'<div class="bp-n-row '+(status==='unavailable'?'bp-n-unavailable':'')+'" role="row"><div class="bp-n-label" role="rowheader">'+icon(glyph,19)+'<div><strong>'+esc(label)+'</strong><small>'+esc(desc)+(tip?' '+infoTip(tip):'')+'</small></div></div>'+check(key,label,status,'inapp')+check(key,label,status,'email')+'</div>').join('')+'</div>').join('')+'</div></div>'+
-   '<div class="bp-n-card bp-n-integrations-panel"><div><h4>Connected channels</h4><p>Connect other messaging channels.</p></div><div class="bp-n-integrations"><span class="bp-n-disabled bp-n-integration" '+tooltip('Microsoft Teams integration is not configured for Boards.')+'>'+icon('users',17)+' Microsoft Teams '+icon('lock',13)+'</span><span class="bp-n-disabled bp-n-integration" '+tooltip('Slack integration is not configured for Boards.')+'>'+icon('message-square',17)+' Slack '+icon('lock',13)+'</span></div></div>'+
-   '<div class="bp-n-card bp-n-desktop"><div class="bp-n-label">'+icon('monitor',22)+'<div><h4>Desktop notifications</h4><p>'+esc(desktopStatus)+' '+infoTip(desktopTip)+'</p></div></div><div class="bp-n-actions">'+(desktop.enabled&&permission!=='granted'&&permission!=='unsupported'?button('Allow this browser','notification-desktop','data-value="on" class="bp-primary" '+disabled):'')+desktopButton+'</div></div>'+
-   '<div class="bp-n-card bp-n-muted">'+button('<span>'+icon('bell-off',20)+' <strong>Muted boards</strong> <span class="bp-n-count">'+mutedRows.length+(mutedMore?'+':'')+'</span></span>'+icon(mutedOpen?'chevron-up':'chevron-down'),'notification-muted','class="bp-n-muted-trigger" aria-expanded="'+mutedOpen+'" '+disabled)+'<p>Personal board mutes silence in-app and email event alerts, including mentions, replies, reactions, updates and assignments. Scheduled reminders and account notices are unaffected.</p>'+
-   (mutedOpen?'<div class="bp-n-muted-list">'+(mutedRows.length?mutedRows.map(b=>'<div class="bp-n-muted-row"><span>'+icon('layout-grid')+' '+esc(b.name)+'</span>'+button('Unmute','notification-unmute','data-value="'+b.id+'" class="bp-secondary" '+disabled)+'</div>').join(''):'<p>No personally muted boards.</p>')+(mutedMore?button('Load more','notification-more','class="bp-secondary" '+disabled):'')+'</div>':'')+'</div></section>';
+   '<div class="bp-n-card bp-n-matrix"><div class="bp-n-grid" role="table" aria-label="System notification preferences"><div class="bp-n-row bp-n-columns bp-n-matrix-header" role="row"><div role="columnheader" class="bp-n-system-heading"><h4>System notifications</h4>'+button(icon('refresh-cw',16),'notification-retry','class="bp-n-refresh" aria-label="Refresh notification preferences" data-bp-tip="Reload saved preferences" '+disabled)+'</div><div role="columnheader" class="bp-n-channel">'+inAppHeader+'</div><div role="columnheader" class="bp-n-channel">'+emailHeader+'</div><div class="bp-n-integrations" role="cell">'+providerButton('teams','users')+providerButton('slack','messages-square')+'</div></div>'+
+   (providerPanel?'<div role="row" class="bp-n-connection-row"><div role="cell" aria-colspan="4">'+providerPanel+'</div></div>':'')+
+   notificationGroups.map(([group,rows])=>'<div class="bp-n-group" role="rowgroup"><div class="bp-n-group-title" role="row"><div role="columnheader" aria-colspan="4">'+esc(group)+'</div></div>'+rows.map(([key,label,desc,glyph,status,tip])=>'<div class="bp-n-row '+(status==='unavailable'?'bp-n-unavailable':'')+'" role="row"><div class="bp-n-label" role="rowheader">'+icon(glyph,19)+'<div><strong>'+esc(label)+'</strong><small>'+esc(desc)+(tip?' '+infoTip(tip):'')+'</small></div></div>'+check(key,label,status,'inapp')+check(key,label,status,'email')+'<div class="bp-n-row-spacer" role="cell" aria-hidden="true"></div></div>').join('')+'</div>').join('')+'</div></div>'+
+   '<div class="bp-n-card bp-n-desktop"><div class="bp-n-label">'+icon('monitor',20)+'<div><h4>Desktop notifications</h4><p id="bp-desktop-description">Show Boards activity on this device. '+infoTip(desktopTip)+'</p><small class="bp-n-desktop-state">'+esc(desktopStatus)+'</small></div></div><div class="bp-n-actions">'+(desktop.enabled&&permission==='default'?button('Allow this browser','notification-desktop','data-value="on" class="bp-secondary" '+disabled):'')+desktopButton+'</div></div>'+
+   '<div class="bp-n-card bp-n-muted">'+button(mutedHeader,'notification-muted','class="bp-n-muted-trigger" aria-expanded="'+mutedOpen+'" aria-controls="bp-n-muted-list" '+disabled)+'<div class="bp-n-muted-list" id="bp-n-muted-list" '+(mutedOpen?'':'hidden')+'>'+(mutedOpen?(mutedRows.length?mutedRows.map(b=>'<div class="bp-n-muted-row"><span>'+icon('layout-grid')+' '+esc(b.name)+'</span>'+button('Unmute','notification-unmute','data-value="'+b.id+'" class="bp-secondary" aria-label="Unmute '+esc(b.name)+'" '+disabled)+'</div>').join(''):emptyMuted)+(mutedMore?button('Load more','notification-more','class="bp-secondary bp-n-more" '+disabled):''):'')+'</div></div></section>';
  }
  function popup(){
   if(menu==='photo')return `<div class="bp-popup"><section class="bp-photo-popup" role="dialog" aria-modal="true" aria-labelledby="bp-photo-title">${button(icon('x',18),'cancel-popup','class="bp-photo-close" aria-label="Close" data-bp-tip="Close"')}<div class="bp-photo-content"><header><h3 id="bp-photo-title">Change profile picture</h3></header><p>Help your team members identify you easily.</p><div class="bp-photo-preview">${avatarMarkup()}</div><input class="bp-photo-file" hidden name="image" type="file" accept="image/jpeg,image/png,image/webp">${button(icon('upload')+' Upload image','choose-photo','class="bp-primary"')}</div></section></div>`;
@@ -593,12 +605,14 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
    if(!Object.hasOwn(personalFields,v)||!canEdit(v))return;
    editing=v;menu=nested='';note('');render('#bp-edit-'+v);
   }
-  else if(a==='tab'){if(notificationBusy||!['personal','schedule','working','notifications','region','password','sessions'].includes(v))return;closeCombo();editingWeek=false;editing='';calendar=null;tab=v;menu=nested=notificationMenu='';note('');render(`[data-bp-action="tab"][data-value="${v}"]`);if(v==='sessions')void readSessions();if(v==='notifications')void readNotifications();}
-  else if(a==='notification-retry')void readNotifications();
-  else if(a==='notification-menu'){notificationMenu=notificationMenu==='inapp'?'':'inapp';render('[data-bp-action="notification-menu"]');}
+  else if(a==='tab'){if(notificationBusy||!['personal','schedule','working','notifications','region','password','sessions'].includes(v))return;closeCombo();editingWeek=false;editing='';calendar=null;tab=v;menu=nested=notificationMenu=channelSetup='';note('');render(`[data-bp-action="tab"][data-value="${v}"]`);if(v==='sessions')void readSessions();if(v==='notifications')void readNotifications();}
+  else if(a==='notification-retry'){channelSetup='';void readNotifications();}
+  else if(a==='notification-menu'){channelSetup='';notificationMenu=notificationMenu==='inapp'?'':'inapp';render('[data-bp-action="notification-menu"]');}
   else if(a==='notification-bulk')setAllNotifications(v==='all');
-  else if(a==='notification-email-menu'){notificationMenu=notificationMenu==='email'?'':'email';render('[data-bp-action="notification-email-menu"]');}
+  else if(a==='notification-email-menu'){channelSetup='';notificationMenu=notificationMenu==='email'?'':'email';render('[data-bp-action="notification-email-menu"]');}
   else if(a==='notification-email-bulk')setAllEmail(v==='all');
+  else if(a==='notification-connect'&&['teams','slack'].includes(v)){notificationMenu='';channelSetup=channelSetup===v?'':v;render('[data-bp-action="notification-connect"][data-value="'+v+'"]');}
+  else if(a==='notification-connect-close'){const provider=channelSetup;channelSetup='';render('[data-bp-action="notification-connect"][data-value="'+provider+'"]');}
   else if(a==='notification-muted'){mutedOpen=!mutedOpen;render('[data-bp-action="notification-muted"]');}
   else if(a==='notification-unmute')void unmuteBoard(v);
   else if(a==='notification-more')void moreMuted();
@@ -692,6 +706,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
 
   if(!busy&&e.target.matches('.bp-working [role=radio]')&&['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].includes(e.key)){e.preventDefault();const i=statuses.findIndex(s=>s[0]===e.target.dataset.value);const v=statuses[(i+(e.key==='ArrowRight'||e.key==='ArrowDown'?1:7))%8][0];saveStatus({status:v,statusStart:null,statusEnd:null});return;}
   if(e.key==='Enter'&&editing&&e.target.closest('[data-bp-form="detail"]')&&e.target.type!=='date'){e.preventDefault();void commitEdit(null,'#bp-edit-'+editing);return;}
+  if(e.key==='Escape'&&channelSetup){e.preventDefault();e.stopPropagation();const provider=channelSetup;channelSetup='';render('[data-bp-action="notification-connect"][data-value="'+provider+'"]');return;}
   if(e.key==='Escape'&&notificationMenu){e.preventDefault();e.stopPropagation();const focus=notificationMenu==='email'?'notification-email-menu':'notification-menu';notificationMenu='';render('[data-bp-action='+focus+']');return;}
   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(busy||notificationBusy)return;if(calendar){calendar=null;render('[data-bp-action="range-toggle"]');}else if(editing){const key=editing;editing='';note('');render('#bp-edit-'+key);}else if(editingWeek){editingWeek=false;note('');render('[data-bp-action=edit-week]');}else if(nested){nested='';redrawMenu();}else if(menu==='avatar'||menu==='status'){const trigger=menu==='status'?'status-badge':'avatar';menu=nested='';redrawMenu(true,trigger);}else if(menu){menu='';render(tab==='schedule'?'[data-bp-action="pto"]':'[data-bp-action="avatar"]');}else close();}
   if(e.key==='Tab'){const scope=shell.querySelector('.bp-popup')||shell;const controls=[...scope.querySelectorAll('button:not(:disabled):not([tabindex="-1"]),input:not(:disabled),select:not(:disabled),[tabindex="0"]')].filter(x=>x.getClientRects().length&&!x.closest('[inert]'));if(controls.length&&e.shiftKey&&document.activeElement===controls[0]){e.preventDefault();controls.at(-1).focus();}else if(controls.length&&!e.shiftKey&&document.activeElement===controls.at(-1)){e.preventDefault();controls[0].focus();}}

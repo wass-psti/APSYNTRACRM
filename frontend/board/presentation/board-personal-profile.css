@@ -379,3 +379,85 @@ html[data-aps-monday-theme="dark"] .aps-board-profile-overlay .bp-primary{color:
 /* Email settings remain independently editable if transport is paused. */
 .aps-board-profile-overlay .bp-n-email-status{display:flex;align-items:flex-start;gap:8px;margin:0 0 12px;padding:10px 14px;border:1px solid var(--bp-line);border-radius:8px;color:var(--bp-text);font-size:13px}
 .aps-board-profile-overlay .bp-n-email-status svg{flex:none;margin-top:1px}
+
+/* CP-BOARD-PROFILE-NOTIFICATIONS-21
+   Compact APSYNTRA channel rail with a single shared grid. No global overrides. */
+.aps-board-profile-overlay .bp-n-matrix{--bp-n-grid: minmax(0,1fr) minmax(120px,13%) minmax(96px,11%) minmax(245px,23%);padding:12px 16px 16px}
+.aps-board-profile-overlay .bp-n-row{grid-template-columns:var(--bp-n-grid);gap:10px}
+.aps-board-profile-overlay .bp-n-matrix-header{background:none;border:0;border-bottom:1px solid var(--bp-line);border-radius:0;padding:4px 8px 12px;margin-bottom:14px;min-height:48px}
+.aps-board-profile-overlay .bp-n-system-heading{display:flex;align-items:center;gap:8px;min-width:0}
+.aps-board-profile-overlay .bp-n-system-heading h4{font-size:16px;font-weight:650;margin:0;line-height:1.4;overflow-wrap:anywhere}
+.aps-board-profile-overlay .bp-n-system-heading .bp-n-refresh{width:30px;min-width:30px;min-height:30px;padding:0;color:var(--bp-ink);opacity:.8}
+.aps-board-profile-overlay .bp-n-channel-button{min-height:34px;gap:6px;padding:3px 7px;border:1px solid transparent;font-weight:500}
+.aps-board-profile-overlay .bp-n-channel-button:hover,.aps-board-profile-overlay .bp-n-channel-button[aria-expanded=true]{background:var(--bp-selected);border-color:color-mix(in srgb,var(--bp-accent) 20%,transparent)}
+.aps-board-profile-overlay .bp-n-channel-button .bp-n-chevron{display:grid;place-items:center;width:22px;height:22px;border-radius:5px;background:var(--bp-soft);padding:0}
+.aps-board-profile-overlay .bp-n-channel-button[aria-expanded=true] .bp-n-chevron{color:var(--bp-accent)}
+.aps-board-profile-overlay .bp-n-integrations{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px;border-left:1px solid var(--bp-line);padding-left:8px}
+.aps-board-profile-overlay .bp-n-connect{border:1px solid var(--bp-line);background:var(--bp-bg);display:inline-flex;align-items:center;gap:5px;padding:4px 8px;font-size:12px;min-height:32px;white-space:nowrap}
+.aps-board-profile-overlay .bp-n-connect>svg:nth-child(2){color:var(--bp-accent)}
+.aps-board-profile-overlay .bp-n-connect[aria-expanded=true]{border-color:var(--bp-accent);background:var(--bp-selected)}
+.aps-board-profile-overlay .bp-n-connect[data-bp-tip]:hover::after,.aps-board-profile-overlay .bp-n-connect[data-bp-tip]:focus-visible::after{left:auto;right:0;transform:none}
+.aps-board-profile-overlay .bp-n-connection-row{margin:0 0 14px}
+.aps-board-profile-overlay .bp-n-connection-detail{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:14px 16px;border:1px solid var(--bp-line);border-left:4px solid var(--bp-accent);border-radius:8px;background:var(--bp-soft)}
+.aps-board-profile-overlay .bp-n-connection-detail>div{display:flex;gap:10px;align-items:flex-start;min-width:0}
+.aps-board-profile-overlay .bp-n-connection-detail svg{flex:none;margin-top:2px}
+.aps-board-profile-overlay .bp-n-connection-detail strong{font-size:14px}
+.aps-board-profile-overlay .bp-n-connection-detail p{margin:4px 0 0;font-size:13px;line-height:1.5}
+.aps-board-profile-overlay .bp-n-detail-close{width:32px;padding:0;flex:none;display:grid;place-items:center}
+.aps-board-profile-overlay .bp-n-menu{min-width:142px}
+.aps-board-profile-overlay .bp-n-menu button:hover{color:var(--bp-accent);background:var(--bp-selected)}
+.aps-board-profile-overlay .bp-n-desktop{padding:16px 20px;gap:12px}
+.aps-board-profile-overlay .bp-n-desktop .bp-n-label{align-items:flex-start}
+.aps-board-profile-overlay .bp-n-desktop .bp-n-label>svg{margin-top:3px}
+.aps-board-profile-overlay .bp-n-desktop h4{font-size:16px}
+.aps-board-profile-overlay .bp-n-desktop-state{font-size:12px!important;margin-top:5px!important;color:var(--bp-ink);opacity:.7}
+.aps-board-profile-overlay .bp-n-switch{gap:8px;min-height:36px;min-width:0;padding:4px 6px}
+.aps-board-profile-overlay .bp-n-switch-label{font-size:13px;color:var(--bp-ink);opacity:.72}
+.aps-board-profile-overlay .bp-n-switch-current{font-weight:600;opacity:1}
+.aps-board-profile-overlay .bp-n-switch-track{width:44px;height:24px;border:1px solid color-mix(in srgb,var(--bp-ink) 13%,transparent);padding:2px}
+.aps-board-profile-overlay .bp-n-switch[aria-checked=true] .bp-n-switch-track>span{transform:translateX(18px)}
+.aps-board-profile-overlay .bp-n-muted{padding:0}
+.aps-board-profile-overlay .bp-n-muted-trigger{padding:16px 20px;width:100%;min-height:94px;gap:12px;border-radius:9px;text-align:left}
+.aps-board-profile-overlay .bp-n-muted-trigger:hover:not(:disabled){background:var(--bp-soft)}
+.aps-board-profile-overlay .bp-n-muted-trigger>svg{flex:none;opacity:.8}
+.aps-board-profile-overlay .bp-n-muted-trigger>.bp-n-muted-copy{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0}
+.aps-board-profile-overlay .bp-n-muted-title{display:flex;align-items:center;gap:8px;line-height:1.5}
+.aps-board-profile-overlay .bp-n-muted-title strong{font-size:16px;font-weight:600}
+.aps-board-profile-overlay .bp-n-count{font-size:13px;background:var(--bp-selected);border:0;border-radius:30px;padding:0 8px;font-variant-numeric:tabular-nums}
+.aps-board-profile-overlay .bp-n-muted-description,.aps-board-profile-overlay .bp-n-muted-secondary{font-size:14px;line-height:1.45}
+.aps-board-profile-overlay .bp-n-muted-secondary{font-size:13px;opacity:.74}
+.aps-board-profile-overlay .bp-n-muted-list{margin:0;padding:0 20px;border-top:1px solid var(--bp-line)}
+.aps-board-profile-overlay .bp-n-muted-list[hidden]{display:none}
+.aps-board-profile-overlay .bp-n-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:225px;text-align:center;padding:28px 16px 32px}
+.aps-board-profile-overlay .bp-n-empty-icon{width:70px;height:70px;border-radius:50%;display:grid;place-items:center;background:var(--bp-selected);color:var(--bp-accent);border:1px solid color-mix(in srgb,var(--bp-accent) 16%,var(--bp-bg))}
+.aps-board-profile-overlay .bp-n-empty strong{font-size:18px;font-weight:650}
+.aps-board-profile-overlay .bp-n-empty p{max-width:340px;margin:0!important;color:var(--bp-ink);opacity:.78}
+.aps-board-profile-overlay .bp-n-muted-row{padding:10px 0}
+.aps-board-profile-overlay .bp-n-muted-row:last-child{border:0}
+.aps-board-profile-overlay .bp-n-more{margin:12px 0}
+@media(max-width:1200px){
+ .aps-board-profile-overlay .bp-n-matrix{--bp-n-grid:minmax(0,1fr) minmax(104px,17%) minmax(84px,15%);}
+ .aps-board-profile-overlay .bp-n-row-spacer{display:none}
+ .aps-board-profile-overlay .bp-n-integrations{grid-column:1/-1;border-left:0;padding:4px 0 0;justify-content:flex-start}
+}
+@media(max-width:900px){
+ .aps-board-profile-overlay .bp-n-matrix{--bp-n-grid:minmax(0,1fr) 86px 66px;padding:6px 8px 10px}
+ .aps-board-profile-overlay .bp-n-row{gap:5px}
+ .aps-board-profile-overlay .bp-n-system-heading{gap:2px}
+ .aps-board-profile-overlay .bp-n-system-heading h4{font-size:14px}
+ .aps-board-profile-overlay .bp-n-system-heading .bp-n-refresh{width:26px;min-width:26px}
+ .aps-board-profile-overlay .bp-n-channel-button .bp-n-chevron{width:18px;height:20px}
+ .aps-board-profile-overlay .bp-n-desktop,.aps-board-profile-overlay .bp-n-muted-trigger{padding:14px}
+ .aps-board-profile-overlay .bp-n-muted-list{padding:0 14px}
+ .aps-board-profile-overlay .bp-n-desktop .bp-n-actions{margin-left:auto}
+}
+@media(max-width:460px){
+ .aps-board-profile-overlay .bp-n-matrix{--bp-n-grid:minmax(0,1fr) 69px 58px}
+ .aps-board-profile-overlay .bp-n-system-heading{flex-wrap:wrap}
+ .aps-board-profile-overlay .bp-n-channel-button{padding:2px!important;gap:2px!important}
+ .aps-board-profile-overlay .bp-n-channel-button .bp-n-chevron svg{display:block!important}
+ .aps-board-profile-overlay .bp-n-muted-trigger{align-items:flex-start}
+ .aps-board-profile-overlay .bp-n-muted-description,.aps-board-profile-overlay .bp-n-muted-secondary{font-size:12px}
+ .aps-board-profile-overlay .bp-n-connect{font-size:12px;padding:4px 6px}
+ .aps-board-profile-overlay .bp-n-desktop .bp-n-actions{margin-left:0}
+}
