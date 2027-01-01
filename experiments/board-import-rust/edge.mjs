@@ -1,6 +1,6 @@
 import module from './wasm-pkg/apsyntra_xlsx_pilot_bg.wasm';
 import {initSync} from './wasm-pkg/apsyntra_xlsx_pilot.js';
-import {extract} from './bridge.mjs';
+import {extractBytes} from './bridge.mjs';
 const instance={exports:initSync({module})};
 // Local disposable harness only: browser directly uploads synthetic bytes.
 const headers=()=>({'content-type':'application/json','access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'content-type','access-control-expose-headers':'x-wasm-memory','x-wasm-memory':String(instance.exports.memory.buffer.byteLength)});
@@ -14,7 +14,7 @@ export default {
     if(Number(request.headers.get('content-length'))>max)return tooLarge();
     const input=new Uint8Array(await request.arrayBuffer());
     if(input.length>max)return tooLarge();
-    const result=extract(instance,input);
+    const result=extractBytes(instance,input);
     return new Response(result,{headers:headers()});
   }
 };

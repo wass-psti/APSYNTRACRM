@@ -5,7 +5,7 @@
 use std::ops::Range;
 use xmlparser::{ElementEnd,Token,Tokenizer};
 
-pub const CHUNK_BYTES:usize=512*1024;
+pub const CHUNK_BYTES:usize=64*1024;
 
 struct Frame<'a>{
     prefix:&'a str,
