@@ -11,8 +11,7 @@ const settings={
  log_min_error_statement:'error',
  log_min_messages:'warning',
  log_parameter_max_length:'0',
- log_parameter_max_length_on_error:'0',
- log_statement:'all'
+ log_parameter_max_length_on_error:'0'
 };
 const literal=value=>"'"+String(value).replaceAll("'","''")+"'";
 function logs(name,since){
@@ -43,17 +42,21 @@ function windowRecords(raw,begin,end){
 function assertConflictLog(rows,{rpcName='wm_spreadsheet_attachment_save_v1',message='Attachment import is busy; review before retrying'}={}){
  assert.match(rpcName,/^[a-z][a-z0-9_]*$/);const functionName=new RegExp('\\b'+rpcName+'\\b');
  const attempts=rows.filter(r=>r.severity==='LOG'&&/^(?:statement:|execute\s+[^\n]*?:)\s*/i.test(r.message)&&functionName.test(r.message));
- assert.equal(attempts.length,1,'Actual SQL attachment RPC invocation must occur exactly once');
+ assert.ok(attempts.length<=1,'Actual SQL RPC invocation logged repeatedly');
  const errors=rows.filter(r=>['ERROR','FATAL','PANIC'].includes(r.severity));
- const retries=errors.filter(r=>['40001','40P01'].includes(r.code));
- assert.equal(retries.length,0,'Retryable server failure observed during exact request window');
+ assert.equal(errors.filter(r=>['40001','40P01'].includes(r.code)).length,0,'Retryable server failure observed during exact request window');
  const failures=errors.filter(r=>r.code==='PT409'&&r.message.split('\n')[0].trim()===message);
  assert.equal(failures.length,1,'Exact conflict must emit one PostgreSQL PT409');
- assert.equal(failures[0].pid,attempts[0].pid,'PT409 and actual invoking SQL backend differ');
- assert.equal(errors.filter(r=>r.pid===attempts[0].pid).length,1,'Invoking backend emitted additional errors');
- const errorStatements=rows.filter(r=>r.severity==='STATEMENT'&&r.pid===attempts[0].pid);
- if(errorStatements.length)assert.ok(errorStatements.some(r=>functionName.test(r.message)),'Error statement does not identify actual RPC');
- return {sqlInvocations:1,serverErrors:1,retryableErrors:0,sameBackend:true,backendPid:attempts[0].pid,sourceSqlstate:'PT409'};
+ const statements=rows.filter(r=>r.severity==='STATEMENT'&&functionName.test(r.message));
+ assert.equal(statements.length,1,'Exactly one actual failed RPC statement must be logged');
+ assert.equal(statements[0].pid,failures[0].pid,'PT409 and actual failed statement backend differ');
+ if(attempts.length)assert.equal(attempts[0].pid,failures[0].pid,'Logged invocation and PT409 backend differ');
+ assert.equal(errors.filter(r=>r.pid===failures[0].pid).length,1,'Invoking backend emitted additional errors');
+ // The HTTP result is 409. A successful earlier retry would have ended
+ // that request; prior failed serial/deadlock attempts must appear as
+ // verbose ERROR statements. Do not claim a total invocation log when the
+ // runtime's established log_statement mode doesn't emit every query.
+ return {failedRpcStatements:1,serverErrors:1,retryableErrors:0,sameBackend:true,backendPid:failures[0].pid,sourceSqlstate:'PT409',loggedInvocations:attempts.length||null};
 }
 function selfTest(){
  const b='BIMP_BEGIN_fixture',e='BIMP_END_fixture';
@@ -63,22 +66,24 @@ function selfTest(){
  const failure='BIMP[222][PostgREST] ERROR:  PT409: Attachment import is busy; review before retrying';
  const statement='BIMP[222][PostgREST] STATEMENT: WITH pgrst_source AS (SELECT "public"."wm_spreadsheet_attachment_save_v1"($1)) SELECT * FROM pgrst_source';
  const run=items=>assertConflictLog(windowRecords([start,...items,end].join('\n'),b,e));
- assert.equal(run([call,failure,statement]).sqlInvocations,1);
- assert.equal(run([call,failure]).serverErrors,1);
- assert.equal(assertConflictLog(windowRecords([call,failure,start,call,failure,end,call,failure].join('\n'),b,e)).sqlInvocations,1);
- assert.throws(()=>run([call,call,failure,statement]),/exactly once/);
+ assert.equal(run([call,failure,statement]).loggedInvocations,1);
+ assert.equal(run([failure,statement]).loggedInvocations,null);
+ assert.equal(assertConflictLog(windowRecords([call,failure,start,call,failure,statement,end,call,failure].join('\n'),b,e)).failedRpcStatements,1);
+ assert.throws(()=>run([call,call,failure,statement]),/logged repeatedly/);
  assert.throws(()=>run([call,failure,failure,statement]),/one PostgreSQL PT409/);
+ assert.throws(()=>run([call,failure,statement,statement]),/one actual failed RPC/);
  assert.throws(()=>run([call,'BIMP[222][PostgREST] ERROR:  40001: retry',failure,statement]),/Retryable/);
  assert.throws(()=>run([call,'BIMP[222][PostgREST] ERROR:  40P01: retry',failure,statement]),/Retryable/);
  assert.throws(()=>run([call,failure.replace('[222]','[333]'),statement]),/backend differ/);
- assert.throws(()=>run([failure,statement]),/exactly once/);
+ assert.throws(()=>run([call.replace('[222]','[333]'),failure,statement]),/backend differ/);
+ assert.throws(()=>run([failure]),/one actual failed RPC/);
  assert.throws(()=>run([call]),/one PostgreSQL PT409/);
  assert.throws(()=>windowRecords([start,start,call,failure,end].join('\n'),b,e),/begin log marker/);
  assert.throws(()=>windowRecords([call,failure,end].join('\n'),b,e),/begin log marker/);
  assert.throws(()=>windowRecords([start,call,failure].join('\n'),b,e),/end log marker/);
  assert.throws(()=>windowRecords([start,call,failure,end,end].join('\n'),b,e),/end log marker/);
- assert.throws(()=>run([call,failure,statement.replace('wm_spreadsheet_attachment_save_v1','different_rpc')]),/Error statement/);
- console.log('RETRY_LOG_OBSERVER_SELF_TEST_PASS cases=15');
+ assert.throws(()=>run([call,failure,statement.replace('wm_spreadsheet_attachment_save_v1','different_rpc')]),/one actual failed RPC/);
+ console.log('RETRY_LOG_OBSERVER_SELF_TEST_PASS cases=17');
 }
 export async function createRetryLogObserver(sql){
  assert.equal(process.env.GITHUB_ACTIONS,'true','Disposable CI required');
@@ -107,6 +112,12 @@ export async function createRetryLogObserver(sql){
  assert.equal(privileged.version,ordinary.version);assert.ok(privileged.version.startsWith('17'));
  const readSettings=()=>JSON.parse(admin("select coalesce(jsonb_agg(jsonb_build_object('name',name,'setting',setting,'source',source,'sourcefile',sourcefile) order by name),'[]'::jsonb) from pg_settings where name in ("+Object.keys(settings).map(literal).join(',')+")"));
  const old=readSettings();assert.equal(old.length,Object.keys(settings).length);
+ const readOrdinary=async()=> (await sql('select name,setting,source from pg_settings where name=any($1::text[]) order by name',[Object.keys(settings)])).rows;
+ const ordinaryOld=await readOrdinary();
+ const readFileSettings=()=>JSON.parse(admin("select coalesce(jsonb_agg(jsonb_build_object('name',name,'setting',setting,'sourcefile',sourcefile,'applied',applied,'error',error) order by name,seqno),'[]'::jsonb) from pg_file_settings where name in ("+Object.keys(settings).map(literal).join(',')+")"));
+ const fileOld=readFileSettings();
+ const roleSettings=JSON.parse(admin("select coalesce(jsonb_agg(jsonb_build_object('role',r.rolname,'setting',v) order by r.rolname,v),'[]'::jsonb) from pg_db_role_setting s join pg_roles r on r.oid=s.setrole cross join lateral unnest(s.setconfig) v where r.rolname in ('supabase_admin','authenticator','authenticated','anon','postgres') and split_part(v,'=',1) in ('log_statement','log_error_verbosity','log_min_error_statement','log_parameter_max_length','log_parameter_max_length_on_error')"));
+ console.log('DISPOSABLE_LOG_ROLE_SETTINGS',JSON.stringify(roleSettings));
  const routing=JSON.parse(admin("select jsonb_build_object('logging_collector',current_setting('logging_collector'),'log_destination',current_setting('log_destination'))"));
  assert.equal(routing.logging_collector,'off','Disposable Docker stderr logging required; logging collector is active');
  assert.ok(routing.log_destination.split(',').map(s=>s.trim()).includes('stderr'),'Disposable stderr logging destination missing');
@@ -142,6 +153,8 @@ export async function createRetryLogObserver(sql){
   }
   await reload(expected);
   const restored=readSettings();assert.ok(JSON.stringify(restored)===JSON.stringify(old),'Disposable logging source/value restoration differs: '+JSON.stringify(restored.filter((r,i)=>JSON.stringify(r)!==JSON.stringify(old[i])).map(r=>({name:r.name,setting:r.setting,source:r.source}))));
+  assert.deepEqual(await readOrdinary(),ordinaryOld,'Ordinary connection logging settings not restored');
+  assert.deepEqual(readFileSettings(),fileOld,'Underlying file settings not restored');
   changed.length=0;
   console.log('DISPOSABLE_LOG_SETTINGS_RESTORED_PASS');
  };
@@ -157,7 +170,7 @@ export async function createRetryLogObserver(sql){
  }
  assert.ok(defaultErrors.length<=1,'Default sentinel error duplicated');
  const defaultExact=old.every(row=>row.setting===settings[row.name]);
- console.log('DISPOSABLE_DEFAULT_LOG_PREFLIGHT',JSON.stringify({ordinaryNonSuperuser:true,ordinaryAlterDenied:true,adminSocketLocal:true,samePostmaster:true,adminExistingSuperuser:true,defaultErrorCount:defaultErrors.length,defaultSqlstate:defaultErrors.some(line=>/\bPT409\b/.test(line)),defaultExactLogging:defaultExact,defaultStatementMode:old.find(row=>row.name==='log_statement').setting,defaultErrorVerbosity:old.find(row=>row.name==='log_error_verbosity').setting,loggingCollector:routing.logging_collector,logDestination:routing.log_destination}));
+ console.log('DISPOSABLE_DEFAULT_LOG_PREFLIGHT',JSON.stringify({ordinaryNonSuperuser:true,ordinaryAlterDenied:true,adminSocketLocal:true,samePostmaster:true,adminExistingSuperuser:true,defaultErrorCount:defaultErrors.length,defaultSqlstate:defaultErrors.some(line=>/\bPT409\b/.test(line)),defaultExactLogging:defaultExact,defaultStatementMode:admin('show log_statement'),defaultErrorVerbosity:old.find(row=>row.name==='log_error_verbosity').setting,loggingCollector:routing.logging_collector,logDestination:routing.log_destination}));
  if(defaultExact)assert.equal(defaultErrors.length,1,'Exact default logging failed sentinel');
  const mark=async name=>{assert.match(name,/^BIMP_(?:BEGIN|END)_[0-9a-f]+$/);await sql("DO $bimp$ BEGIN RAISE LOG "+literal(name)+"; END $bimp$;");};
  const start=async()=>{
@@ -177,7 +190,7 @@ export async function createRetryLogObserver(sql){
  };
  try{
   for(const [key,value] of Object.entries(settings)){const prior=old.find(row=>row.name===key);if(prior.setting!==value){assert.notEqual(prior.source,'command line','Disposable startup overrides logging setting '+key);admin('ALTER SYSTEM SET '+key+' = '+literal(value));changed.push(key);}}
-  if(changed.length)await reload(settings);
+  if(changed.length){await reload(settings);const file=readFileSettings();for(const key of changed)assert.ok(file.some(r=>r.name===key&&r.setting===settings[key]&&r.applied&&r.error===null),'Underlying applied log setting missing '+key);}
   // Exact real PostgreSQL logging preflight: prove the ERROR/SQLSTATE once,
   // using only a disposable synthetic marker (never print the raw log).
   const sentinel='BIMP_SENTINEL_'+randomUUID().replaceAll('-',''),w=await start();

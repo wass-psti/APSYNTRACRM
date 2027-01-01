@@ -20,12 +20,13 @@ jobs:
       BOARD_IMPORT_TEST_DEPS: /tmp/board-retry-log-preflight-deps
       BOARD_RETRY_PREFLIGHT_DIR: /tmp/board-retry-log-preflight
       BOARD_RETRY_PREFLIGHT_BASE: 56b9c95d9d0118e96401b5799744e3c4c58e8de0
+      BOARD_RETRY_PREFLIGHT_PARENT: 3b020c36b89048333a3c7cca5942cfe81fe075c9
       SUPABASE_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
@@ -34,9 +35,11 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "$BOARD_RETRY_PREFLIGHT_BASE"
+          test "$(git rev-parse HEAD^)" = "$BOARD_RETRY_PREFLIGHT_PARENT"
+          test "$(git rev-parse HEAD^^)" = "$BOARD_RETRY_PREFLIGHT_BASE"
           expected="$(printf '%s\n' .github/diagnostics/board-retry-preflight/SHA256SUMS .github/diagnostics/board-retry-preflight/observer.mjs .github/diagnostics/board-retry-preflight/preflight.mjs .github/workflows/board-retry-log-preflight.yml | sort)"
           test "$(git diff --name-only "$BOARD_RETRY_PREFLIGHT_BASE" HEAD | sort)" = "$expected"
+          test "$(git diff --name-only "$BOARD_RETRY_PREFLIGHT_PARENT" HEAD | sort)" = "$expected"
           sha256sum -c .github/diagnostics/board-retry-preflight/SHA256SUMS
           node --check .github/diagnostics/board-retry-preflight/preflight.mjs
           node .github/diagnostics/board-retry-preflight/observer.mjs --self-test
