@@ -195,7 +195,7 @@ pub fn extract(bytes:&[u8])->Result<Value>{
     let mut names=HashSet::new();let mut total=0u64;
     for i in 0..zip.len(){
         let f=zip.by_index(i).map_err(|_|"Damaged XLSX directory.".to_string())?;
-        let name=f.name();
+        let name=f.name().map_err(|_|"Unsafe or duplicate XLSX path.".to_string())?;
         if name.is_empty()||name.contains("..")||name.starts_with('/')||name.contains('\\')||!names.insert(name.to_string()){return Err("Unsafe or duplicate XLSX path.".into())}
         if !matches!(f.compression(),CompressionMethod::Stored|CompressionMethod::Deflated){return Err("Unsupported XLSX compression method.".into())}
         if f.compressed_size()>MAX_FILE{return Err("XLSX compressed entry exceeds the 8 MB input limit.".into())}
