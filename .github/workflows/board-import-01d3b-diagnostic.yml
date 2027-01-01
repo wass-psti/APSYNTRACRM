@@ -20,13 +20,14 @@ jobs:
       BOARD_IMPORT_TEST_DEPS: /tmp/board-import-signed-deps
       BOARD_IMPORT_DRAFT_DIR: .github/diagnostics/board-import-01d3b
       BOARD_IMPORT_DIAGNOSTIC_BASE: 28abeb023027bd789df421173a4e1a09ec7b6fa0
+      BOARD_IMPORT_DIAGNOSTIC_PARENT: 605e74d7c93591f5d61d450e996339fad2338b16
       SUPABASE_TELEMETRY_DISABLED: '1'
       TMPDIR: /tmp
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
@@ -35,7 +36,10 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "$BOARD_IMPORT_DIAGNOSTIC_BASE"
+          test "$(git rev-parse HEAD^)" = "$BOARD_IMPORT_DIAGNOSTIC_PARENT"
+          test "$(git rev-parse HEAD^^)" = "$BOARD_IMPORT_DIAGNOSTIC_BASE"
+          revised="$(printf '%s\n' .github/diagnostics/board-import-01d3b/SHA256SUMS .github/diagnostics/board-import-01d3b/forward-replay-proposed.json .github/workflows/board-import-01d3b-diagnostic.yml | sort)"
+          test "$(git diff --name-only "$BOARD_IMPORT_DIAGNOSTIC_PARENT" HEAD | sort)" = "$revised"
           expected="$(printf '%s\n' .github/diagnostics/board-import-01d3b/SHA256SUMS .github/diagnostics/board-import-01d3b/candidate-lock-review.sql .github/diagnostics/board-import-01d3b/forward-replay-proposed.json .github/diagnostics/board-import-01d3b/signed-acceptance-draft.mjs .github/workflows/board-import-01d3b-diagnostic.yml | sort)"
           test "$(git diff --name-only "$BOARD_IMPORT_DIAGNOSTIC_BASE" HEAD | sort)" = "$expected"
           sha256sum -c "$BOARD_IMPORT_DRAFT_DIR/SHA256SUMS"
@@ -45,12 +49,12 @@ jobs:
           import {readFileSync} from 'node:fs';
           import {createHash} from 'node:crypto';
           const manifest=JSON.parse(readFileSync(process.env.BOARD_IMPORT_DRAFT_DIR+'/forward-replay-proposed.json','utf8'));
-          assert.equal(Object.keys(manifest).length,65);
+          assert.equal(Object.keys(manifest).length,66);
           for(const [path,expected] of Object.entries(manifest)){
             assert.match(path,/^(supabase\/migrations|sql\/(status-production-07|column-production-08)\/applied)\/[A-Za-z0-9_.-]+\.sql$/);
             assert.equal(createHash('sha256').update(readFileSync(path)).digest('hex'),expected,path);
           }
-          console.log('EXACT_FORWARD_SOURCE_PREFLIGHT_PASS sources=65');
+          console.log('EXACT_FORWARD_SOURCE_PREFLIGHT_PASS sources=66');
           NODE
       - name: Install isolated signed-test dependency only
         run: npm install --prefix "$BOARD_IMPORT_TEST_DEPS" --ignore-scripts --no-audit --no-fund pg@8.16.3
