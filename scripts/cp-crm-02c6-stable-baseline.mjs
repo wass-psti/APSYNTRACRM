@@ -6,11 +6,12 @@ import {extname,resolve,sep} from 'node:path';
 import {chromium} from 'playwright';
 import {WORK_MANAGEMENT_WORKSPACE_ID as workspaceId} from '../frontend/workspace-identity.js';
 const origin='http://localhost', root=process.cwd(), id=n=>'12345678-0000-4000-8000-'+String(n).padStart(12,'0');
+const narrowFixture=process.env.NARROW_QUALIFY==='1';
 const TOTAL=Number(process.env.TOTAL||138),FIRST=TOTAL-8,MOUNTED=Math.min(FIRST,48)+8;
 const actor=id(1),boardId=id(2),email='perf-fixture@example.invalid',stamp='2026-12-29T10:00:00Z';
 const board={id:boardId,workspace_id:workspaceId,name:'Synthetic populated Board',status:'active',archived_at:null,trashed_at:null,updated_at:stamp,item_count:TOTAL};
 const groups=[{id:id(3),board_id:boardId,title:'Synthetic group A',position:0},{id:id(4),board_id:boardId,title:'Synthetic group B',position:1}];
-const columns=Array.from({length:12},(_,i)=>({id:id(10+i),board_id:boardId,name:'Field '+i,data_type:i<8?'text':'number',column_key:'custom:field-'+i,position:i,system_key:null,visible:true,config:{}}));
+const columns=Array.from({length:12},(_,i)=>({id:id(10+i),board_id:boardId,name:'Field '+i,data_type:narrowFixture&&i===11?'status':i<8?'text':'number',column_key:'custom:field-'+i,position:i,system_key:null,visible:true,config:{}}));
 const items=Array.from({length:TOTAL},(_,i)=>({id:id(100+i),board_id:boardId,group_id:groups[i<FIRST?0:1].id,title:'Synthetic item '+i,position:i+1,archived_at:null,created_at:stamp,updated_at:stamp,status:'not_started'}));
 const values=items.flatMap((item,i)=>columns.filter((c,j)=>(i+j)%12<5).map((column,j)=>({item_id:item.id,column_id:column.id,value:column.data_type==='number'?i+j:'Fixture text '+i+'-'+j})));
 const catalog=[board,...Array.from({length:260},(_,i)=>({...board,id:id(1000+i),name:'Synthetic board '+i,item_count:0}))];
@@ -30,6 +31,23 @@ function instrument(s){
   tap('function mountBoardTable(){','mountBoardTable');
   tap('async function loadSharedWidths(){','loadSharedWidths');
   tap('async function syncStatusIndicators(){','syncStatusIndicators');
+ }
+ if(process.env.NARROW_QUALIFY==='1'||process.env.NARROW_TIMING==='1'){
+  const tap=(a,b)=>{assert.equal(s.split(a).length,2,a);s=s.replace(a,b);};
+  if(process.env.PERF_APP_SOURCE){
+   const mark='snapshot.groupMarkup.set(id,fresh);snapshot.filterMarkup={args:filterArgs,markup:filterMarkup};';
+   tap(mark,mark+"(globalThis.__qaNarrowCommits??=[]).push({groupId:id,count:newIds.length,virtual,query:state.boardItemSearch,route:location.hash});");
+  }
+  if(process.env.NARROW_QUALIFY==='1'){
+   const start=s.indexOf('function scheduleBoardSearchProjection('),end=s.indexOf("root.addEventListener('compositionend'",start);
+   let b=s.slice(start,end);
+   const once=(a,c)=>{assert.equal(b.split(a).length,2,a);b=b.replace(a,c);};
+   const record=(kind)=>"(globalThis.__qaNarrowEvents??=[]).push({kind:"+JSON.stringify(kind)+",at:performance.now(),query:input.value,route:location.hash,inline:!!state.inlineCell});";
+   once('boardSearchProjectionTimer=setTimeout(()=>{',record('schedule')+'boardSearchProjectionTimer=setTimeout(()=>{'+record('fire'));
+   once('auth.userId!==scope.actor||state.context?.user_id!==scope.actor||routeSerial!==scope.route)return;', 'auth.userId!==scope.actor||state.context?.user_id!==scope.actor||routeSerial!==scope.route){'+record('scope-reject')+'return;}');
+   once('deferVisibleBoardContent();return;',record('defer')+'deferVisibleBoardContent();return;');
+   s=s.slice(0,start)+b+s.slice(end);
+  }
  }
  const render='function render(){';
  const preferences='async function readBoardGroupPreferences(snapshot){';
@@ -61,6 +79,7 @@ function instrument(s){
  once('boardSearchProjectionTimer=setTimeout(()=>{', "globalThis.__qaTiming?.mark('debounceScheduled',input);boardSearchProjectionTimer=setTimeout(()=>{");
  once('boardSearchProjectionTimer=null;\n  if(!input.isConnected', "boardSearchProjectionTimer=null;globalThis.__qaTiming?.mark('debounceFired',input);\n  if(!input.isConnected");
  once('render();restoreBoardSearch({caret});',"render();restoreBoardSearch({caret});globalThis.__qaTiming?.commit();");
+ if(block.includes('if(skipOrdinarySearchNoop(input))return;'))once('if(skipOrdinarySearchNoop(input))return;',"if(skipOrdinarySearchNoop(input)){globalThis.__qaTiming?.commit();return;}");
  s=s.slice(0,start)+block+s.slice(end);
  }
  return s.replace(render,render+"globalThis.__qaReadContextDiagnostics??=()=>db.getWorkspaceContextDiagnostics();if(state.view==='board'&&!state.loading&&state.board?.items?.length==="+TOTAL+"){globalThis.__mounts++;globalThis.__themeAtMount=[...document.head.querySelectorAll('link[data-aps-board-team-theme],link[data-aps-board-essentials]')].filter(link=>!!link.sheet).length;}const qaRenderId=globalThis.__qaIntermediate?.beginRender(state.view,state.boardItemSearch);try{return renderFixture();}finally{globalThis.__qaIntermediate?.endRender(qaRenderId);}}\nfunction renderFixture(){")
@@ -84,6 +103,12 @@ try{
     if(process.env.LOCAL_QUERY==='1'&&path.endsWith('/frontend/board/presentation/monday-board.css'))bytes=await readFile('/tmp/monday-board-local-query.css');
     if(process.env.STAGED_BOARD==='1'&&path.endsWith('/frontend/board/presentation/window.js'))bytes=await readFile('/tmp/window-board-staged.js');
     if(process.env.STAGED_BOARD==='1'&&path.endsWith('/frontend/board/presentation/presentation.js'))bytes=await readFile('/tmp/presentation-board-staged.js');
+    if(process.env.PERF_WINDOW_SOURCE&&path.endsWith('/frontend/board/presentation/window.js'))bytes=await readFile(process.env.PERF_WINDOW_SOURCE);
+    if((process.env.NARROW_QUALIFY==='1'||process.env.NARROW_TIMING==='1')&&path.endsWith('/frontend/board/presentation/window.js')){
+     const w=bytes.toString('utf8');
+     const marker='let models=new Map();';assert.equal(w.split(marker).length,2);
+     bytes=Buffer.from(w+"\nglobalThis.__qaWindowState=()=>({models:[...models.keys()],mounted:mounted.map(p=>p.model.groupId),pending:!!cancelPending});\n");
+    }
     if(process.env.PROVENANCE==='1'&&path.endsWith('/frontend/board/presentation/window.js')){
      let windowSource=bytes.toString('utf8');
      const tap=(marker,label,details='{}')=>{assert.equal(windowSource.split(marker).length,2);windowSource=windowSource.replace(marker,marker+"(globalThis.__windowProvenance??=[]).push({at:Date.now(),route:location.hash,name:"+JSON.stringify(label)+",...("+details+")});");};
@@ -117,15 +142,15 @@ try{
    work_board_access:true,
    wm_board_ui_read:{board_id:boardId,revision:0,primary_label:'Item',tabs:[],column_labels:{}},
    wm_board_group_view_read:{board_id:boardId,groups:groups.map(g=>({group_id:g.id,collapsed:false,revision:1}))},
-   wm_board_subitem_counts_v1:{board_id:boardId,counts:{[items[0].id]:3,[items[FIRST].id]:1}},
-   wm_board_item_update_counts_v1:{boardId,counts:(args.p_item_ids||[]).map(itemId=>({itemId,count:'0',latestCreatedAt:null}))}
+   wm_board_subitem_counts_v1:{board_id:boardId,counts:{[items[0].id]:3,[items[FIRST].id]:1,...(narrowFixture?{[items[13].id]:2}:{})}},
+   wm_board_item_update_counts_v1:{boardId,counts:(args.p_item_ids||[]).map(itemId=>({itemId,count:narrowFixture&&[items[13].id,items[FIRST].id].includes(itemId)?'7':'0',latestCreatedAt:narrowFixture&&[items[13].id,items[FIRST].id].includes(itemId)?stamp:null}))}
   };
   if(rpc==='wm_board_group_view_read')await new Promise(r=>setTimeout(r,120));
   let value=u.pathname==='/auth/v1/user'?{id:actor,email}:mapped[rpc]??false;
   if(['wm_board_widths_read_v1','wm_board_status_policy_indicators_v1'].includes(rpc)){
    const attempt=(receiptAttempts.get(rpc)||0)+1;receiptAttempts.set(rpc,attempt);
    value=receiptMode==='malformed'||(receiptMode==='malformed-first'&&attempt===1)?false:
-    rpc==='wm_board_widths_read_v1'?{boardId,canSet:true,widths:{}}:{board_id:boardId,updated_at:stamp,view_restriction_supported:false,rows:[]};
+    rpc==='wm_board_widths_read_v1'?{boardId,canSet:true,widths:{}}:{board_id:boardId,updated_at:stamp,view_restriction_supported:false,rows:narrowFixture?[{column_id:columns[11].id,required:true,editing_restricted:false}]:[]};
    calls.at(-1).receipt=value;
   }
   return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify(value)});
@@ -179,9 +204,69 @@ try{
  assert.equal(actual.narrow,actual.nameWidth>actual.groupWidth-120,'Exact pin-fit rule for the measured viewport');
  if(width===390){assert.equal(actual.rowHeight,44,'Latest phone row height');assert.ok(actual.nameWidth<=216,'Latest on-screen phone name width');assert.equal(actual.narrow,false,'Phone name column fits and remains pinned');}
  if(process.env.LOCAL_QUERY==='1')assert.equal(await page.locator('[data-mb71-clear]').isVisible(),false);
- const preflight=process.env.PREFLIGHT==='1',noopQualify=process.env.NOOP_QUALIFY==='1';
+ const preflight=process.env.PREFLIGHT==='1',noopQualify=process.env.NOOP_QUALIFY==='1',narrowQualify=narrowFixture;
  await page.waitForFunction(()=>{const b=document.querySelector('[data-r135-count]');return b?.textContent==='3'&&!b.hidden&&b.getAttribute('aria-label')==='3 subitems'},null,{timeout:15000});
- if(noopQualify){
+ if(narrowQualify){
+  assert.equal(preflight,false);assert.equal(noopQualify,false);assert.equal(receiptMode,'valid');assert.equal(TOTAL,138);
+  const candidate=!!process.env.PERF_APP_SOURCE,input=page.locator('#search-board-items');
+  const expected=q=>items.filter(i=>i.title.toLowerCase().includes(q.toLowerCase())).map(i=>i.id);
+  const settle=()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  const query=async q=>{await input.focus();await page.keyboard.press('ControlOrMeta+A');await page.keyboard.insertText(q);
+   await page.waitForFunction(({q,ids})=>{const f=document.querySelector('#search-board-items');return f?.value===q&&f.defaultValue===q&&JSON.stringify([...document.querySelectorAll('table.board-table-custom tbody tr[data-bulk-row]')].map(r=>r.dataset.bulkRow))===JSON.stringify(ids);},{q,ids:expected(q)},{timeout:15000});await settle();};
+  const clear=async()=>{await page.locator('[data-mb71-clear]').click();await page.waitForFunction(n=>document.querySelector('#search-board-items')?.value===''&&document.querySelectorAll('table.board-table-custom tbody tr[aria-rowindex]').length===n,MOUNTED,{timeout:15000});await settle();assert.equal(await page.evaluate(()=>document.querySelector('#search-board-items')?.defaultValue),'');};
+  await page.waitForFunction(({row,status})=>{const b=document.querySelector('[data-board-update-count="'+row+'"]'),s=document.querySelector('[data-r135-count="'+row+'"]');return b?.textContent==='7'&&!b.hidden&&s?.textContent==='2'&&!s.hidden&&!!document.querySelector('th[data-column-key="col:'+status+'"] .aps-status-required');},{row:items[13].id,status:columns[11].id},{timeout:15000});
+  const snapshot=()=>page.evaluate(()=>{
+   const input=document.querySelector('#search-board-items'),host=input.closest('.mb71-search'),clear=host.querySelector('[data-mb71-clear]'),rail=document.querySelector('[data-board-horizontal-rail]');
+   const attrs=(el,keys)=>Object.fromEntries(keys.map(k=>[k,el.getAttribute(k)]));
+   const label=el=>({tag:el.tagName,text:el.textContent.trim(),attrs:attrs(el,['aria-label','aria-description','aria-pressed','aria-expanded','aria-haspopup','aria-disabled','role','tabindex','title','data-action','data-column-key','data-item-id','data-board-update-count','data-r135-count']),hidden:el.hidden,disabled:!!el.disabled,checked:el.type==='checkbox'?el.checked:null,badge:(el.hasAttribute('data-r135-count')||el.hasAttribute('data-board-update-count')||el.matches('.aps-status-required,.aps-status-locked,.aps-status-view'))?{className:el.className,color:getComputedStyle(el).color}:null});
+   const groups=[...document.querySelectorAll('.group-heading[data-group-id]')].map(el=>({id:el.dataset.groupId,text:el.textContent.trim(),controls:[...el.querySelectorAll('button,[role=button],summary')].map(label)}));
+   const tables=[...document.querySelectorAll('table.board-table-custom')].map(t=>({group:t.dataset.groupId,attrs:attrs(t,['aria-rowcount','data-board-virtual','data-mb82-header','data-mb82-item','data-mb-phone-rows','data-mb81-pin-count','width']),
+    header:[...t.querySelectorAll('thead th')].map(th=>({text:th.textContent.trim(),attrs:attrs(th,['scope','data-column-key']),controls:[...th.querySelectorAll('button,input,[role=img]')].map(label)})),
+    rows:[...t.querySelectorAll('tbody tr[data-bulk-row]')].map(r=>({id:r.dataset.bulkRow,attrs:attrs(r,['aria-rowindex','aria-selected','data-searchable']),cells:[...r.cells].map(c=>({text:c.textContent.trim(),controls:[...c.querySelectorAll('button,input,textarea,select,[aria-label],[data-r135-count],[data-board-update-count]')].map(label)}))})),
+    foot:[...t.querySelectorAll('tfoot td')].map(c=>({text:c.textContent.trim(),attrs:attrs(c,['aria-label']),controls:[...c.querySelectorAll('button,input,textarea,select,[aria-label]')].map(label)}))}));
+   return {canonical:{toolbar:{value:input.value,defaultValue:input.defaultValue,attribute:input.getAttribute('value'),placeholder:input.placeholder,caret:[input.selectionStart,input.selectionEnd],focused:document.activeElement===input,clearHidden:clear.hidden,clearLabel:clear.getAttribute('aria-label'),hasQuery:host.classList.contains('has-query'),optionExpanded:host.querySelector('[data-mb71-options]').getAttribute('aria-expanded'),panelHidden:host.querySelector('.mb71-search-panel').hidden},
+    filter:document.querySelector('.mb90-panel .mb90-status')?.textContent,facets:[...document.querySelectorAll('.mb90-panel .mb90-choice')].map(el=>[el.dataset.key,el.dataset.value,el.textContent.trim(),el.hidden,el.getAttribute('aria-pressed')]),groups,tables},layout:{railGeometry:[...document.querySelectorAll('[data-board-horizontal-rail],.board-group-scroll')].map(e=>({left:e.scrollLeft,max:e.scrollWidth-e.clientWidth,width:e.clientWidth})),railWidth:rail?.getBoundingClientRect().width,rowHeight:document.querySelector('table.board-table-custom tbody tr[data-bulk-row]')?.getBoundingClientRect().height,nameWidth:document.querySelector('table.board-table-custom thead th:first-child')?.getBoundingClientRect().width}};
+  });
+  const capture=()=>page.evaluate(({a,b})=>{const table=id=>document.querySelector('table[data-group-id="'+id+'"]'),A=table(a),B=table(b);
+   window.__narrowRefs={input:document.querySelector('#search-board-items'),a:A,head:A.tHead,add:A.querySelector('.board-add-item-row'),scroll:A.closest('.board-group-scroll'),b:B,bHeading:B.closest('.board-group-panel').previousElementSibling,bRows:[...B.querySelectorAll('tbody tr[data-bulk-row]')],rail:document.querySelector('[data-board-horizontal-rail]'),mounts:window.__mounts,commits:(window.__qaNarrowCommits||[]).length};return {window:window.__qaWindowState?.(),commits:window.__narrowRefs.commits};},{a:groups[0].id,b:groups[1].id});
+  const identity=()=>page.evaluate(({a,b})=>{const r=window.__narrowRefs,A=document.querySelector('table[data-group-id="'+a+'"]'),B=document.querySelector('table[data-group-id="'+b+'"]');
+   return {input:r.input===document.querySelector('#search-board-items'),a:r.a===A,head:r.head===A.tHead,add:!!r.add&&r.add===A.querySelector('.board-add-item-row'),scroll:r.scroll===A.closest('.board-group-scroll'),b:r.b===B,bHeading:r.bHeading===B.closest('.board-group-panel').previousElementSibling,bRows:r.bRows.every((e,i)=>e===B.querySelectorAll('tbody tr[data-bulk-row]')[i]),rail:r.rail===document.querySelector('[data-board-horizontal-rail]'),mountDelta:window.__mounts-r.mounts,commitDelta:(window.__qaNarrowCommits||[]).length-r.commits,commits:window.__qaNarrowCommits||[],window:window.__qaWindowState?.()};},{a:groups[0].id,b:groups[1].id});
+  await input.focus();await page.evaluate(()=>window.__sourceBeforeS=document.querySelector('#search-board-items'));await page.keyboard.type('S');
+  await page.waitForFunction(()=>document.querySelector('#search-board-items')?.defaultValue==='S'&&!document.querySelector('[data-mb71-clear]').hidden,null,{timeout:15000});await settle();
+  assert.equal(await page.evaluate(()=>window.__sourceBeforeS===document.querySelector('#search-board-items')),candidate,'same shape source no-op');
+  const initial=await capture();assert.deepEqual(initial.window?.models,[groups[0].id]);assert.deepEqual(initial.window?.mounted,[groups[0].id]);
+  const beforeRead=calls.length;
+  for(const [q,stage] of [['Synthetic item 1','mid'],['Synthetic item 13','end']]){
+   if(stage==='end')await capture();await query(q);
+   const actualIdentity=await identity(),canonical=await snapshot();
+   console.log('NARROW_CANONICAL '+JSON.stringify({stage,...canonical}));console.log('NARROW_STAGE '+JSON.stringify({stage,candidate,actualIdentity}));
+   assert.deepEqual(canonical.canonical.tables.map(t=>[t.group,t.rows.length]),[[groups[0].id,stage==='mid'?41:1],[groups[1].id,8]]);
+   assert.deepEqual(actualIdentity.window?.models,[]);assert.deepEqual(actualIdentity.window?.mounted,[]);
+   for(const key of ['input','a','head','add','scroll','b','bHeading','bRows','rail'])assert.equal(actualIdentity[key],candidate,key+' '+stage);
+   assert.equal(actualIdentity.mountDelta,candidate?0:1);assert.equal(actualIdentity.commitDelta,candidate?1:0);
+   if(candidate){const last=actualIdentity.commits.at(-1);assert.equal(last.groupId,groups[0].id);assert.equal(last.count,stage==='mid'?41:1);assert.equal(last.virtual,stage==='mid');}
+   assert.deepEqual(canonical.canonical.toolbar.caret,[q.length,q.length]);assert.equal(canonical.canonical.toolbar.focused,true);assert.ok(canonical.canonical.filter.includes(String(stage==='mid'?49:9)));
+  }
+  assert.equal(calls.length,beforeRead,'two changed search projections issue no additional RPCs');
+  await page.evaluate(()=>window.__narrowClear=document.querySelector('#search-board-items'));await clear();assert.equal(await page.evaluate(()=>window.__narrowClear.isConnected),false);assert.deepEqual(await page.evaluate(()=>window.__qaWindowState?.().models),[groups[0].id]);
+  // Newly materialized off-window row, actual native keyboard edit, then discard.
+  await query('Synthetic item 1');const newRow=items[100],trigger=page.locator('[data-action="inline-cell-start"][data-column-key="record"][data-item-id="'+newRow.id+'"]');
+  await trigger.focus();await trigger.press('F2');const editor=page.locator('[data-inline-cell-form] input:not([type=hidden])').first();await editor.waitFor({timeout:8000});
+  assert.equal(await editor.inputValue(),newRow.title);await editor.press('End');await page.keyboard.type('-draft');assert.equal(await editor.inputValue(),newRow.title+'-draft');await editor.press('Escape');await trigger.waitFor({timeout:8000});assert.ok((await trigger.textContent()).includes(newRow.title));console.log('NARROW_EDITOR_PASS '+JSON.stringify({id:newRow.id,initial:newRow.title,discarded:true}));
+  await clear();await page.evaluate(()=>window.scrollTo(0,0));await settle();
+  const selection=page.locator('[data-board-select-item="'+items[13].id+'"]');await selection.click();await page.waitForFunction(id=>document.querySelector('[data-board-select-item="'+id+'"]')?.checked,items[13].id);
+  await page.evaluate(()=>{window.__selectionInput=document.querySelector('#search-board-items');window.__selectionCommitCount=(window.__qaNarrowCommits||[]).length;});await query('Synthetic item 1');
+  assert.equal(await page.evaluate(()=>window.__selectionInput.isConnected),false);assert.equal(await selection.isChecked(),true);assert.equal(await page.evaluate(()=>(window.__qaNarrowCommits||[]).length),await page.evaluate(()=>window.__selectionCommitCount));
+  await selection.press('Space');assert.equal(await selection.isChecked(),false);await clear();await page.evaluate(()=>window.scrollTo(0,0));await settle();
+  // Actual pointer opens the native editor while the real changed-query timer is waiting.
+  await input.focus();const pendingCell=page.locator('[data-action="inline-cell-start"][data-column-key="record"][data-item-id="'+items[1].id+'"] .board-wrap-cell'),rect=await pendingCell.boundingBox();assert.ok(rect&&rect.y>=0&&rect.y+rect.height<=860,'visible pending editor target');
+  const beforePending=await page.evaluate(()=>({n:(window.__qaNarrowEvents||[]).length,commits:(window.__qaNarrowCommits||[]).length}));await page.keyboard.insertText('Synthetic item 1');await page.mouse.click(rect.x+rect.width/2,rect.y+rect.height/2);
+  await editor.waitFor({timeout:8000});const initialEditor=await editor.inputValue();await page.waitForFunction(n=>(window.__qaNarrowEvents||[]).slice(n).some(e=>e.kind==='defer'&&e.inline),beforePending.n,{timeout:3000});
+  assert.equal(await page.evaluate(()=>(window.__qaNarrowCommits||[]).length),beforePending.commits);assert.equal(await editor.inputValue(),initialEditor);await editor.press('Escape');await page.waitForFunction(()=>!document.querySelector('[data-inline-cell-form]'));
+  await page.waitForFunction(()=>document.querySelector('#search-board-items')?.value==='Synthetic item 1'&&!document.querySelector('[data-mb71-clear]').hidden,null,{timeout:15000});
+  await clear();await page.evaluate(()=>window.scrollTo(0,0));await settle();
+  console.log('NARROW_FALLBACK_PASS '+JSON.stringify({selection:true,editor:true,clear:true,events:await page.evaluate(()=>window.__qaNarrowEvents||[])}));
+ }else if(noopQualify){
   assert.equal(preflight,false);assert.equal(receiptMode,'valid');
   const candidateArm=!!process.env.PERF_APP_SOURCE;
   const ids=['wm_board_widths_read_v1','wm_board_status_policy_indicators_v1'];
@@ -337,6 +422,10 @@ try{
   await page.evaluate(()=>window.__queryRows=[...document.querySelectorAll('table.board-table-custom tbody tr[data-bulk-row]')]);
  }
 
+ if(process.env.NARROW_TIMING==='1'){
+  const commits=await page.evaluate(()=>window.__qaNarrowCommits||[]);
+  console.log('NARROW_TIMED_COMMITS '+JSON.stringify({commits,window:await page.evaluate(()=>window.__qaWindowState?.())}));
+ }
  const queryStyles=await styles();
  await page.keyboard.press('Tab');
  assert.equal(await page.evaluate(()=>document.activeElement?.hasAttribute('data-mb71-clear')),true,'nonempty Clear must be focusable');
@@ -431,13 +520,25 @@ try{
  }
  assert.ok(!reads.some(name=>/wm_board_group_view_set|wm_set_board_cell|wm_create|wm_delete|wm_board_group_cas/.test(name)),reads.join(','));
  assert.deepEqual(errors,[]);
+ let pendingRoute=null;
+ if(narrowQualify){
+  await page.locator('#search-board-items').focus();
+  pendingRoute=await page.evaluate(()=>({events:(window.__qaNarrowEvents||[]).length,commits:(window.__qaNarrowCommits||[]).length}));
+  await page.keyboard.insertText('Synthetic item 1');
+ }
  const navigationStart=await page.evaluate(()=>{const start=performance.now();location.hash='#/overview';return start;});
  await page.waitForFunction(()=>!document.head.querySelector('link[data-aps-board-team-theme],link[data-aps-board-essentials]'));
  assert.equal(await page.locator('link[data-aps-board-team-theme],link[data-aps-board-essentials]').count(),0);
  const navigationMs=await page.evaluate(start=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(performance.now()-start)))),navigationStart);
+ if(pendingRoute){
+  await page.waitForFunction(n=>(window.__qaNarrowEvents||[]).slice(n).some(e=>e.kind==='scope-reject'&&e.route==='#/overview'),pendingRoute.events,{timeout:4000});
+  assert.equal(await page.evaluate(()=>(window.__qaNarrowCommits||[]).length),pendingRoute.commits);
+  assert.equal(await page.locator('#search-board-items').count(),0);
+  console.log('NARROW_ROUTE_PASS '+JSON.stringify({events:await page.evaluate(n=>(window.__qaNarrowEvents||[]).slice(n),pendingRoute.events),commits:pendingRoute.commits}));
+ }
  if(process.env.PROVENANCE==='1')console.log('WINDOW_PROVENANCE '+JSON.stringify(await page.evaluate(()=>({events:window.__windowProvenance||[],lateRequests:window.__requestProvenance||[],sync:window.__syncEvents||[]}))));
  console.log('ALL_RPC_TIMELINE '+JSON.stringify(calls));console.log('CONTEXT_DIAGNOSTICS '+JSON.stringify(await page.evaluate(()=>window.__qaReadContextDiagnostics?.()||[])));if(process.env.AUTH_PROVENANCE==='1'){const origins=await page.evaluate(()=>window.__qaAuthOrigins||[]);console.log('AUTH_RPC_ORIGINS '+JSON.stringify(origins));console.log('AUTH_RPC_PROVENANCE_TIMELINE '+JSON.stringify(calls));}
  console.log('BOARD_TEAM_LAYOUT_MOUNT_PASS '+JSON.stringify({width,...actual,navigationMs,coreArgs:coreTimeline.map(({rpc,args})=>({rpc,args})),reads:reads.length,rpcCounts:Object.fromEntries([...new Set(reads)].sort().map(name=>[name,reads.filter(r=>r===name).length]))}));
- }catch(e){if(process.env.AUTH_PROVENANCE==='1')console.log('AUTH_RPC_ORIGINS_FAILURE '+JSON.stringify({origins:await page.evaluate(()=>window.__qaAuthOrigins||[]).catch(()=>[]),calls}));if(process.env.PREFLIGHT==='1')console.log('FUNCTIONAL_FAILURE_GEOMETRY '+JSON.stringify(await page.evaluate(()=>({focus:{tag:document.activeElement?.tagName,id:document.activeElement?.id,cls:document.activeElement?.className},rail:[...document.querySelectorAll('[data-board-horizontal-rail],.board-group-scroll')].map(el=>({left:el.scrollLeft,max:el.scrollWidth-el.clientWidth,clientWidth:el.clientWidth,scrollWidth:el.scrollWidth,clientHeight:el.clientHeight,rect:el.getBoundingClientRect().toJSON()})),scrollY,events:window.__functionalEvents||[],syncEvents:window.__syncEvents||[]})).catch(error=>({snapshotError:error.message}))));console.log('FIXTURE_FAILURE',e.message,JSON.stringify(calls.slice(-25)),errors);throw e}finally{await context.close();}
+ }catch(e){if(process.env.AUTH_PROVENANCE==='1')console.log('AUTH_RPC_ORIGINS_FAILURE '+JSON.stringify({origins:await page.evaluate(()=>window.__qaAuthOrigins||[]).catch(()=>[]),calls}));if(process.env.PREFLIGHT==='1'||process.env.NARROW_QUALIFY==='1')console.log('FUNCTIONAL_FAILURE_GEOMETRY '+JSON.stringify(await page.evaluate(()=>({focus:{tag:document.activeElement?.tagName,id:document.activeElement?.id,cls:document.activeElement?.className},rail:[...document.querySelectorAll('[data-board-horizontal-rail],.board-group-scroll')].map(el=>({left:el.scrollLeft,max:el.scrollWidth-el.clientWidth,clientWidth:el.clientWidth,scrollWidth:el.scrollWidth,clientHeight:el.clientHeight,rect:el.getBoundingClientRect().toJSON()})),scrollY,events:window.__functionalEvents||[],syncEvents:window.__syncEvents||[]})).catch(error=>({snapshotError:error.message}))));console.log('FIXTURE_FAILURE',e.message,JSON.stringify(calls.slice(-25)),errors);throw e}finally{await context.close();}
  }
 }finally{await browser.close();}

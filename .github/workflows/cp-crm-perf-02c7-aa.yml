@@ -1,8 +1,8 @@
-name: CP-CRM-PERF-02D.6 changed-query callback attribution
+name: CP-CRM-PERF-02D.7 narrowed-group full-app screen
 on:
   push:
     branches: [diagnostic/cp-crm-perf-02c7-aa-20270101]
-    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02c6-stable-baseline.mjs', 'scripts/cp-crm-02c7-aa-summary.py', 'scripts/cp-crm-02d2-rpc-summary.py', 'scripts/cp-crm-02d3-causal-summary.py', 'scripts/cp-crm-02d4-intermediate-summary.py', 'scripts/cp-crm-02d5-noop.patch', 'scripts/cp-crm-02d5-screen-summary.py', 'scripts/cp-crm-02d6-native-rail-diagnostic.patch', 'scripts/cp-crm-02d6-changed-query-summary.py']
+    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02c6-stable-baseline.mjs', 'scripts/cp-crm-02d7-narrowing.patch', 'scripts/cp-crm-02d7-narrowing-summary.py']
 permissions:
   contents: read
 jobs:
@@ -29,28 +29,36 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npx --no-install playwright install --with-deps --only-shell chromium
           test "$(git rev-parse HEAD)" = 96770ac4e085be629144c8465fe48bf8b6333f8b
-          test "$(sha256sum frontend/app.js | cut -d' ' -f1)" = 3aed8db6949f4f345ae9e7aa5bb785c865c92afe0c575c74960e6b6ccb20793b
-          cp ../diagnostic/scripts/cp-crm-02c6-stable-baseline.mjs ../diagnostic/scripts/cp-crm-02c7-aa-summary.py ../diagnostic/scripts/cp-crm-02d2-rpc-summary.py ../diagnostic/scripts/cp-crm-02d3-causal-summary.py ../diagnostic/scripts/cp-crm-02d4-intermediate-summary.py ../diagnostic/scripts/cp-crm-02d5-screen-summary.py ../diagnostic/scripts/cp-crm-02d6-changed-query-summary.py scripts/
+          cp ../diagnostic/scripts/cp-crm-02c6-stable-baseline.mjs ../diagnostic/scripts/cp-crm-02d7-narrowing-summary.py scripts/
           node --check scripts/cp-crm-02c6-stable-baseline.mjs
-      - name: Build exact narrow no-op candidate in disposable fixture
+      - name: Build exact reviewed two-file candidate in disposable fixture
         id: build
         working-directory: fixture
         run: |
           set -euo pipefail
           mkdir -p artifacts
-          patch --batch --fuzz=0 -p1 -o "$RUNNER_TEMP/board-noop-candidate.mjs" < ../diagnostic/scripts/cp-crm-02d5-noop.patch
           test "$(sha256sum frontend/app.js | cut -d' ' -f1)" = 3aed8db6949f4f345ae9e7aa5bb785c865c92afe0c575c74960e6b6ccb20793b
-          test "$(sha256sum "$RUNNER_TEMP/board-noop-candidate.mjs" | cut -d' ' -f1)" = e3e530f4661f42b55e0ff14236809a05a16e882922200ca638c6c9418fa88cec
-          node --check "$RUNNER_TEMP/board-noop-candidate.mjs"
-          sha256sum frontend/app.js "$RUNNER_TEMP/board-noop-candidate.mjs" ../diagnostic/scripts/cp-crm-02d5-noop.patch > artifacts/source-hashes.txt
-      - name: Focused native equivalence and explicit invalid-first controls
+          test "$(sha256sum frontend/board/presentation/window.js | cut -d' ' -f1)" = eeed7b36db5c52dfee3015a388212167a98ce19ffc5b74aa233a24c7e1e11fbb
+          test "$(sha256sum ../diagnostic/scripts/cp-crm-02d7-narrowing.patch | cut -d' ' -f1)" = f4d4bc36d00178dd44c7f85b2255fc6f4f3aa3772a82e5e249099c9edea74a71
+          git apply --check ../diagnostic/scripts/cp-crm-02d7-narrowing.patch
+          git apply ../diagnostic/scripts/cp-crm-02d7-narrowing.patch
+          cp frontend/app.js "$RUNNER_TEMP/board-narrow-candidate.mjs"
+          cp frontend/board/presentation/window.js "$RUNNER_TEMP/board-narrow-window.mjs"
+          test "$(sha256sum "$RUNNER_TEMP/board-narrow-candidate.mjs" | cut -d' ' -f1)" = 2c7ad927536da01e955ecc49a848c1c269026c4048b6b1afbf4bdf32748007ce
+          test "$(sha256sum "$RUNNER_TEMP/board-narrow-window.mjs" | cut -d' ' -f1)" = fc05a0fe1608528b94ee2a37f0ef48fd4e57a35513d9edd46d86ab8ec408fcb7
+          node --check "$RUNNER_TEMP/board-narrow-candidate.mjs"
+          node --check "$RUNNER_TEMP/board-narrow-window.mjs"
+          git restore --source=HEAD -- frontend/app.js frontend/board/presentation/window.js
+          test "$(sha256sum frontend/app.js | cut -d' ' -f1)" = 3aed8db6949f4f345ae9e7aa5bb785c865c92afe0c575c74960e6b6ccb20793b
+          test "$(sha256sum frontend/board/presentation/window.js | cut -d' ' -f1)" = eeed7b36db5c52dfee3015a388212167a98ce19ffc5b74aa233a24c7e1e11fbb
+          sha256sum frontend/app.js frontend/board/presentation/window.js "$RUNNER_TEMP/board-narrow-candidate.mjs" "$RUNNER_TEMP/board-narrow-window.mjs" ../diagnostic/scripts/cp-crm-02d7-narrowing.patch > artifacts/source-hashes.txt
+      - name: Independent actual narrow transitions, native rails and malformed receipt fallback
         id: functional
         working-directory: fixture
         run: |
           set -euo pipefail
-          mkdir -p artifacts/functional artifacts/auth
+          mkdir -p artifacts/functional
           export REVISION=$(git rev-parse HEAD)
-          candidate="$RUNNER_TEMP/board-noop-candidate.mjs"
           fail=0
           record() {
             local log="$1"; shift
@@ -72,57 +80,57 @@ jobs:
           }
           run_arm() {
             local arm="$1"; shift
-            if [ "$arm" = candidate ]; then env PERF_APP_SOURCE="$candidate" "$@"; else env -u PERF_APP_SOURCE "$@"; fi
+            if [ "$arm" = candidate ]; then
+              env PERF_APP_SOURCE="$RUNNER_TEMP/board-narrow-candidate.mjs" PERF_WINDOW_SOURCE="$RUNNER_TEMP/board-narrow-window.mjs" "$@"
+            else
+              env -u PERF_APP_SOURCE -u PERF_WINDOW_SOURCE "$@"
+            fi
           }
-          # Prior native max-rail/autosave passed separately for this immutable candidate.
-          # This causal diagnostic retains actual fresh native controls for its measured scopes.
-          for arm in baseline candidate; do
-            for width in 1440 390; do
+          for width in 1440 390; do
+            if [ "$width" = 390 ]; then arms='candidate baseline'; else arms='baseline candidate'; fi
+            for arm in $arms; do
+              log="artifacts/functional/138-$width-$arm-narrow.log"
+              record "$log" run_arm "$arm" NARROW_QUALIFY=1 TOTAL=138 WIDTH=$width RUN=narrow node scripts/cp-crm-02c6-stable-baseline.mjs
+              marker "$log" 'NARROW_STAGE ' 'NARROW_CANONICAL ' 'NARROW_EDITOR_PASS ' 'NARROW_FALLBACK_PASS ' 'NARROW_ROUTE_PASS ' 'BOARD_TEAM_LAYOUT_MOUNT_PASS '
               rail="artifacts/functional/138-$width-$arm-rail.log"
               record "$rail" run_arm "$arm" PREFLIGHT=1 TOTAL=138 WIDTH=$width RUN=rail node scripts/cp-crm-02c6-stable-baseline.mjs
               marker "$rail" 'COUNT_SELECTION_ACCEPTANCE ' 'TRUSTED_RAIL_ACCEPTANCE ' 'BOARD_TEAM_LAYOUT_MOUNT_PASS '
-              eq="artifacts/functional/138-$width-$arm-noop.log"
-              record "$eq" run_arm "$arm" NOOP_QUALIFY=1 TOTAL=138 WIDTH=$width RUN=noop node scripts/cp-crm-02c6-stable-baseline.mjs
-              marker "$eq" 'NOOP_EQUIVALENCE_PASS ' 'NOOP_NATIVE_FALLBACK_PASS ' 'BOARD_TEAM_LAYOUT_MOUNT_PASS '
             done
+          done
+          for arm in baseline candidate; do
             log="artifacts/functional/$arm-invalid-first.log"
             record "$log" run_arm "$arm" RECEIPTS=malformed-first TOTAL=138 WIDTH=1440 RUN=retry node scripts/cp-crm-02c6-stable-baseline.mjs
-            marker "$log" FAILED_RECEIPT_LEGACY_RETRY_PASS
-            auth="artifacts/auth/31-390-$arm.log"
-            record "$auth" run_arm "$arm" AUTH_PROVENANCE=1 NOOP_QUALIFY=1 TOTAL=31 WIDTH=390 RUN=auth-origin node scripts/cp-crm-02c6-stable-baseline.mjs
-            marker "$auth" 'NOOP_EQUIVALENCE_PASS ' 'NOOP_NATIVE_FALLBACK_PASS ' 'AUTH_RPC_ORIGINS ' 'BOARD_TEAM_LAYOUT_MOUNT_PASS '
+            marker "$log" FAILED_RECEIPT_LEGACY_RETRY_PASS 'BOARD_TEAM_LAYOUT_MOUNT_PASS '
           done
           test "$fail" = 0
-      - name: Four targeted changed-query traces (not a repeatability or release gate)
-        id: trace
+      - name: Independent targeted 138-row trusted timing pairs
+        id: timing
         if: always() && !cancelled() && steps.build.conclusion == 'success'
         working-directory: fixture
         run: |
           set -euo pipefail
-          mkdir -p artifacts/changed-query
+          mkdir -p artifacts/timing
           export REVISION=$(git rev-parse HEAD)
-          candidate="$RUNNER_TEMP/board-noop-candidate.mjs"
           fail=0
           for width in 1440 390; do
             if [ "$width" = 390 ]; then arms='candidate baseline'; else arms='baseline candidate'; fi
             for arm in $arms; do
-              trace="artifacts/changed-query/138-$width-$arm.trace.json"
-              log="artifacts/changed-query/138-$width-$arm.log"
+              log="artifacts/timing/138-$width-$arm.log"
               { date -u +%FT%TZ; cat /proc/loadavg /proc/stat /proc/pressure/cpu; } > "$log.host-before"
               set +e
               if [ "$arm" = candidate ]; then
-                PERF_APP_SOURCE="$candidate" INTERMEDIATE_TRACE="$trace" CAUSAL_TIMING=1 TOTAL=138 WIDTH=$width RUN=trace-candidate node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
+                PERF_APP_SOURCE="$RUNNER_TEMP/board-narrow-candidate.mjs" PERF_WINDOW_SOURCE="$RUNNER_TEMP/board-narrow-window.mjs" NARROW_TIMING=1 CAUSAL_TIMING=1 TOTAL=138 WIDTH=$width RUN=timing-candidate node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
               else
-                INTERMEDIATE_TRACE="$trace" CAUSAL_TIMING=1 TOTAL=138 WIDTH=$width RUN=trace-baseline node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
+                NARROW_TIMING=1 CAUSAL_TIMING=1 TOTAL=138 WIDTH=$width RUN=timing-baseline node scripts/cp-crm-02c6-stable-baseline.mjs > "$log" 2>&1
               fi
               status=$?
               set -e
               { date -u +%FT%TZ; cat /proc/loadavg /proc/stat /proc/pressure/cpu; } > "$log.host-after"
-              printf '%s\t%s\n' "$log" "$status" >> artifacts/changed-query/status.tsv
+              printf '%s\t%s\n' "$log" "$status" >> artifacts/timing/status.tsv
               if [ "$status" -ne 0 ]; then fail=1; echo "::error::$log failed with exit $status"; fi
-              for mark in 'BOARD_TEAM_LAYOUT_MOUNT_PASS ' 'CAUSAL_RESULT_TIMELINE ' 'INTERMEDIATE_TRACE_CAPTURED '; do
+              for mark in 'BOARD_TEAM_LAYOUT_MOUNT_PASS ' 'CAUSAL_RESULT_TIMELINE ' 'ACTUAL_BOARD_NOOP_SCREEN ' 'NARROW_TIMED_COMMITS '; do
                 if ! grep -q "^$mark" "$log"; then
-                  printf '%s#%s\t1\n' "$log" "$mark" >> artifacts/changed-query/status.tsv
+                  printf '%s#%s\t1\n' "$log" "$mark" >> artifacts/timing/status.tsv
                   fail=1; echo "::error::$log missing $mark"
                 fi
               done
@@ -130,15 +138,15 @@ jobs:
             done
           done
           test "$fail" = 0
-      - name: Attribute exact callback ownership and auth provenance
+      - name: Exact cross-arm DOM/RPC and targeted timing verdict
         if: always() && !cancelled() && steps.build.conclusion == 'success'
         working-directory: fixture
-        run: python3 scripts/cp-crm-02d6-changed-query-summary.py artifacts/changed-query
-      - name: Preserve all diagnostic evidence
+        run: python3 scripts/cp-crm-02d7-narrowing-summary.py artifacts
+      - name: Preserve all evidence (including failed lanes)
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: cp-crm-perf-02d6-changed-query
+          name: cp-crm-perf-02d7-narrowing-screen
           path: fixture/artifacts/
           if-no-files-found: warn
           retention-days: 7
