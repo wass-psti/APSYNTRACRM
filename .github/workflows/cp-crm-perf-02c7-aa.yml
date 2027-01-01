@@ -1,8 +1,8 @@
-name: CP-CRM-PERF-02D.22 evidence-linked full timing qualification
+name: CP-CRM-PERF-02D.23 native visible scroll full qualification
 on:
   push:
     branches: [diagnostic/cp-crm-perf-02c7-aa-20270101]
-    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02d22-prerequisite-attestation.json', 'scripts/cp-crm-02d22-timing-only.py']
+    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02d23-visible-scroll.mjs', 'scripts/cp-crm-02d23-scroll-contract.mjs', 'scripts/cp-crm-02d23-scroll-transform.py', 'scripts/cp-crm-02d23-scroll-proof.py']
 permissions:
   contents: read
 jobs:
@@ -39,6 +39,10 @@ jobs:
           python3 ../diagnostic/scripts/cp-crm-02d21-qualification-transform.py
           python3 ../diagnostic/scripts/cp-crm-02d22-timing-only.py
           node --check scripts/cp-crm-02d18-clear-qualify.mjs
+          cp ../diagnostic/scripts/{cp-crm-02d23-visible-scroll.mjs,cp-crm-02d23-scroll-contract.mjs,cp-crm-02d23-scroll-transform.py,cp-crm-02d23-scroll-proof.py} scripts/
+          python3 scripts/cp-crm-02d23-scroll-transform.py
+          node --check scripts/cp-crm-02d23-timing.mjs
+          python3 scripts/cp-crm-02d23-scroll-proof.py
       - name: Build exact combined candidate in disposable fixture
         id: build
         working-directory: fixture
@@ -99,6 +103,12 @@ jobs:
           cp scripts/cp-crm-02d22-prerequisite-attestation.json artifacts/
           test "$(sha256sum artifacts/cp-crm-02d22-prerequisite-attestation.json | cut -d' ' -f1)" = 84ecebfcceae0b754b06ddc91dfbfbb859c92dc3c3c020111bda0b3d4e05e9cc
           echo "Prior run 53116434494 failed its parser but all 44 actual functional windows completed. Independently reviewed offline reprocessing: native 38/38 and direct/equal 30/30. No functional rerun."
+      - name: Native scroll measurement positive and negative contracts
+        working-directory: fixture
+        run: |
+          set -euo pipefail
+          node scripts/cp-crm-02d23-scroll-contract.mjs | tee artifacts/visible-scroll-contract.log
+          grep -q '^VISIBLE_SCROLL_BROWSER_CONTRACTS_PASS 6' artifacts/visible-scroll-contract.log
       - name: Observe host and serial identical-source A/A
         id: calibration
         if: success() && steps.prerequisites.conclusion == 'success'
@@ -128,7 +138,7 @@ jobs:
                   log="artifacts/board-aa/02c6-aa-$total-$width-$pair-$arm.log"
                   host > "$log.host-before"
                   set +e
-                  CAUSAL_TIMING=1 TOTAL=$total WIDTH=$width RUN="$pair-$arm" node scripts/cp-crm-02d18-clear-qualify.mjs > "$log" 2>&1
+                  CAUSAL_TIMING=1 TOTAL=$total WIDTH=$width RUN="$pair-$arm" node scripts/cp-crm-02d23-timing.mjs > "$log" 2>&1
                   status=$?
                   set -e
                   host > "$log.host-after"
@@ -139,6 +149,7 @@ jobs:
               done
             done
           done
+          python3 scripts/cp-crm-02d23-scroll-proof.py artifacts/board-aa aa || failed=1
           python3 scripts/cp-crm-02d13-calibration.py artifacts/board-aa || failed=1
           test "$failed" = 0
       - name: Forty-eight serial fresh-context paired timing trials
@@ -163,7 +174,7 @@ jobs:
                   status=0
                   # Same untraced measurement clock and pacing as passed A/A;
                   # no additional trace-only instrumentation in timed lanes.
-                  run_arm "$arm" CAUSAL_TIMING=1 TOTAL=$total WIDTH=$width RUN=$pair-$arm node scripts/cp-crm-02d18-clear-qualify.mjs > "$log" 2>&1 || status=$?
+                  run_arm "$arm" CAUSAL_TIMING=1 TOTAL=$total WIDTH=$width RUN=$pair-$arm node scripts/cp-crm-02d23-timing.mjs > "$log" 2>&1 || status=$?
                   host > "$log.host-after"
                   printf '%s\t%s\n' "$log" "$status" >> artifacts/timing/status.tsv
                   if [ "$status" != 0 ]; then failed=1; fi
@@ -176,12 +187,17 @@ jobs:
       - name: All functional and paired strict performance gates
         if: always() && !cancelled() && (steps.timing.conclusion == 'success' || steps.timing.conclusion == 'failure')
         working-directory: fixture
-        run: python3 scripts/cp-crm-02d22-timing-generated.py artifacts
+        run: |
+          set -euo pipefail
+          failed=0
+          python3 scripts/cp-crm-02d23-scroll-proof.py artifacts/timing timing || failed=1
+          python3 scripts/cp-crm-02d22-timing-generated.py artifacts || failed=1
+          test "$failed" = 0
       - name: Preserve all evidence including failed lanes
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: cp-crm-perf-02d22-timing-qualification
+          name: cp-crm-perf-02d23-visible-scroll-qualification
           path: fixture/artifacts/
           if-no-files-found: warn
           retention-days: 7
