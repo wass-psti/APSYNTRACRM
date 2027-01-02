@@ -1,6 +1,6 @@
 /* Compact weekly OT reference design. Keep existing signed workflow and modal focus handling. */
 #app .aps-board-shell .tt-native .tt-overtime.tt-ot-reference{
- --ot-bg:#fff;--ot-ink:#202431;--ot-muted:#667085;--ot-line:#e1e4eb;--ot-soft:#f4f5f8;--ot-primary:#1d54ad;
+ --ot-bg:#fff;--ot-ink:#202431;--ot-muted:#667085;--ot-line:#e1e4eb;--ot-soft:#f4f5f8;--ot-primary:#583cca;
  display:grid;gap:18px;padding:0;background:transparent;color:var(--ot-ink);
 }
 #app .aps-board-shell .tt-native .tt-ot-reference :is(.tt-ot-reference-header,.tt-ot-reference-header-actions,.tt-ot-reference-week,.tt-ot-reference-week-nav,.tt-ot-reference-filters,.tt-ot-reference-search,.tt-ot-reference-footer){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -28,7 +28,7 @@
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-row[hidden]{display:none}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-labels{font-weight:650;color:var(--ot-muted);background:var(--ot-soft)}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-person{display:flex;gap:9px;align-items:center;min-width:0;overflow-wrap:anywhere}
-#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-avatar{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:50%;background:#dee9fa;color:#1c488e;font-size:11px;font-weight:750}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-avatar{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:50%;background:#ebe5fb;color:#4b33aa;font-size:11px;font-weight:750}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-reason{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere;line-height:1.4}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-reason small{color:var(--ot-muted);font-size:11px;font-weight:600}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-actions{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
@@ -40,11 +40,11 @@
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-detail>span{display:block}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-footer{border-bottom:0;color:var(--ot-muted);font-size:12px}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-modal{width:min(620px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;border-radius:18px}
-#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-duration{display:flex;justify-content:space-between;padding:13px 15px;border-radius:10px;background:#e3ecfb;color:#1c488e;font-weight:650}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-duration{display:flex;justify-content:space-between;padding:13px 15px;border-radius:10px;background:#eee9fc;color:#4b33aa;font-weight:650}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reason-chips{display:flex;gap:6px;flex-wrap:wrap}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-modal select{width:100%;border:1px solid var(--ot-line);padding:12px;border-radius:9px;background:var(--ot-bg);color:var(--ot-ink)}
 #app .aps-board-shell .tt-native .tt-ot-reference button:disabled{cursor:not-allowed;opacity:.55}
-html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-overtime.tt-ot-reference{--ot-bg:#242632;--ot-ink:#eef0f5;--ot-muted:#aeb6c5;--ot-line:#424654;--ot-soft:#303340;--ot-primary:#145ccf}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-overtime.tt-ot-reference{--ot-bg:#242632;--ot-ink:#eef0f5;--ot-muted:#aeb6c5;--ot-line:#424654;--ot-soft:#303340;--ot-primary:#6348d9}
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-pending{background:#382f22;border-color:#826635}
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-pending>span{color:#f1cf8c}
 @media(max-width:1050px){
@@ -60,9 +60,9 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-refer
  #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-search input{width:100%}
 }
 
-/* Reference polish: one quiet surface, blue selection, compact accessible filing dialogs. */
-#app .aps-board-shell .tt-native .tt-overtime.tt-ot-reference{--ot-primary:#0756d8;--ot-tint:#e4ecfa;--ot-accent-ink:#0756d8;gap:16px}
-html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-overtime.tt-ot-reference{--ot-primary:#145cd1;--ot-tint:#2a3648;--ot-accent-ink:#a0c4ff}
+/* Reference polish: one quiet surface, purple selection, compact accessible filing dialogs. */
+#app .aps-board-shell .tt-native .tt-overtime.tt-ot-reference{--ot-primary:#5036c8;--ot-tint:#eee9fb;--ot-accent-ink:#5036c8;gap:16px}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-overtime.tt-ot-reference{--ot-primary:#6249da;--ot-tint:#393052;--ot-accent-ink:#c6baff}
 #app .aps-board-shell .tt-native .tt-overtime.tt-ot-reference .tt-ot-reference-header h3{font-size:25px;font-weight:700}
 #app .aps-board-shell .tt-native .tt-overtime.tt-ot-reference .tt-ot-reference-metric{box-shadow:none;min-height:100px;align-content:center}
 #app .aps-board-shell .tt-native .tt-overtime.tt-ot-reference .tt-ot-tabs button.is-active{background:var(--ot-primary);color:#fff}
@@ -78,8 +78,8 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-overtime
 #app .aps-board-shell .tt-native .tt-overtime.tt-ot-reference .tt-ot-empty p{margin:0;font-size:13px}
 #app .aps-board-shell .tt-native .tt-overtime.tt-ot-reference .tt-ot-reference-empty-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--ot-tint);color:var(--ot-accent-ink);font-size:23px}
 #app .aps-board-shell .tt-native .tt-overtime.tt-ot-reference .tt-ot-empty button.tt-ot-reference-primary{background:var(--ot-primary);border:1px solid var(--ot-primary);color:#fff;padding:10px 16px}
-#app .aps-board-shell .tt-native .tt-overtime.tt-ot-reference .tt-ot-backdrop{background:#242f4188;backdrop-filter:blur(4px)}
-#app .aps-board-shell .tt-native .tt-overtime.tt-ot-reference .tt-ot-modal{width:min(580px,calc(100vw - 32px));max-width:580px;max-height:calc(100dvh - 32px);padding:22px 24px 0;border:1px solid var(--ot-line);border-radius:18px;background:var(--ot-bg);color:var(--ot-ink);box-shadow:0 24px 64px #0f182738}
+#app .aps-board-shell .tt-native .tt-overtime.tt-ot-reference .tt-ot-backdrop{background:#302a4b88;backdrop-filter:blur(4px)}
+#app .aps-board-shell .tt-native .tt-overtime.tt-ot-reference .tt-ot-modal{width:min(580px,calc(100vw - 32px));max-width:580px;max-height:calc(100dvh - 32px);padding:22px 24px 0;border:1px solid var(--ot-line);border-radius:18px;background:var(--ot-bg);color:var(--ot-ink);box-shadow:0 24px 64px #19152b38}
 #app .aps-board-shell .tt-native .tt-overtime.tt-ot-reference .tt-ot-modal-header{border:0;margin:0 0 18px;padding:0;background:transparent;gap:12px}
 #app .aps-board-shell .tt-native .tt-overtime.tt-ot-reference .tt-ot-modal-header>div{position:relative;padding-left:56px}
 #app .aps-board-shell .tt-native .tt-overtime.tt-ot-reference .tt-ot-modal-header>div::before{content:"+";display:grid;place-items:center;position:absolute;left:0;top:0;width:42px;height:42px;border-radius:12px;background:var(--ot-tint);color:var(--ot-accent-ink);font-size:23px;font-weight:700}
@@ -176,7 +176,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-overtime
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-date small{
  background:#343746;
  border-color:#4b5060;
- color:#e6f0ff;
+ color:#f0edff;
 }
 @media(max-width:560px){
  #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-date{gap:5px;font-size:13px}
@@ -198,20 +198,20 @@ html[data-aps-monday-theme="dark"] .tt-ot-no-log{background:#4a3a1c;color:#ffd28
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-row{grid-template-columns:minmax(120px,1.25fr) minmax(88px,.75fr) minmax(150px,1.6fr) minmax(72px,.6fr) minmax(100px,1fr) minmax(110px,1fr) minmax(76px,.6fr) minmax(112px,auto)}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-actions,
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-actions .tt-ot-review-actions{flex-wrap:nowrap;gap:4px}
-#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-icon-button{display:inline-grid;place-items:center;width:30px;height:30px;min-width:30px;min-height:30px;padding:0;border-radius:8px;border:1px solid var(--ot-line,#dce2ec);background:var(--ot-surface,#fff);color:#4b4f6b;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-icon-button{display:inline-grid;place-items:center;width:30px;height:30px;min-width:30px;min-height:30px;padding:0;border-radius:8px;border:1px solid var(--ot-line,#e3e0ee);background:var(--ot-surface,#fff);color:#4b4f6b;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-icon-button svg{width:16px;height:16px;pointer-events:none}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-icon-label{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-icon-button:hover:not(:disabled){border-color:currentColor}
-#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-icon-button:focus-visible{outline:2px solid #0756d8;outline-offset:2px}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-icon-button:focus-visible{outline:2px solid #5144b8;outline-offset:2px}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-icon-button:disabled{opacity:.45;cursor:not-allowed}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-icon-approve{color:#1f8a4c;background:#eaf7ef;border-color:#c9ebd6}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-icon-approve:hover:not(:disabled){background:#1f8a4c;color:#fff}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-icon-reject{color:#c2410c;background:#fff1ea;border-color:#fbd5c3}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-icon-reject:hover:not(:disabled){background:#c2410c;color:#fff}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-icon-edit-request:hover:not(:disabled),
-#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-icon-edit:hover:not(:disabled){color:#0756d8;background:#e9f0fb}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-icon-edit:hover:not(:disabled){color:#5144b8;background:#f0eefc}
 #app .aps-board-shell .tt-native .tt-ot-reference :is(.tt-ot-icon-delete,.tt-ot-icon-withdraw):hover:not(:disabled){color:#fff;background:#d92d20;border-color:#d92d20}
-html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-icon-button{background:#1d2530;border-color:#323c4c;color:#bccae2}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-icon-button{background:#232238;border-color:#3a3856;color:#c9c6e6}
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-icon-approve{background:#163626;color:#7fe0a6;border-color:#24573c}
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-icon-reject{background:#3d2218;color:#ffb08a;border-color:#6a3726}
 @media(max-width:1050px){#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-row:not(.tt-ot-reference-labels){grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -289,7 +289,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-delet
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-trigger svg{width:20px;height:20px;pointer-events:none}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-trigger:hover,#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu[open]>.tt-ot-row-menu-trigger{background:var(--ot-soft);color:var(--ot-ink)}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-trigger:focus-visible{outline:2px solid var(--ot-primary);outline-offset:2px}
-#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-panel{position:absolute;z-index:40;top:calc(100% + 4px);right:0;display:grid;min-width:184px;padding:6px;border:1px solid var(--ot-line);border-radius:10px;background:var(--ot-bg);box-shadow:0 12px 32px #09172e29}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-panel{position:absolute;z-index:40;top:calc(100% + 4px);right:0;display:grid;min-width:184px;padding:6px;border:1px solid var(--ot-line);border-radius:10px;background:var(--ot-bg);box-shadow:0 12px 32px #14123a29}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-item{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:var(--ot-ink);font:500 13px Inter,system-ui,sans-serif;text-align:left;cursor:pointer}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-item svg{flex:none;width:16px;height:16px;pointer-events:none}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-item:hover:not(:disabled),#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-item:focus-visible{background:var(--ot-soft);outline:none}

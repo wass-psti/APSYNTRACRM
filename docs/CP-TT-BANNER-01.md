@@ -1,26 +1,39 @@
-# CP-TT-BANNER-01 / CP-TT-BRAND-02 — TimeTracker page headings
+# CP-TT-BANNER-01 — TimeTracker page banners
 
-Every TimeTracker page opens with one heading: the page icon, the title (Clock: the live
-greeting) and one short description. It replaces each view's own small title; the view's
-action buttons (Refresh, + File Overtime, Export, …) stay, aligned right.
+Every TimeTracker page opens with one full-width banner: the page title (Clock: the live
+greeting) centered, one short description centered under it, and decorative artwork.
+The banner replaces each view's own small, left-aligned title and description; the view's
+action buttons (Refresh, + File Overtime, Export, + File Leave, …) stay, aligned right.
 
-Icons are static 56 × 56 SVG files in `frontend/assets/tt-banners/`, one per page:
-`overview` `clock` `employees` `log` `ot` `leave` `reports` `calendar` `hours` `team`
-`monitor` `gps`. To change one, replace the file with one of the same name. They are plain
-`<img>` elements with a fixed size and `aria-hidden`.
+## Artwork
 
-Descriptions are static text in `TT_PAGE_DESCRIPTIONS` (`frontend/time-tracker-ui.js`).
+Static SVG files in `frontend/assets/tt-banners/`:
 
-## Colours
-
-| Colour | Meaning |
+| File | Used on |
 | --- | --- |
-| Blue `#0756d8` | actions, selection, links |
-| Violet `#7c4dff` | time worked (session ring, bar charts) |
-| Mint `#14b892` | on time, passed |
-| Amber `#e4a000` | late, needs attention |
+| `waves.svg` | every page (stretched across the banner; keep the middle clear for the title) |
+| `overview.svg` `clock.svg` `employees.svg` `log.svg` `ot.svg` `leave.svg` `reports.svg` `calendar.svg` `hours.svg` `team.svg` `monitor.svg` `gps.svg` | the matching page (icon card, right side) |
 
-Base values: `--tt-shell-*` in `time-tracker-reference-shell.css`, `--ttr-*` in
-`settings-experience.css`. Phone layouts (≤ 720 px) are in
-`frontend/apps/TimeTracker/time-tracker-brand.css`: reference tables and the Attendance Log
-show each row as a card, using the `data-label` on every cell, and the month fits seven columns.
+To use your own design, replace a file with one of the same name. Keep:
+
+- **Format:** SVG preferred (sharp at any size, tiny). PNG/WebP also work if you change the
+  extension in `TT_BANNER_ART` / `bannerArt()` in `frontend/time-tracker-ui.js`.
+- **Icon cards:** 120 × 100 aspect ratio (shown 112 px wide on desktop, 76 px on tablets,
+  hidden on phones).
+- **Waves:** 1000 × 140 aspect ratio with `preserveAspectRatio="none"`; decoration on the left
+  and right thirds only.
+- **Size:** keep each file small (the current set is ~8 KB in total).
+
+## Performance
+
+- The art is two `<img>` elements per banner with fixed `width`/`height` (no layout shift),
+  `decoding="async"`, and `aria-hidden`. Files are fetched once and cached.
+- No CSS image URLs (the CSS bundle policy forbids `url()`), no JavaScript, animation,
+  filters or shadows on the art; the banner uses `contain: layout paint`.
+- Descriptions are static text in `TT_PAGE_DESCRIPTIONS` (`frontend/time-tracker-ui.js`).
+
+## Phone layouts
+
+`frontend/apps/TimeTracker/time-tracker-phone.css` (≤ 720 px) holds layout only, no colours: reference
+tables and the Attendance Log show each row as a card, using the `data-label` on every cell, and the
+month fits seven columns.

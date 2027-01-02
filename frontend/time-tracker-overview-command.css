@@ -20,7 +20,7 @@
  min-height:342px;
  background:
   radial-gradient(ellipse at 83% 35%,#3e6fc947,transparent 55%),
-  linear-gradient(120deg,#0b1836 0%,#162b59 53%,#224173 100%);
+  linear-gradient(120deg,#0b1836 0%,#162b59 53%,#333a82 100%);
  color:#f4f8ff;
  border:1px solid #587ab775;
  border-radius:23px;
@@ -46,7 +46,7 @@
  position:absolute;inset:0;
  background:
   radial-gradient(circle at 69% 53%,#42b7ff30 0%,transparent 32%),
-  radial-gradient(circle at 92% 7%,#488eff18 0%,transparent 32%);
+  radial-gradient(circle at 92% 7%,#8e7eff18 0%,transparent 32%);
  pointer-events:none;
 }
 #app .aps-board-shell .tt-native .tt-overview-command .tt-overview-graphics .tt-pixi-backdrop::after{
@@ -71,7 +71,7 @@
 }
 #app .aps-board-shell .tt-native .tt-overview-command .tt-ov-orbit-outer{
  width:590px;height:590px;
- border-color:#71a4f817;
+ border-color:#9b9afa17;
 }
 #app .aps-board-shell .tt-native .tt-overview-command .tt-ov-orbit-inner{
  width:220px;height:220px;
@@ -79,7 +79,7 @@
 }
 #app .aps-board-shell .tt-native .tt-overview-command .tt-ov-orbit-ring{
  width:650px;height:210px;
- border-color:#abcbff1b;
+ border-color:#c1c5ff1b;
  transform:translate(-50%,-50%) rotate(-27deg);
 }
 #app .aps-board-shell .tt-native .tt-overview-command .tt-overview-hero-content,
@@ -261,7 +261,7 @@
  font-size:12px;
 }
 #app .aps-board-shell .tt-native .tt-overview-command .tt-overview-search input:focus-visible{
- outline:2px solid #2776f6;outline-offset:2px;
+ outline:2px solid #676fe8;outline-offset:2px;
 }
 #app .aps-board-shell .tt-native .tt-overview-command .tt-overview-metrics{
  display:grid;

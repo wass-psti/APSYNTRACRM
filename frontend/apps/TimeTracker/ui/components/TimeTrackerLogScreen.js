@@ -7,7 +7,8 @@ import { LogAdminDialogs } from "./TimeTrackerLogAdminDialogs.js";
 function LogBanner() {
   const artPath = "./frontend/assets/tt-banners/";
   return h("header", { className: "tt-page-banner", "data-tt-banner": "log" },
-    h("img", { className: "tt-page-banner-icon", src: artPath + "log.svg", alt: "", "aria-hidden": true, width: 56, height: 56, decoding: "async", draggable: false }),
+    h("img", { className: "tt-page-banner-waves", src: artPath + "waves.svg", alt: "", "aria-hidden": true, width: 1000, height: 140, decoding: "async", draggable: false }),
+    h("img", { className: "tt-page-banner-icon", src: artPath + "log.svg", alt: "", "aria-hidden": true, width: 120, height: 100, decoding: "async", draggable: false }),
     h("h2", { className: "tt-page-title", "data-tt-page-title": "" }, "Attendance Log"),
     h("p", { className: "tt-page-subtitle" }, "Review attendance history and attendance evidence."));
 }

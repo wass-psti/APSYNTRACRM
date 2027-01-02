@@ -19,7 +19,7 @@
  border-radius:22px;
  border:1px solid #567dbb82;
  background:radial-gradient(ellipse at 79% 40%,#4e83d458,transparent 50%),
-  linear-gradient(122deg,#0b1838 0%,#1a3264 56%,#29497c 100%);
+  linear-gradient(122deg,#0b1838 0%,#1a3264 56%,#3b428b 100%);
  box-shadow:0 18px 40px #1d35702c,inset 0 1px #ffffff22;
  color:#f4f9ff;
 }
@@ -62,7 +62,7 @@
  border-radius:50%;
 }
 #app .aps-board-shell .tt-native .tt-reports-command .tt-report-orbit-outer{
- width:550px;height:550px;border-color:#80b1ff1b;
+ width:550px;height:550px;border-color:#a8a7ff1b;
 }
 #app .aps-board-shell .tt-native .tt-reports-command .tt-report-orbit-inner{
  width:185px;height:185px;border-color:#8ee8ff2d;
@@ -362,7 +362,7 @@
 }
 #app .aps-board-shell .tt-native .tt-reports-command .tt-report-record-details summary:focus-visible,
 #app .aps-board-shell .tt-native .tt-reports-command :is(input,select,button):focus-visible{
- outline:2px solid #2e79f1;
+ outline:2px solid #6772e4;
  outline-offset:2px;
 }
 #app .aps-board-shell .tt-native .tt-reports-command .tt-report-footnote{

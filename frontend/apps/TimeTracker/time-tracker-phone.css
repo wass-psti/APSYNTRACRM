@@ -1,9 +1,5 @@
-/* CP-TT-BRAND-02: TimeTracker in the logo's colours, and phone layouts.
- * Blue = actions and selection, violet = time worked, mint = on time / working, amber = late.
- * Base colours live in time-tracker-reference-shell.css and settings-experience.css. */
-#app#app .tt-application .tt-session-ring-progress { stroke: #7c4dff !important; }
-html[data-aps-monday-theme="dark"] #app#app .tt-application .tt-session-ring-progress { stroke: #9d7bff !important; }
-
+/* CP-TT-PHONE-18: TimeTracker phone layouts only. Colours and page banners live in
+ * time-tracker-reference-shell.css and settings-experience.css. */
 @media (max-width: 720px) {
   /* Comfortable taps and no accidental zoom when typing. */
   #app#app .tt-native .tt-reference-pages :is(.ttr-button, .ttr-date) { min-height: 44px; }
