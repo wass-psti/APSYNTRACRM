@@ -6429,7 +6429,7 @@ function currentInlineKey(itemId,key){
 }
 function prepareBoardInlineReact(){
  if(inlineReactHost)return Promise.resolve(inlineReactHost);
- if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-thread-read-16-cp-board-column-types-16-cp-board-import-parity-01d2-cp-board-import-parity-01d4-hierarchy')
+ if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-thread-read-16-cp-board-column-types-16-cp-board-import-parity-01d2-cp-board-import-parity-01d4-hierarchy-cp-board-update-feed-menu-17')
   .then(module=>{inlineReactHost=module;root.dataset.boardInlineHostReady="true";return module;}).catch(()=>{inlineReactLoad=null;return null;});
  return inlineReactLoad;
 }
@@ -14796,17 +14796,24 @@ function openWorkspaceUpdateFeed(){
  });
  if(!document.head.querySelector('link[data-aps-board-team-theme]')){style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./board/presentation/monday-board.css?v=cp-board-column-menu-discussion-parity-09-polish-03',import.meta.url).href;document.head.append(style);}
  document.body.append(overlay);host.querySelector('[data-feed-close]').focus();
- void Promise.all([prepareBoardInlineReact(),import('./board/collaboration/board-update-scheduling.js'),import('./board/collaboration/board-update-feed.js')]).then(([react,client,feed])=>{
+ void Promise.all([prepareBoardInlineReact(),import('./board/collaboration/board-update-scheduling.js'),import('./board/collaboration/board-update-feed.js'),
+  import('./board/collaboration/board-update-management.js?v=cp-board-updates-11'),import('./board/collaboration/board-update-mentions.js?v=cp-board-updates-11-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16')]).then(([react,client,feed,management,mentions])=>{
   if(!current())return;
   if(typeof react?.mountBoardUpdateFeedReact!=='function')throw Error('Feed host unavailable');
   const authorized=()=>{if(!current())throw new ApiError('Workspace access changed.',403);};
-  for(const [key,href] of [['boardRichStyle','./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16'],['boardAttachmentStyle','./board/collaboration/ui/board-update-attachments.css?v=cp-board-updates-02b-polish-03-cp-board-sharing-13']]){
+  for(const [key,href] of [['boardRichStyle','./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16-cp-board-update-feed-menu-17'],['boardAttachmentStyle','./board/collaboration/ui/board-update-attachments.css?v=cp-board-updates-02b-polish-03-cp-board-sharing-13']]){
    if(document.head.querySelector(key==='boardRichStyle'?'link[data-board-rich-style]':'link[data-board-attachment-style]'))continue;
    const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.dataset[key]='true';stylesheet.href=new URL(href,import.meta.url).href;document.head.append(stylesheet);
   }
   dispose=react.mountBoardUpdateFeedReact(host,{current,close,open:(board,item,id)=>{if(!current())return;const href=boardUpdateLinkHash(board,item,id);close();if(location.hash===href)void onRoute().catch(notice);else location.hash=href;},
    openBoard:board=>{if(!current())return;close();location.hash='#/boards/'+board+'/items';},
-   copyLink:async(board,item,id)=>{await navigator.clipboard.writeText(location.origin+location.pathname+boardUpdateLinkHash(board,item,id));},
+   link:(board,item,id)=>location.origin+location.pathname+boardUpdateLinkHash(board,item,id),
+   manage:async(row,action,options)=>{authorized();
+    const result=await management.manageBoardUpdate(db,row.boardId,row.itemId,row,action,options);
+    // The board behind the feed reads this item's update count again.
+    if(result.deleted&&state.view==='board'&&state.board?.board?.id===row.boardId){boardUpdateCountRecord(state.board)?.requested.delete(row.itemId);mountBoardUpdateCounts();}
+    return result;},
+   loadMentions:row=>{authorized();return mentions.loadBoardMentionDirectory(db,row.boardId,row.itemId);},
    loadAvatar:(path,userId)=>profileAvatarClient.signedUrl(path,userId),
    avatarPaths:async()=>{await loadWorkspacePeople();
     const known=workspacePeople.workspaceId===workspaceId?workspacePeople.data?.people||[]:[];
@@ -14818,12 +14825,12 @@ function openWorkspaceUpdateFeed(){
    markAll:(filter,boardId,snapshot)=>{authorized();return feed.markFeedAllRead(db,workspaceId,actor,filter,boardId,snapshot);},
    subscribe:(boardId,desired)=>{authorized();return feed.setFeedSubscription(db,workspaceId,actor,boardId,desired);},
    actions:row=>feed.feedRowActions(db,auth,row,current,()=>auth.isSignedIn&&auth.userId===actor&&state.context?.user_id===actor&&state.context?.workspace_id===workspaceId&&!state.workspaceTransitionPending),
-   loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16'),
+   loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16-cp-board-update-feed-menu-17'),
    schedules:client.boardScheduleMediaCallbacks(db,auth,workspaceId,actor,current,{
-    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16'),
+    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16-cp-board-update-feed-menu-17'),
     prepareRichStyle:()=>{if(document.head.querySelector('link[data-board-rich-style]'))return;
      const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';
-     style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16',import.meta.url).href;document.head.append(style);}
+     style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16-cp-board-update-feed-menu-17',import.meta.url).href;document.head.append(style);}
    })
   });
  }).catch(()=>{if(current())host.querySelector('.bu-scroll').textContent='The Update Feed could not be loaded. Close and retry.';});
@@ -14878,7 +14885,7 @@ async function exportItemUpdates(boardId,item){
 function prepareBoardRichStyle(){
  if(document.head.querySelector('link[data-board-rich-style]'))return;
  const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';
- style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16',import.meta.url).href;
+ style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16-cp-board-update-feed-menu-17',import.meta.url).href;
  document.head.append(style);
 }
 /** The shell every updates panel shares: focus, Escape, route changes, closing.
@@ -15030,10 +15037,10 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false,widt
     },
     openUpdate:(board,id,update)=>{if(current()){close();location.hash=boardUpdateLinkHash(board,id,update);}},
     scheduling:scheduling.boardScheduleMediaCallbacks(db,auth,snapshot.workspaceId,snapshot.userId,current,{
-     boardId:snapshot.boardId,itemId,loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16'),
+     boardId:snapshot.boardId,itemId,loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16-cp-board-update-feed-menu-17'),
      prepareRichStyle:()=>{if(document.head.querySelector('link[data-board-rich-style]'))return;
       const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';
-      style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16',import.meta.url).href;document.head.append(style);}
+      style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16-cp-board-update-feed-menu-17',import.meta.url).href;document.head.append(style);}
     }),
     loadWorkspace:()=>current()?workspace.loadItemWorkspace(db,snapshot.boardId,itemId):Promise.reject(new ApiError('Board access changed.',403)),
     fileComments:{
@@ -15049,8 +15056,8 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false,widt
        return await comments.mutateRichFileComment(db,snapshot.boardId,itemId,fileId,request,action,data);
       }catch(error){if(selected.length&&!current()&&attachmentScope())try{await cleanupAttachments(request);}catch{/* Retain unconfirmed files rather than deleting registered attachments. */}throw error;}
      },
-     tools:{loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16'),prepareRichStyle:()=>{
-      if(document.head.querySelector('link[data-board-rich-style]'))return;const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16',import.meta.url).href;document.head.append(style);
+     tools:{loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16-cp-board-update-feed-menu-17'),prepareRichStyle:()=>{
+      if(document.head.querySelector('link[data-board-rich-style]'))return;const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16-cp-board-update-feed-menu-17',import.meta.url).href;document.head.append(style);
      },findMentions:query=>canEdit()?mentions.findBoardMentionPeople(db,snapshot.boardId,itemId,query):Promise.reject(new ApiError('Board edit access changed.',403)),selectAttachments:chosen=>fileStorage.selectBoardUpdateFiles(chosen)},
      cleanup:cleanupAttachments,
      link:id=>location.origin+location.pathname+boardUpdateLinkHash(snapshot.boardId,itemId,id),
@@ -15163,7 +15170,7 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false,widt
      setTimeout(()=>URL.revokeObjectURL(url),1000);
     },
     prepareRichStyle:prepareBoardRichStyle,
-    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16'),
+    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16-cp-board-update-feed-menu-17'),
     postRich:async draft=>{
      if(!canEdit()||await db.allowed(snapshot.boardId,'edit')!==true||!canEdit())throw new ApiError('Board edit access changed.',403);
      return rich.postBoardUpdateRich(db,snapshot.boardId,itemId,draft);
@@ -15245,7 +15252,7 @@ function openBoardDiscussionPanel(target=null){
     selectAttachments:()=>[],cleanupAttachments:async()=>{},prepareAttachmentStyle:()=>{},
     postFiles:async()=>{throw new ApiError('Files are not available in Board Discussion.',400);},downloadAttachment:async()=>{},
     prepareRichStyle:prepareBoardRichStyle,
-    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16')
+    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16-cp-board-update-feed-menu-17')
    });
   }catch(error){
    const missing=error?.code==='PGRST202'||error?.status===404;
@@ -16214,7 +16221,7 @@ function openBoardFileViewer(itemId,fileId,{panel=null}={}){
     remove:file=>removeRowFile(itemId,file),
     describe:async(file,text)=>{const saved=await setColumnFileNote(db,snapshot.boardId,file,text);columnFileDetails.delete(itemId);return saved;},
     comments:columnFileComments({files:updateFiles,fileStorage,comments},snapshot,current),
-    tools:{loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16'),
+    tools:{loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16-cp-board-update-feed-menu-17'),
      prepareRichStyle:prepareBoardRichStyle,selectAttachments:chosen=>fileStorage.selectBoardUpdateFiles(chosen)},
     loadDirectory:()=>mentions.loadBoardMentionDirectory(db,snapshot.boardId,itemId),
     loadAvatar:(path,userId)=>profileAvatarClient.signedUrl(path,userId),
@@ -16418,7 +16425,7 @@ function openBoardDoc(itemId,key){
     },
     remove:async id=>{const paths=await removeBoardDoc(db,snapshot.boardId,itemId,columnId,id);shown(null);void images.remove(paths).catch(()=>{/* Unused images can stay. */});},
     uploadImage:(imageKey,file)=>images.upload(columnId,imageKey,file),readImage:path=>images.read(path),
-    tools:{loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16'),prepareRichStyle:prepareBoardRichStyle},
+    tools:{loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16-cp-board-update-feed-menu-17'),prepareRichStyle:prepareBoardRichStyle},
     current,close,toast:updatesToast
    });
   }catch{

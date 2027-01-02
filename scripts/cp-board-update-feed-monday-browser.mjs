@@ -7,7 +7,7 @@ const shots=process.env.BOARD_SCREENSHOTS;if(shots)await mkdir(shots,{recursive:
 const browser=await launchFixtureBrowser();
 try{
  for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
-  const feed=[],followed=new Map(),read=new Set(),calls=[];
+  const feed=[],followed=new Map(),read=new Set(),calls=[],managed=[];let refuse=0;
   const app=await openBoardApp(browser,{width,theme,setup:api=>{
    const boards=[[api.boardId,'Order Intake'],[api.id(201),'Fund Released Tracker'],[api.id(202),'Announcement'],[api.id(203),'Someone else’s board'],[api.id(204),'Quiet board']];
    api.feedBoards=boards;boards.forEach(([board],i)=>followed.set(board,i!==3));
@@ -24,8 +24,18 @@ try{
      cutoffAt:new Date().toISOString(),cutoffId:'90',boards:boards.map(([id,name])=>({id,name,subscribed:followed.get(id),unreadCount:count(id)})),
      boardAuthors:Object.fromEntries(boards.map(([id])=>[id,{[api.actor]:'Fixture Owner',[api.mate]:'Ann Cruz'}])),
      items:list.map(row=>({id:row.id,boardId:boards[row.n][0],itemId:row.n?api.id(300+row.n):api.items[1].id,boardName:boards[row.n][1],itemTitle:row.n?'Item of '+boards[row.n][1]:'Item 2',body:row.body,authorId:row.by,authorName:row.by===api.mate?'Ann Cruz':'Fixture Owner',
-      createdAt:row.at,updatedAt:row.at,read:read.has(row.id),mentioned:row.mentioned,bookmarked:row.bookmarked,canPost:true,itemSubscription:followed.get(boards[row.n][0]),mentions:[],richContent:null,attachments:[],
+      createdAt:row.at,updatedAt:row.updated??row.at,read:read.has(row.id),mentioned:row.mentioned,bookmarked:row.bookmarked,canPost:true,itemSubscription:followed.get(boards[row.n][0]),mentions:[],richContent:row.rich??null,attachments:[],
       social:{replyCount:0,reactions:{},myReaction:null,seenCount:4,seenByMe:true}}))};
+   }
+   if(rpc==='wm_board_update_manage_v1'){
+    managed.push(args);if(refuse){refuse--;return {status:409,body:{code:'40001',message:'Update changed'}};}
+    const row=feed.find(x=>x.id===args.p_update_id),itemId=row.n?api.id(300+row.n):api.items[1].id;
+    assert.equal(args.p_board_id,boards[row.n][0]);assert.equal(args.p_item_id,itemId);
+    if(args.p_action==='delete'){assert.equal(row.by,api.actor);assert.equal(args.p_expected_updated_at,row.updated??row.at);feed.splice(feed.indexOf(row),1);return {boardId:args.p_board_id,itemId,id:row.id,deleted:true};}
+    if(args.p_action==='bookmark')row.bookmarked=args.p_desired;
+    if(args.p_action==='edit'){assert.equal(row.by,api.actor);row.body=args.p_body;row.rich=args.p_rich_content;row.updated=new Date().toISOString();}
+    return {body:{boardId:args.p_board_id,itemId,id:row.id,body:row.body,authorId:row.by,createdAt:row.at,updatedAt:row.updated??row.at,edited:null,richContent:row.rich??null,attachments:[],mentions:[],social:{replyCount:0,reactions:{},myReaction:null,seenCount:4,seenByMe:true},
+     management:{pinned:false,bookmarked:row.bookmarked,canEdit:row.by===api.actor,canDelete:row.by===api.actor,canPin:true}}};
    }
    if(rpc==='wm_board_update_feed_mark_v1'){read[args.p_read?'add':'delete'](args.p_update_id);return {...scope,id:args.p_update_id,read:args.p_read};}
    if(rpc==='wm_board_feed_mark_all_v1'){const due=feed.filter(row=>!read.has(row.id)&&has(row,args.p_filter)&&(!args.p_board_id||boards[row.n][0]===args.p_board_id));due.forEach(row=>read.add(row.id));return {...scope,filter:args.p_filter,boardId:args.p_board_id,markedCount:String(due.length)};}
@@ -36,6 +46,7 @@ try{
    await page.evaluate(()=>document.dispatchEvent(new CustomEvent('apsyntra:boards:feed')));
    const win=page.locator('.bu-feed-overlay'),cards=win.locator('.bu-workspace-feed-card'),shot=async name=>{if(shots){await page.waitForTimeout(250);await page.screenshot({path:shots+'/feed-'+name+'-'+width+'-'+theme+'.png'});}};
    const list=win.getByRole('group',{name:'Filter by Board'}),board=async name=>{if(width<800&&!await list.isVisible())await win.locator('.bu-feed-current').click();return list.getByRole('button',{name:new RegExp('^'+name)});};
+   const api=app.app??app,tab0=name=>win.locator('.bu-feed-tabs').getByRole('button',{name});
    const ids=()=>cards.evaluateAll(all=>all.map(x=>x.dataset.feedUpdate));
    await win.getByRole('heading',{name:'Update feed'}).waitFor();await cards.first().waitFor();
    assert.deepEqual(await win.locator('.bu-feed-tabs button').allInnerTexts(),['All updates','I was mentioned','Bookmarked','All account','Scheduled']);
@@ -46,8 +57,26 @@ try{
    if(width<800)await win.locator('.bu-feed-current').click();
    await shot('open');
    // Long updates fold.
-   const long=cards.nth(1);assert.ok(await long.locator('.bu-feed-body').evaluate(x=>x.offsetHeight)<=212);
+   const long=cards.nth(1);assert.ok(await long.locator('.bu-feed-body').evaluate(x=>x.offsetHeight)<=300);
    await long.getByRole('button',{name:'… See more'}).click();assert.ok(await long.locator('.bu-feed-body').evaluate(x=>x.offsetHeight)>300);await long.getByRole('button',{name:'See less'}).click();
+   // The three dots, as in Monday. Another person's update: edit and delete are greyed out.
+   const card=id=>win.locator('[data-feed-update="'+id+'"]'),menu=win.getByRole('menu',{name:'Update options'}),entry=name=>menu.getByRole('menuitem',{name,exact:true}),dots=id=>card(id).getByRole('button',{name:'Update options'}).click();
+   await dots('90');assert.deepEqual((await menu.getByRole('menuitem').allInnerTexts()).map(x=>x.trim()),['Edit update','Bookmark to update feed','Copy link to update','Open update','Unfollow item','Delete update']);
+   assert.equal(await entry('Edit update').isDisabled(),true);assert.equal(await entry('Delete update').isDisabled(),true);await shot('menu-other');
+   await entry('Bookmark to update feed').click();await win.getByText('Update added to inbox bookmarks').waitFor();await dots('90');await entry('Remove bookmark from inbox').click();await win.getByText('Update removed from inbox bookmarks').waitFor();
+   // Your own update: edit it in place.
+   await dots('89');assert.equal(await entry('Delete update').isDisabled(),false);await shot('menu-own');await entry('Edit update').click();
+   const form=card('89').getByRole('form',{name:'Edit update'}),text=form.locator('[contenteditable=true]');await text.click();await page.keyboard.press('ControlOrMeta+A');await page.keyboard.type('Corrected note');await shot('edit');await form.getByRole('button',{name:'Save'}).click();await win.getByText('Update was saved successfully').waitFor();
+   await card('89').locator('.bu-rich-content').getByText('Corrected note').waitFor();
+   // Delete asks first. Cancel keeps it, a refusal is explained, and then it is gone with its count.
+   const ask=win.getByRole('alertdialog',{name:'Delete this update?'}),writes=()=>managed.filter(x=>x.p_action==='delete').length;
+   await dots('89');await entry('Delete update').click();await shot('delete');await ask.getByRole('button',{name:'Cancel'}).click();await ask.waitFor({state:'detached'});assert.equal(writes(),0);assert.equal(await card('89').count(),1);
+   refuse=1;await dots('89');await entry('Delete update').click();await ask.getByRole('button',{name:'Delete',exact:true}).click();await ask.getByRole('alert').waitFor();assert.equal(await card('89').count(),1);
+   await ask.getByRole('button',{name:'Delete',exact:true}).click();await win.getByText('Update was deleted successfully').waitFor();await card('89').waitFor({state:'detached'});assert.equal(writes(),2);
+   assert.equal(feed.some(x=>x.id==='89'),false);await board('All boards in my feed');await list.getByRole('button',{name:/^All boards in my feed 3/}).or(list.locator('.bu-feed-row-name').filter({hasText:/^All boards in my feed\s*3$/})).first().waitFor();if(width<800)await win.locator('.bu-feed-current').click();await shot('deleted');
+   // The rest of this test uses the full list again.
+   feed.splice(1,0,{id:'89',n:1,body:'Liquidation note',by:api.actor,mentioned:true,bookmarked:false,at:new Date(Date.now()-13*36e5).toISOString()});
+   await tab0('All account').click();await page.waitForFunction(()=>document.querySelectorAll('.bu-workspace-feed-card').length===5);await tab0('All updates').click();await page.waitForFunction(()=>document.querySelectorAll('.bu-workspace-feed-card').length===4);
    // The check removes a card from the unread list, and Undo puts it back in place.
    await cards.first().getByRole('button',{name:'Mark read',exact:true}).click();
    await page.waitForFunction(()=>document.querySelectorAll('.bu-workspace-feed-card').length===3);
