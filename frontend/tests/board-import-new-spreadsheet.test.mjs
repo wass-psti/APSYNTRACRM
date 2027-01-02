@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {valueAsType} from '../board/import/import-core.js';
 import {parseImportFile} from '../board/import/import-parse.js';
 import {SUPPORTED_COLUMN_TYPE_IDS} from '../board/columns/column-catalog.js';
@@ -425,4 +426,12 @@ test('interrupted typed row import recovers original Formula configuration and r
  assert.equal((await run(review)).rows,420);
  assert.equal(f.creates,1);assert.equal(f.writes,3);assert.equal(f.detail.items.length,420);
  assert.equal(f.detail.values.length,420);assert.equal(f.memory.size,0);
+});
+
+test('released new Board route passes both native Formula flags without changing generic staged defaults',()=>{
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const route=app.slice(app.indexOf('async function openSpreadsheetImport('),app.indexOf('function contentEditModel()'));
+ assert.match(route,/await openSpreadsheetBoardWizard\(\{api:db,auth,workspaceId,workspaceLabel,\s*stagedFormulaReview:true,formulaCreationEnabled:true,\s*folderId:/);
+ const wizard=readFileSync(new URL('../board/import/spreadsheet-board-ui.js',import.meta.url),'utf8');
+ assert.match(wizard,/stagedFormulaReview=false,formulaCreationEnabled=false/);
 });

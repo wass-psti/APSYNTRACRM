@@ -7733,6 +7733,7 @@ async function openSpreadsheetImport(folderId,sourceModal=null){
    if((sourceModal&&modal!==sourceModal)||auth.userId!==actorId||state.context?.workspace_id!==workspaceId)return;
    if(sourceModal)hideModal();
    await openSpreadsheetBoardWizard({api:db,auth,workspaceId,workspaceLabel,
+    stagedFormulaReview:true,formulaCreationEnabled:true,
     folderId:folder?.id||null,folderLabel:folder?.name||'',onComplete:async result=>{
      if(auth.userId!==actorId||state.context?.workspace_id!==workspaceId)return;
      toast(result.rows+' items imported into the new Board.');
