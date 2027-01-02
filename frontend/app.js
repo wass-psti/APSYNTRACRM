@@ -73,7 +73,7 @@ import {OrderIntakeOperationalClient as OrderIntakeRegistryClient} from './order
 import {buildConfirmation} from './order-intake-confirmation.js';
 import {confirmationFields,bindConfirmationForm,readConfirmationForm} from './order-intake-confirmation-ui.js';
 import {recipientFields,notificationInbox} from './order-intake-notifications.js';
-import {nativeEditable,orderEditorDraft,orderEditorMarkup,updateOrderEditorPreview,createOrderEditorSave} from './order-intake-editor.js';
+import {nativeEditable,orderEditorDraft,orderEditorMarkup,updateOrderEditorPreview,createOrderEditorSave} from './order-intake-editor.js?v=cp-oi-save-reliability-01';
 import {historicalEditable,historicalEditorMarkup,createHistoricalEditorSave} from './order-intake-historical-editor.js';
 import {orderTablePage,orderPageSize,orderExportCsv,compareOrderDecimals,decimalParts} from './order-intake-search.js';
 import {runOrderBulk,validateBulkRequest} from './order-intake-bulk.js';
@@ -81,7 +81,7 @@ import {bulkFields} from './order-intake-bulk-ui.js';
 import {lifecycleActions,lifecycleFields,saveLifecycle,bindWorkflowDrag} from './order-intake-lifecycle.js';
 import {readOrderIntakePreference,saveOrderIntakePreference} from './order-intake-preference.js';
 import {parseOrderIntakeRoute,orderIntakeHref} from './order-intake-route.js';
-import {createOrderIntakeReadState,filterOrderIntakeRows,shouldRenderOrderIntakeReadChange} from './order-intake-read-state.js?v=cp-oi-overview-read-01';
+import {createOrderIntakeReadState,filterOrderIntakeRows,shouldRenderOrderIntakeReadChange} from './order-intake-read-state.js?v=cp-oi-overview-read-01-cp-oi-save-reliability-01';
 import {canReadOrderIntakeOverview,readOrderIntakeOverview} from './order-intake-overview-read.js';
 import {renderOrderIntake,renderOrderIntakeSavedRecord} from './order-intake-ui.js?v=cp-oi-saved-record-01';
 import {createOrderIntakeDiscussionController} from './order-intake-discussion.js';
