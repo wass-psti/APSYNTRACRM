@@ -239,7 +239,7 @@ try{
  await action('notification-email-menu').click();await action('notification-email-bulk').filter({hasText:'Select all'}).click();
  await page.waitForFunction(()=>Array.from(document.querySelectorAll('[data-bp-email]')).every(e=>e.checked&&!e.disabled));
  assert.equal(await page.locator('[data-bp-notification=owned]').isChecked(),false);
- await action('notification-email-menu').click();await action('notification-email-bulk').filter({hasText:'Select none'}).click();
+ await action('notification-email-menu').click();await action('notification-email-menu').press('ArrowDown');assert.equal(await page.evaluate(()=>document.activeElement.textContent.trim()),'Select all');await page.keyboard.press('ArrowDown');assert.equal(await page.evaluate(()=>document.activeElement.textContent.trim()),'Select none');await page.keyboard.press('Enter');
  await page.waitForFunction(()=>Array.from(document.querySelectorAll('[data-bp-email]')).every(e=>!e.checked&&!e.disabled));
  await page.locator('[data-bp-email=assigned]').press('Space');
  await page.waitForFunction(()=>document.querySelector('[data-bp-email=assigned]').checked&&!document.querySelector('[data-bp-email=assigned]').disabled);
@@ -247,18 +247,35 @@ try{
  await page.getByText('Email save rejected').waitFor();assert.equal(await page.locator('[data-bp-email=assigned]').isChecked(),true);
  assert.equal(await page.getByRole('switch',{name:'Desktop notifications'}).getAttribute('aria-checked'),'false');
  assert.equal(await page.locator('[data-bp-notification=owned]').isChecked(),false);
- assert.equal(await page.locator('.bp-n-label small').first().evaluate(el=>getComputedStyle(el).fontSize),'14px');
- assert.equal(await page.locator('.bp-n-row').nth(1).evaluate(el=>el.getBoundingClientRect().height>=70),true);
+ assert.equal(await page.locator('[data-bp-event=mention] .bp-n-label small').evaluate(el=>getComputedStyle(el).fontSize),'13px');
+ assert.equal(await page.locator('[data-bp-event=mention]').evaluate(el=>el.getBoundingClientRect().height>=62),true);
  assert.equal(await page.evaluate(()=>window.calls.includes('notifications')),false);
  const mentionToggle=page.locator('[data-bp-notification=mention]');
  assert.equal(await mentionToggle.isChecked(),true);
- // Channel controls occupy the matrix header; integrations never pretend to be connected.
- const header=page.locator('.bp-n-matrix-header');
- const teams=header.getByRole('button',{name:'Connect Microsoft Teams'});
- const slack=header.getByRole('button',{name:'Connect Slack'});
+ // Separate messaging rail, real three-column event grid and local filter.
+ const rail=page.locator('.bp-n-delivery');
+ const teams=rail.getByRole('button',{name:'Connect Microsoft Teams'});
+ const slack=rail.getByRole('button',{name:'Connect Slack'});
  assert.equal(await teams.count(),1);assert.equal(await slack.count(),1);
- assert.equal(await page.locator('.bp-n-integrations-panel').count(),0);
- await teams.hover();assert.match(await teams.evaluate(el=>getComputedStyle(el,'::after').content),/Connect Microsoft Teams/);
+ assert.equal(await page.locator('.bp-n-matrix-header [data-bp-action=notification-connect]').count(),0);
+ assert.equal(await page.locator('.bp-n-grid').getAttribute('aria-colcount'),'3');
+ const allEventCount=await page.locator('[data-bp-event]').count();
+ const savedCalls=await page.evaluate(()=>window.calls.length);
+ await page.getByRole('button',{name:'Available only'}).click();
+ assert.equal(await page.locator('[data-bp-event]').count(),8);
+ assert.equal(await page.locator('[data-bp-event=campaign]').count(),0);
+ assert.equal(await page.locator('[data-bp-event=reminder]').count(),1);
+ assert.equal(await page.evaluate(()=>window.calls.length),savedCalls);
+ await page.getByRole('button',{name:'All events'}).click();
+ assert.equal(await page.locator('[data-bp-event]').count(),allEventCount);
+ const ownedTip=page.locator('[data-bp-event=owned] .bp-n-info');
+ await ownedTip.hover();
+ const floating=page.getByRole('tooltip');
+ await floating.waitFor();
+ assert.match(await floating.innerText(),/item creator/);
+ const rect=await floating.boundingBox();assert.ok(rect.x>=0&&rect.y>=0&&rect.x+rect.width<=1440&&rect.y+rect.height<=900);
+ await teams.hover();await floating.waitFor();assert.match(await floating.innerText(),/Connect Microsoft Teams/);
+
  await teams.click();await page.waitForFunction(()=>window.oauthNavigation?.startsWith('https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize'));
  assert.equal(await page.locator('input[name=webhook]').count(),0);
  await page.evaluate(()=>window.completeOAuth('teams'));
