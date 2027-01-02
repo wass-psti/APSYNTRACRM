@@ -10,7 +10,8 @@ import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {chromium} from 'playwright';
 const root=fileURLToPath(new URL('../',import.meta.url));
-const paths=new Set(['/frontend/board/presentation/board-personal-profile.js','/frontend/board/presentation/board-personal-profile.css','/frontend/profile-avatar.js','/frontend/lucide-icons.js','/frontend/apsyntra-styles.bundle.css']);
+const paths=new Set(['/frontend/board/presentation/board-personal-profile.js','/frontend/board/presentation/board-personal-profile.css','/frontend/profile-avatar.js','/frontend/lucide-icons.js','/frontend/apsyntra-styles.bundle.css','/frontend/brand-fonts.js']);
+const fontPaths=new Set(['Figtree-Latin-Variable.woff2','Figtree-LatinExt-Variable.woff2','Poppins-Latin-400.woff2','Poppins-Latin-500.woff2','Poppins-LatinExt-500.woff2','Poppins-Latin-600.woff2','Roboto-Variable.woff','Roboto-Italic-Variable.woff'].map(name=>'/frontend/assets/fonts/'+name));
 const html=`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"><style>body{font:14px system-ui,sans-serif;margin:0;background:#f5f6fa}#app{padding:40px}</style></head><body><main id="app"><h1>Sample board</h1><p>Browser validation fixture</p></main><script type="module">
 import {mountBoardPersonalProfile} from '/frontend/board/presentation/board-personal-profile.js';
 const actor='00000000-0000-4000-8000-000000000001',workspace='00000000-0000-4000-8000-000000000002';
@@ -61,7 +62,7 @@ window.openProfile=(own=true)=>{subject=own?actor:'other';const host=document.cr
 window.openProfile();
 </script></body></html>`;
 const server=createServer(async(req,res)=>{
- try{const path=new URL(req.url,'http://localhost').pathname;if(path==='/'){res.setHeader('Content-Type','text/html');res.end(html);return;}if(!paths.has(path)){res.writeHead(404);res.end();return;}const body=await readFile(join(root,path));res.setHeader('Content-Type',path.endsWith('.css')?'text/css':'text/javascript');res.end(body);}
+ try{const path=new URL(req.url,'http://localhost').pathname;if(path==='/'){res.setHeader('Content-Type','text/html');res.end(html);return;}if(!paths.has(path)&&!fontPaths.has(path)){res.writeHead(404);res.end();return;}const body=await readFile(join(root,path));res.setHeader('Content-Type',path.endsWith('.css')?'text/css':path.endsWith('.woff2')?'font/woff2':path.endsWith('.woff')?'font/woff':'text/javascript');res.end(body);}
  catch{res.writeHead(404);res.end();}
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -268,6 +269,8 @@ try{
  await action('notification-feedback-close').click();
  assert.equal(await page.locator('#bp-n-feedback-text').count(),0);
  await page.setViewportSize({width:1920,height:917});
+ await tab('personal').click();await tab('notifications').click();await visible(mentionToggle);
+ await page.evaluate(async()=>{await import('/frontend/brand-fonts.js');await document.fonts.ready;});
  await page.locator('.bp-body').evaluate(el=>el.scrollTop=0);
  const geometry=await page.evaluate(()=>{const rect=s=>document.querySelector(s).getBoundingClientRect();return {dialog:rect('.bp-dialog').x,nav:rect('.bp-tabs').width,card:rect('.bp-n-matrix').width,body:rect('.bp-body').x,heading:rect('.bp-n-heading').x,prompt:rect('.bp-n-prompt').height,row:rect('[data-bp-event=mention]').height,headerX:rect('.bp-n-matrix-header>.bp-n-channel:nth-child(2)').x,checkboxX:rect('[data-bp-notification=mention]').x};});
  assert.equal(geometry.dialog,32);assert.equal(geometry.nav,280);assert.equal(geometry.card,1200);assert.equal(geometry.heading-geometry.body,24);
@@ -276,19 +279,20 @@ try{
  await screenshot('notifications-reference-top');
  await action('notification-menu').click();await screenshot('notifications-reference-inapp-menu');await page.keyboard.press('Escape');
  await action('notification-email-menu').click();await screenshot('notifications-reference-email-menu');await page.keyboard.press('Escape');
- await page.locator('[data-bp-event=reactions] .bp-n-disabled').hover();await page.getByRole('tooltip').waitFor();
+ const hoverHelp=async target=>{await target.evaluate(el=>el.scrollIntoView({block:'center'}));await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));await page.mouse.move(4,4);await target.hover();await page.getByRole('tooltip').waitFor();};
+ await hoverHelp(page.locator('[data-bp-event=reactions] .bp-n-disabled'));
  assert.match(await page.getByRole('tooltip').innerText(),/not available on Email/);
  await screenshot('notifications-reference-disabled-email');
  await page.locator('[data-bp-event=assigned]').evaluate(el=>el.scrollIntoView({block:'start'}));await screenshot('notifications-reference-middle');
  await page.locator('.bp-n-muted').evaluate(el=>el.scrollIntoView({block:'end'}));await screenshot('notifications-reference-bottom');
  await page.setViewportSize({width:1440,height:900});
  const ownedTip=page.locator('[data-bp-event=owned] .bp-n-info');
- await ownedTip.hover();
+ await hoverHelp(ownedTip);
  const floating=page.getByRole('tooltip');
  await floating.waitFor();
  assert.match(await floating.innerText(),/item owner/);
  const rect=await floating.boundingBox();assert.ok(rect.x>=0&&rect.y>=0&&rect.x+rect.width<=1440&&rect.y+rect.height<=900);
- await teams.hover();await floating.waitFor();assert.match(await floating.innerText(),/Connect MS Teams/);
+ await hoverHelp(teams);await floating.waitFor();assert.match(await floating.innerText(),/Connect MS Teams/);
 
  await teams.click();await page.waitForFunction(()=>window.oauthNavigation?.startsWith('https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize'));
  assert.equal(await page.locator('input[name=webhook]').count(),0);
