@@ -91,7 +91,7 @@ function ensureProfileStyles(){
  if(profileStylesReady)return profileStylesReady;
  const link=document.createElement('link');
  link.rel='stylesheet';
- link.href=new URL('./board-personal-profile.css?v=21',import.meta.url).href;
+ link.href=new URL('./board-personal-profile.css?v=22',import.meta.url).href;
  link.dataset.bpStyles='true';
  profileStylesReady=new Promise((resolve,reject)=>{
   link.addEventListener('load',()=>resolve(),{once:true});
@@ -340,16 +340,32 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   if(r?.contract!=='apsyntra-own-board-email-preferences-v1'||r.actorId!==actor||r.workspaceId!==workspace||!Number.isSafeInteger(r.revision)||r.revision<0||typeof r.deliveryReady!=='boolean'||!r.events||Object.keys(r.events).length!==emailKeys.length||!emailKeys.every(k=>typeof r.events[k]==='boolean'))throw Error('The signed email preferences could not be verified.');
   return r;
  }
+ function verifyChannels(r){
+  if(r?.contract!=='apsyntra-own-board-channels-v1'||r.actorId!==actor||r.workspaceId!==workspace||typeof r.deliveryReady!=='boolean'||!r.providers||
+   !['teams','slack'].every(p=>{const c=r.providers[p];return c&&['disconnected','pending','connected','error'].includes(c.status)&&Number.isSafeInteger(c.revision)&&c.revision>=0&&c.events&&Object.keys(c.events).length===emailKeys.length&&emailKeys.every(k=>typeof c.events[k]==='boolean');}))throw Error('Signed channel preferences could not be verified.');
+  return r;
+ }
+ async function channelAction(provider,action,webhook=null,events=null){
+  if(!current()||!own||!notifications?.channels||notificationBusy||busy||!['teams','slack'].includes(provider))return;
+  const focus='[data-bp-action="notification-connect"][data-value="'+provider+'"]';
+  const revision=notifications.channels.providers[provider].revision;
+  notificationBusy=true;note(action==='refresh'?'Checking connection…':'Saving connection…');render(focus);
+  try{
+   const result=verifyChannels(await (action==='refresh'?api.notifications.channels.read():api.notifications.channels.save(provider,revision,action,webhook,events)));
+   if(current()&&notifications){notifications.channels=result;note(action==='connect'?'Test message queued. Check your destination and refresh the connection status.':action==='disconnect'?'Connection disconnected.':action==='preferences'?'Channel preferences saved.':'Connection status refreshed.');}
+  }catch{if(current())note('The connection request could not be completed. Check the webhook, authorization and current status, then refresh before retrying.',true);}
+  finally{notificationBusy=false;if(current()&&tab==='notifications')render(focus);}
+ }
  const browserPermission=()=>typeof globalThis.Notification==='function'&&globalThis.isSecureContext?Notification.permission:'unsupported';
  async function readNotifications(){
   const epoch=++notificationRead;
   notificationError='';notifications=null;render();
   try{
-   const [mention,desktop,email]=await Promise.all([api.notifications.mentions.read(null,null),api.notifications.desktop.read(),api.notifications.email?Promise.resolve().then(()=>api.notifications.email.read()).then(verifyEmail).catch(()=>null):null]);
+   const [mention,desktop,email,channels]=await Promise.all([api.notifications.mentions.read(null,null),api.notifications.desktop.read(),api.notifications.email?Promise.resolve().then(()=>api.notifications.email.read()).then(verifyEmail).catch(()=>null):null,api.notifications.channels?Promise.resolve().then(()=>api.notifications.channels.read()).then(verifyChannels).catch(()=>null):null]);
    if(!current()||epoch!==notificationRead)return;
    const checkedMention=verifyMentionPrefs(mention);
    if(Object.hasOwn(checkedMention,'mutedTotal')&&checkedMention.hasMore!==(checkedMention.mutedTotal>checkedMention.mutedBoards.length))throw Error('The signed muted board count could not be verified.');
-   notifications={mention:checkedMention,desktop:verifyDesktop(desktop),email};
+   notifications={mention:checkedMention,desktop:verifyDesktop(desktop),email,channels};
    mutedRows=notifications.mention.mutedBoards;mutedMore=notifications.mention.hasMore;
   }catch(e){if(current()&&epoch===notificationRead){notifications=null;notificationError=e?.message||'Notification preferences could not be loaded.';}}
   if(current()&&tab==='notifications'&&epoch===notificationRead)render();
@@ -441,7 +457,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   const header='<div class="bp-n-heading"><div><h3>Notifications '+infoTip('Important account and security notices may be sent independently of your Boards preferences.')+'</h3><p class="bp-n-subtitle">Manage how you receive activity from APSYNTRA Boards.</p></div></div>';
   if(notificationError)return '<section class="bp-notifications">'+header+'<div role="alert" class="bp-card">'+esc(notificationError)+' '+button('Retry','notification-retry','class="bp-secondary"')+'</div></section>';
   if(!notifications)return '<section class="bp-notifications">'+header+'<p role="status">Loading signed notification preferences…</p></section>';
-  const {mention,desktop,email}=notifications,permission=browserPermission(),blocked=permission==='denied'||permission==='unsupported';
+  const {mention,desktop,email,channels}=notifications,permission=browserPermission(),blocked=permission==='denied'||permission==='unsupported';
   const disabled=notificationBusy?'disabled':'';
   const tooltip=(tip)=>'data-bp-tip="'+esc(tip)+'" aria-label="'+esc(tip)+'" tabindex="0"';
   const emailTip=email?'Email settings are saved separately from In-app. '+(email.deliveryReady?'New eligible events are queued for delivery.':'Delivery is paused until the email service is available; no alerts are backfilled.'):'Email preferences could not be loaded. Refresh to retry.';
@@ -460,8 +476,29 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   const desktopButton=button('<span class="bp-n-switch-label '+(!desktop.enabled?'bp-n-switch-current':'')+'">Disable</span><span class="bp-n-switch-track" aria-hidden="true"><span></span></span><span class="bp-n-switch-label '+(desktop.enabled?'bp-n-switch-current':'')+'">Enable</span>','notification-desktop','data-value="'+(desktop.enabled?'off':'on')+'" class="bp-n-switch" role="switch" aria-checked="'+desktop.enabled+'" aria-label="Desktop notifications" aria-describedby="bp-desktop-description" '+disabled);
   const prompt=!desktopDismissed&&permission!=='granted'&&!desktop.enabled?'<div class="bp-n-prompt">'+icon('monitor',20)+'<div><strong>Desktop alerts</strong><p>Receive new Boards alerts on this computer. '+infoTip(desktopTip)+'</p></div><div class="bp-n-actions">'+button('Dismiss','notification-dismiss',disabled)+button('Enable desktop notifications','notification-desktop','class="bp-primary" data-value="on" '+disabled)+'</div></div>':'';
   const providerNames={teams:'Microsoft Teams',slack:'Slack'};
-  const providerButton=(provider,glyph)=>button(icon('plus',14)+icon(glyph,17)+' <span>'+providerNames[provider]+'</span>','notification-connect','data-value="'+provider+'" class="bp-n-connect" aria-label="Set up '+providerNames[provider]+'" aria-expanded="'+(channelSetup===provider)+'" data-bp-tip="Set up '+providerNames[provider]+' — not configured" '+disabled);
-  const providerPanel=channelSetup?'<div class="bp-n-connection-detail" id="bp-n-connection-detail" role="region" aria-label="'+esc(providerNames[channelSetup])+' setup"><div>'+icon('info',18)+'<div><strong>'+esc(providerNames[channelSetup])+' is not connected</strong><p>'+ (channelSetup==='teams'?'Your organization must register and authorize an APSYNTRA Teams integration before notifications can be delivered.':'Your organization must install and authorize an APSYNTRA Slack app before notifications can be delivered.')+' No messages will be sent until a connection is verified.</p></div></div>'+button(icon('x',16),'notification-connect-close','aria-label="Close connection information" class="bp-n-detail-close"')+'</div>':'';
+  const providerButton=(provider,glyph)=>{
+   const c=channels?.providers[provider],status=c?.status||'unavailable';
+   const label=(status==='connected'?'Manage ':'Set up ')+providerNames[provider];
+   const hint={disconnected:'Not connected',pending:'Test pending',connected:'Connected',error:'Connection needs attention',unavailable:'Service unavailable'}[status];
+   return button(icon(status==='connected'?'check':'plus',14)+icon(glyph,17)+' <span>'+providerNames[provider]+'</span>','notification-connect','data-value="'+provider+'" class="bp-n-connect" aria-label="'+label+'" aria-expanded="'+(channelSetup===provider)+'" data-bp-tip="'+label+' — '+hint+'" '+disabled);
+  };
+  const providerPanel=(()=>{
+   if(!channelSetup)return '';
+   const name=providerNames[channelSetup],c=channels?.providers[channelSetup],status=c?.status||'unavailable';
+   const title=name+({connected:' is connected',pending:' test is pending',disconnected:' is not connected',error:' needs attention',unavailable:' settings are unavailable'}[status]);
+   const eventOptions=c?notificationGroups.flatMap(([,rows])=>rows).filter(([key])=>emailKeys.includes(key)).map(([key,label])=>'<label><input type="checkbox" name="'+key+'" '+(c.events[key]?'checked ':'')+disabled+'> '+esc(label)+'</label>').join(''):'';
+   const setupHelp=channelSetup==='teams'?'In Teams, create a Workflows webhook that posts to the destination you choose. Use the webhook trigger with Anyone authentication only if permitted by your organization. Copy its current Power Automate callback URL.':'In Slack, enable Incoming Webhooks for an authorized app, add a webhook to the destination channel, and copy the webhook URL.';
+   const docs=channelSetup==='teams'?'https://support.microsoft.com/en-us/office/create-incoming-webhooks-with-workflows-for-microsoft-teams-8ae491c7-0394-4861-ba59-055e33f75498':'https://api.slack.com/messaging/webhooks';
+   const setup=status==='disconnected'||status==='error';
+   const form=c&&(setup||status==='connected')?'<form class="bp-n-provider-form" data-bp-form="channel" data-provider="'+channelSetup+'" data-mode="'+(setup?'connect':'preferences')+'" autocomplete="off">'+
+    (setup?'<p>'+esc(setupHelp)+' <a href="'+docs+'" target="_blank" rel="noopener noreferrer">Setup guide</a></p><label class="bp-n-webhook"><span>Webhook URL</span><input name="webhook" aria-label="'+name+' webhook URL" type="password" autocomplete="new-password" maxlength="2048" required placeholder="Paste the authorized webhook URL" '+disabled+'></label><label class="bp-n-consent"><input type="checkbox" name="consent" required '+disabled+'> I am authorized to send notifications to this destination.</label>':'')+
+    '<fieldset class="bp-n-provider-events"><legend>Send these events to '+name+'</legend>'+eventOptions+'</fieldset><p>Only generic event alerts and a link to APSYNTRA are sent. Board content is not included. Personal board mutes apply except to explicit reminders.</p>'+
+    '<div class="bp-n-provider-actions"><button type="submit" class="bp-primary" '+(setup&&!channels.deliveryReady?'disabled':disabled)+'>'+(setup?'Connect and send test':'Save preferences')+'</button></div></form>':'';
+   return '<div class="bp-n-connection-detail" id="bp-n-connection-detail" role="region" aria-label="'+name+' setup"><div class="bp-n-provider-content"><header>'+icon(status==='connected'?'check-circle':'info',19)+'<div><strong>'+title+'</strong><p>'+({connected:'The provider accepted the test request. Confirm the test arrived in your destination.',pending:'A test request is queued. Refresh in about a minute; no activity alerts are sent until the test is accepted.',disconnected:'Connect a destination to receive selected Boards events.',error:'The previous test or delivery could not be verified. Disconnect or enter a new authorized webhook.',unavailable:'The signed connection service could not be loaded. Reload notification preferences to retry.'}[status])+'</p></div></header>'+
+    (channels&&!channels.deliveryReady?'<p role="status">The channel delivery worker is temporarily unavailable. New alerts are not backfilled.</p>':'')+form+
+    (c?'<div class="bp-n-provider-actions">'+button('Refresh status','notification-channel-refresh','class="bp-secondary" '+disabled)+(status!=='disconnected'?button('Disconnect','notification-channel-disconnect','class="bp-secondary" '+disabled):'')+'</div>':'')+
+    '</div>'+button(icon('x',16),'notification-connect-close','aria-label="Close connection information" class="bp-n-detail-close" '+disabled)+'</div>';
+  })();
   const mutedCount=Object.hasOwn(mention,'mutedTotal')?mention.mutedTotal:mutedRows.length+(mutedMore?'+':'');
   const mutedHeader='<span class="bp-n-muted-copy"><span class="bp-n-muted-title">'+icon('bell-off',19)+' <strong>Muted boards</strong><span class="bp-n-count">'+mutedCount+'</span></span><span class="bp-n-muted-description">Boards you have silenced for your own account.</span><span class="bp-n-muted-secondary">Only your own mutes are listed, not team-wide or owner settings. Scheduled reminders and account notices remain active.</span></span>'+icon(mutedOpen?'chevron-up':'chevron-down',19);
   const emptyMuted='<div class="bp-n-empty"><span class="bp-n-empty-icon" aria-hidden="true">'+icon('bell-off',32)+'</span><strong>No muted boards yet</strong><p>Mute a board from its board menu. You can manage and unmute your personal selections here.</p></div>';
@@ -612,6 +649,8 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   else if(a==='notification-email-menu'){channelSetup='';notificationMenu=notificationMenu==='email'?'':'email';render('[data-bp-action="notification-email-menu"]');}
   else if(a==='notification-email-bulk')setAllEmail(v==='all');
   else if(a==='notification-connect'&&['teams','slack'].includes(v)){notificationMenu='';channelSetup=channelSetup===v?'':v;render('[data-bp-action="notification-connect"][data-value="'+v+'"]');}
+  else if(a==='notification-channel-refresh'&&channelSetup){void channelAction(channelSetup,'refresh');}
+  else if(a==='notification-channel-disconnect'&&channelSetup){void channelAction(channelSetup,'disconnect');}
   else if(a==='notification-connect-close'){const provider=channelSetup;channelSetup='';render('[data-bp-action="notification-connect"][data-value="'+provider+'"]');}
   else if(a==='notification-muted'){mutedOpen=!mutedOpen;render('[data-bp-action="notification-muted"]');}
   else if(a==='notification-unmute')void unmuteBoard(v);
@@ -684,6 +723,15 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  on('submit',e=>{
   const f=e.target;if(!f.matches('[data-bp-form]'))return;e.preventDefault();if(!current()||!own||busy)return;
   const form=new FormData(f);
+  if(f.dataset.bpForm==='channel'){
+   const provider=f.dataset.provider,mode=f.dataset.mode;
+   if(notificationBusy||!['teams','slack'].includes(provider)||channelSetup!==provider||!['connect','preferences'].includes(mode))return;
+   const webhook=mode==='connect'?String(form.get('webhook')||'').trim():null;
+   if(mode==='connect'&&(!webhook||!form.has('consent')))return;
+   const events=Object.fromEntries(emailKeys.map(k=>[k,form.has(k)]));
+   if(f.elements.webhook)f.elements.webhook.value='';
+   void channelAction(provider,mode,webhook,events);return;
+  }
   if(f.dataset.bpForm==='password'){
    if(!passwordValid(f))return;
    const previous=f.elements.current.value,next=f.elements.newPassword.value;f.reset();
@@ -706,7 +754,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
 
   if(!busy&&e.target.matches('.bp-working [role=radio]')&&['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].includes(e.key)){e.preventDefault();const i=statuses.findIndex(s=>s[0]===e.target.dataset.value);const v=statuses[(i+(e.key==='ArrowRight'||e.key==='ArrowDown'?1:7))%8][0];saveStatus({status:v,statusStart:null,statusEnd:null});return;}
   if(e.key==='Enter'&&editing&&e.target.closest('[data-bp-form="detail"]')&&e.target.type!=='date'){e.preventDefault();void commitEdit(null,'#bp-edit-'+editing);return;}
-  if(e.key==='Escape'&&channelSetup){e.preventDefault();e.stopPropagation();const provider=channelSetup;channelSetup='';render('[data-bp-action="notification-connect"][data-value="'+provider+'"]');return;}
+  if(e.key==='Escape'&&channelSetup){if(notificationBusy)return;e.preventDefault();e.stopPropagation();const provider=channelSetup;channelSetup='';render('[data-bp-action="notification-connect"][data-value="'+provider+'"]');return;}
   if(e.key==='Escape'&&notificationMenu){e.preventDefault();e.stopPropagation();const focus=notificationMenu==='email'?'notification-email-menu':'notification-menu';notificationMenu='';render('[data-bp-action='+focus+']');return;}
   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(busy||notificationBusy)return;if(calendar){calendar=null;render('[data-bp-action="range-toggle"]');}else if(editing){const key=editing;editing='';note('');render('#bp-edit-'+key);}else if(editingWeek){editingWeek=false;note('');render('[data-bp-action=edit-week]');}else if(nested){nested='';redrawMenu();}else if(menu==='avatar'||menu==='status'){const trigger=menu==='status'?'status-badge':'avatar';menu=nested='';redrawMenu(true,trigger);}else if(menu){menu='';render(tab==='schedule'?'[data-bp-action="pto"]':'[data-bp-action="avatar"]');}else close();}
   if(e.key==='Tab'){const scope=shell.querySelector('.bp-popup')||shell;const controls=[...scope.querySelectorAll('button:not(:disabled):not([tabindex="-1"]),input:not(:disabled),select:not(:disabled),[tabindex="0"]')].filter(x=>x.getClientRects().length&&!x.closest('[inert]'));if(controls.length&&e.shiftKey&&document.activeElement===controls[0]){e.preventDefault();controls.at(-1).focus();}else if(controls.length&&!e.shiftKey&&document.activeElement===controls.at(-1)){e.preventDefault();controls[0].focus();}}
