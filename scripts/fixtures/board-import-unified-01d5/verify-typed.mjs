@@ -261,9 +261,18 @@ try{
  }
  // Exact target name preserved but a normal target schema edit changes its revision.
  const staleTarget=await createNative(owner,'Stale typed target '+uuid(),[col('Plain text','text')]);
- const staleConnectCase=await pendingConnect(owner,staleTarget),staleCol=(await actualColumns(staleTarget))[0];
- expect(await rpc(owner,'wm_board_schema_mutate',{p_board_id:staleTarget,p_expected_updated_at:await rev(staleTarget),p_action:'update',p_column_id:staleCol.id,p_name:'Edited plain text',p_data_type:'text',p_config:staleCol.config,p_visible:true,p_confirm_delete:false}));
- const staleBefore=await targetSnapshot([staleTarget,staleConnectCase.b.boardId]);deny(await rpc(owner,connectSetup,staleConnectCase.args));assert.deepEqual(await targetSnapshot([staleTarget,staleConnectCase.b.boardId]),staleBefore);
+ const staleConnectCase=await pendingConnect(owner,staleTarget),stalePreview=staleConnectCase.setup.preview;
+ const extraName='Additional unrelated text '+uuid();
+ const extra=expect(await rpc(owner,'wm_board_schema_mutate',{p_board_id:staleTarget,p_expected_updated_at:await rev(staleTarget),p_action:'create',p_column_id:null,p_name:extraName,p_data_type:'text',p_config:{},p_visible:true,p_confirm_delete:false}));
+ assert.equal(extra.action,'create');assert.equal(extra.board_id,staleTarget);assert.ok(extra.column_id);assert.ok((await actualColumns(staleTarget)).some(x=>x.id===extra.column_id&&x.name===extraName&&x.type==='text'&&x.system_key===null&&x.columnKey.startsWith('custom:')));
+ const refreshed=expect(await rpc(owner,previewName,{p_workspace_id:ws,p_request_id:staleConnectCase.r,p_board_name:stalePreview.prospectiveBoardName,p_source_position:stalePreview.sourcePosition,p_targets:[staleTarget]}));
+ assert.notEqual(refreshed.targets[0].expectedRevision,stalePreview.targets[0].expectedRevision);
+ assert.equal(refreshed.targets[0].expectedRevision,await rev(staleTarget));
+ const sameExceptRevision=structuredClone(refreshed);sameExceptRevision.targets[0].expectedRevision=stalePreview.targets[0].expectedRevision;
+ assert.deepEqual(sameExceptRevision,stalePreview);
+ const staleBefore=await targetSnapshot([staleTarget,staleConnectCase.b.boardId]);
+ const deniedStale=await rpc(owner,connectSetup,staleConnectCase.args);assert.equal(deniedStale.status,409);assert.equal(deniedStale.body.code,'PT409');
+ assert.deepEqual(await targetSnapshot([staleTarget,staleConnectCase.b.boardId]),staleBefore);
  // Raw native topology exists before reviewed setup. The review cannot delete/replace it.
  const rawTarget=await createNative(owner,'Raw typed target '+uuid(),[]),rawCase=await pendingConnect(owner,rawTarget);
  expect(await rpc(owner,'wm_board_connect_setup_v1',{p_board_id:rawCase.b.boardId,p_column_id:rawCase.b.columns[1].id,p_board_ids:[rawTarget]}));
