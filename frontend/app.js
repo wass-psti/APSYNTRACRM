@@ -142,7 +142,7 @@ import {createSidebarResize} from './sidebar-resize.js?v=cp-crm-perf-02-board-mo
 import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
-import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer-cp-board-import-parity-01b-cp-content-persist-02-cp-board-invite-departments-01-cp-crm-cache-01a-cp-crm-db-query-01a-cp-ws-mgmt-01-cp-ws-delete-01-cp-board-rows-01-cp-board-profile-availability-11-cp-board-views-12-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16-cp-board-import-parity-01d4-hierarchy-cp-crm-favorites-01';
+import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer-cp-board-import-parity-01b-cp-content-persist-02-cp-board-invite-departments-01-cp-crm-cache-01a-cp-crm-db-query-01a-cp-ws-mgmt-01-cp-ws-delete-01-cp-board-rows-01-cp-board-profile-availability-11-cp-board-views-12-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16-cp-board-import-parity-01d4-hierarchy-cp-crm-favorites-01-cp-board-import-native-formula-01';
 import {nativeApplicationContextMatches,nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,workspaceRouteAllowsBoardCatalogFallback} from './native-application-access.js?v=cp-ft-native-refresh-context-01-20261229';
 import {applicationRoleModuleForState,auxiliaryAccessModuleForState,nativeRoleModuleForMountedRoute} from './application-role-tabs.js?v=cp-native-application-discovery-01a';
 import {BoardCacheChannel,invalidateBoardCacheFromHint} from './board/cache-channel.js';
@@ -6495,7 +6495,7 @@ function currentInlineKey(itemId,key){
 }
 function prepareBoardInlineReact(){
  if(inlineReactHost)return Promise.resolve(inlineReactHost);
- if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-thread-read-16-cp-board-column-types-16-cp-board-import-parity-01d2-cp-board-import-parity-01d4-hierarchy-cp-board-import-hierarchy-default-01-cp-board-update-feed-menu-17-cp-board-import-padded-identifiers-01')
+ if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-thread-read-16-cp-board-column-types-16-cp-board-import-parity-01d2-cp-board-import-parity-01d4-hierarchy-cp-board-import-hierarchy-default-01-cp-board-update-feed-menu-17-cp-board-import-padded-identifiers-01-cp-board-import-native-formula-01')
   .then(module=>{inlineReactHost=module;root.dataset.boardInlineHostReady="true";return module;}).catch(()=>{inlineReactLoad=null;return null;});
  return inlineReactLoad;
 }
@@ -7729,7 +7729,7 @@ async function openSpreadsheetImport(folderId,sourceModal=null){
   const workspaceId=state.context?.workspace_id,actorId=auth.userId;
   const workspaceLabel=workspaceName()||'Current workspace';
   try{
-   const {openSpreadsheetBoardWizard}=await import('./board/import/spreadsheet-board-ui.js?v=cp-board-import-parity-01b-cp-board-import-parity-01c-cp-board-import-parity-01d1-cp-board-import-parity-01d2-cp-board-column-types-16-cp-board-import-parity-01d4-hierarchy-cp-board-import-hierarchy-default-01-cp-board-import-xls-01-cp-board-import-padded-identifiers-01');
+   const {openSpreadsheetBoardWizard}=await import('./board/import/spreadsheet-board-ui.js?v=cp-board-import-parity-01b-cp-board-import-parity-01c-cp-board-import-parity-01d1-cp-board-import-parity-01d2-cp-board-column-types-16-cp-board-import-parity-01d4-hierarchy-cp-board-import-hierarchy-default-01-cp-board-import-xls-01-cp-board-import-padded-identifiers-01-cp-board-import-native-formula-01');
    if((sourceModal&&modal!==sourceModal)||auth.userId!==actorId||state.context?.workspace_id!==workspaceId)return;
    if(sourceModal)hideModal();
    await openSpreadsheetBoardWizard({api:db,auth,workspaceId,workspaceLabel,
@@ -17872,7 +17872,7 @@ async function action(name,button){
   const routeBoard=()=>location.hash.match(/^#\/boards\/([0-9a-f-]{36})(?:\/|$)/i)?.[1];
   if(routeBoard()!==selected)
    throw new ApiError('Board navigation is still updating. Retry import after the destination loads.',409);
-  const {openBoardImportWizard}=await import('./board/import/import-ui.js?v=cp-board-import-sync-01-20261115-cp-form-dismissal-01a-cp-board-import-parity-01c-cp-board-import-parity-01d1-cp-board-import-parity-01d2-cp-board-column-types-16-cp-board-import-parity-01d4-hierarchy-cp-board-import-hierarchy-default-01-cp-board-import-xls-01-cp-board-import-padded-identifiers-01');
+  const {openBoardImportWizard}=await import('./board/import/import-ui.js?v=cp-board-import-sync-01-20261115-cp-form-dismissal-01a-cp-board-import-parity-01c-cp-board-import-parity-01d1-cp-board-import-parity-01d2-cp-board-column-types-16-cp-board-import-parity-01d4-hierarchy-cp-board-import-hierarchy-default-01-cp-board-import-xls-01-cp-board-import-padded-identifiers-01-cp-board-import-native-formula-01');
   if(state.boardId!==selected||routeBoard()!==selected||
      !auth.isSignedIn||!canManuallyEditBoard(state.board?.board,state.edit))
    throw new ApiError('Board access changed before import opened.',403);

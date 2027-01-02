@@ -277,7 +277,7 @@ test('reviewed mutation and read RPC contracts remain disjoint',()=>{
  assert.ok(reads.has('wm_board_invite_bulk_preview'));
  assert.ok(writes.includes('wm_board_invite_bulk_commit'));
  assert.ok(reads.has('wm_spreadsheet_board_progress'));
- for(const name of ['wm_spreadsheet_board_create_once','wm_spreadsheet_board_batch_once'])assert.ok(writes.includes(name)&&!reads.has(name));
+ for(const name of ['wm_spreadsheet_board_create_once','wm_spreadsheet_formula_board_create_once','wm_spreadsheet_board_batch_once'])assert.ok(writes.includes(name)&&!reads.has(name));
  for(const name of ['wm_spreadsheet_hierarchy_digests_v1','wm_spreadsheet_hierarchy_progress_v1'])assert.ok(reads.has(name)&&!writes.includes(name));
  for(const name of ['wm_spreadsheet_hierarchy_create_once_v1','wm_spreadsheet_hierarchy_parent_batch_once_v1','wm_spreadsheet_hierarchy_subitems_once_v1'])assert.ok(writes.includes(name)&&!reads.has(name));
  assert.ok(writes.includes('wm_set_board_member_owner'));
@@ -576,4 +576,18 @@ test('spreadsheet Board intent and batch invalidate after success, progress neve
  await assert.rejects(api.rpc('wm_spreadsheet_board_batch_once',{p_board_id:boardId}));
  assert.equal(api.boardReadGeneration,committed);assert.equal(hints.length,2);
  assert.deepEqual(calls.map(c=>c[1]),['read','mutation','mutation','mutation']);
+});
+
+
+test('native Formula creation receipt uses ordinary commit-time Board mutation classification',async()=>{
+ const hints=[],calls=[];
+ const api=new DomainApi({userId:user,accessToken:'signed',authorized:async(path,options)=>{
+  calls.push([path.split('/').at(-1),options.requestKind]);return boardId;
+ }});
+ api.onBoardMutation=hint=>hints.push(hint);
+ const generation=api.boardReadGeneration;
+ assert.equal(await api.rpc('wm_spreadsheet_formula_board_create_once',{p_workspace_id:workspace}),boardId);
+ assert.equal(api.boardReadGeneration,generation+1);
+ assert.deepEqual(hints,[{boardId:null,revision:null}]);
+ assert.deepEqual(calls,[['wm_spreadsheet_formula_board_create_once','mutation']]);
 });

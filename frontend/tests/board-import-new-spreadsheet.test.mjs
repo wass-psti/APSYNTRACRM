@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {valueAsType} from '../board/import/import-core.js';
 import {parseImportFile} from '../board/import/import-parse.js';
 import {SUPPORTED_COLUMN_TYPE_IDS} from '../board/columns/column-catalog.js';
+import {evaluateFormula,parseFormula,showFormula} from '../board/columns/formula.js';
 import {spreadsheetHeaderChoices,selectSpreadsheetHeader,suggestSpreadsheetTypes,
  reviewSpreadsheetBoard,createSpreadsheetBoard,spreadsheetBoardTypes} from '../board/import/spreadsheet-board.js';
 const uid=n=>'10000000-0000-4000-8000-'+String(n).padStart(12,'0');
@@ -39,7 +40,7 @@ test('source labels differing only by case suggested as Text instead of destruct
 });
 function normalizeConfigFixture(c){
  const validation={required:false,rules:[]};
- if(c.data_type==='number')return {unit:{symbol:'',position:'right'},decimals:'auto',thousands:true,separator:'comma_period',function:'sum',validation};
+ if(c.data_type==='formula'||c.data_type==='number')return {...(c.data_type==='formula'?{formula:c.config.formula,refs:c.config.refs}:{}),unit:{symbol:'',position:'right'},decimals:'auto',thousands:true,separator:'comma_period',function:'sum',validation};
  if(c.data_type==='date')return {include_time:c.config.include_time===true,first_day:'sunday',validation};
  if(c.data_type==='status')return {labels:c.config.labels.map((l,position)=>({...l,position})),default_label_id:c.config.labels[0].id,validation};
  if(c.data_type==='dropdown')return {...c.config,validation};
@@ -56,7 +57,7 @@ function service({loseCreate=false,loseBatch=false,stopAt=0,rejectCreate=[],reje
    if(name==='apsyntra_teams_v2')return {contract:'apsyntra-teams-v2',actorId:actor,workspaceId:ws,people:[{id:actor,name:'Person One'}]};
    if(name==='wm_board_ui_read')return {board_id:bid};
    if(name==='wm_spreadsheet_board_progress')return [...receipts.values()].reduce((n,r)=>n+r.created,0);
-   if(name==='wm_spreadsheet_board_create_once'){
+   if(name==='wm_spreadsheet_board_create_once'||name==='wm_spreadsheet_formula_board_create_once'){
     createAttempts++;
     const reject=rejectCreate.shift();if(reject){const error=Error('Rejected creation');error.status=reject;throw error;}
     const old=intents.get(args.p_request_id);if(old){if(JSON.stringify(old)!==JSON.stringify(args)){const error=Error('Original intent digest differs');error.status=409;throw error;}if(rejectReplay){const error=Error('Rejected replay');error.status=rejectReplay;throw error;}return bid;}
@@ -65,6 +66,19 @@ function service({loseCreate=false,loseBatch=false,stopAt=0,rejectCreate=[],reje
     detail={board:{id:bid,name:args.p_name,description:args.p_description,status:'active',workspace_id:ws,updated_at:'2026-12-25T00:00:00Z'},
      columns:args.p_columns.map((c,i)=>({...c,config:normalizeConfigFixture(c),id:uid(20+i),column_key:'col_'+i,system_key:null,position:i,visible:true})),
      groups:[{id:gid,title:'Main group'}],items:[],values:[]};
+    if(name==='wm_spreadsheet_formula_board_create_once'){
+     for(const spec of args.p_formulas){
+      const target=detail.columns[spec.position],refs={};
+      assert.equal(target.data_type,'formula');assert.deepEqual(args.p_columns[spec.position].config,{});
+      const formula=spec.parts.map(part=>{
+       if(typeof part==='string')return part;
+       if(part.record)return '{record}';
+       const ref=detail.columns[part.position];refs[ref.id]=ref.name;
+       return '{'+ref.id+(part.suffix?'#'+part.suffix:'')+'}';
+      }).join('');
+      target.config=normalizeConfigFixture({...target,config:{formula,refs}});
+     }
+    }
     if(loseCreate)throw Error('Lost creation response');return bid;
    }
    assert.equal(name,'wm_spreadsheet_board_batch_once');batchAttempts++;
@@ -362,4 +376,53 @@ test('an unresolved hierarchy intent blocks flat creation without altering eithe
  await assert.rejects(()=>createSpreadsheetBoard({api:f.api,auth,review,folderId:folder,storage:f.storage}),/unfinished hierarchy/);
  assert.equal(f.createAttempts,0);assert.equal(f.writes,0);assert.equal(f.storage.getItem(hierarchyKey),'prior hierarchy marker');
  assert.equal(f.memory.size,1);
+});
+
+
+async function formulaFixture(count=3,expression='{Cost}*2'){
+ const raw=await parse('Name,Cost,Total,Tax\n'+Array.from({length:count},(_,i)=>['Item '+(i+1),i+1,'999','888'].join(',')).join('\n'));
+ const sheet=selectSpreadsheetHeader(raw,1),types=['item','number','formula','formula'];
+ return reviewSpreadsheetBoard({sheet,types,name:'Formula import',workspaceId:ws,
+  formulaExpressions:{Total:expression,Tax:'{Total}+1'},formulaResultsConfirmed:true,stagedFormulaReview:true});
+}
+test('native Formula review requires explicit use of expressions and stays staged by default',async()=>{
+ const review=await formulaFixture();
+ assert.deepEqual(review.columns.map(c=>c.data_type),['number','formula','formula']);
+ assert.deepEqual(review.columns.slice(1).map(c=>c.config),[{},{}]);
+ assert.deepEqual(review.formulaReview.manifest,[{position:1,parts:[{position:0},'*2']},{position:2,parts:[{position:1},'+1']}]);
+ assert.throws(()=>reviewSpreadsheetBoard({sheet:review.sheet,types:review.types,name:review.name,workspaceId:ws,
+  formulaExpressions:review.formulaReview.expressions,stagedFormulaReview:true}),/Confirm that native Formula/);
+ const f=service();
+ await assert.rejects(()=>createSpreadsheetBoard({api:f.api,auth,review,folderId:folder,storage:f.storage}),/not yet certified/);
+ assert.equal(f.creates,0);assert.equal(f.memory.size,0);
+});
+test('typed atomic creation simulation persists actual Formula UUIDs, not spreadsheet results, across lost create and batch responses',async()=>{
+ const review=await formulaFixture(),f=service({loseCreate:true,loseBatch:true});
+ const result=await createSpreadsheetBoard({api:f.api,auth,review,folderId:folder,storage:f.storage,formulaCreationEnabled:true});
+ assert.deepEqual(result,{boardId:bid,rows:3,columns:3});
+ assert.equal(f.creates,1);assert.equal(f.createAttempts,2);assert.equal(f.writes,1);assert.equal(f.batchAttempts,2);
+ const [cost,total,tax]=f.detail.columns;
+ assert.equal(total.config.formula,'{'+cost.id+'}*2');assert.equal(tax.config.formula,'{'+total.id+'}+1');
+ assert.deepEqual(total.config.refs,{[cost.id]:'Cost'});assert.deepEqual(tax.config.refs,{[total.id]:'Total'});
+ assert.equal(f.detail.values.length,3);assert.ok(f.detail.values.every(v=>v.column_id===cost.id));
+ assert.equal(evaluateFormula(parseFormula(total.config.formula),ref=>ref===cost.id?3:null),6);
+ assert.equal(evaluateFormula(parseFormula(tax.config.formula),ref=>ref===total.id?6:null),7);
+ assert.equal(showFormula(total.config,[{ref:cost.id,name:'Revised Cost'}]),'{Revised Cost}*2');
+ assert.equal(f.memory.size,0);
+});
+test('interrupted typed row import recovers original Formula configuration and rejects changed expressions or config',async()=>{
+ const review=await formulaFixture(420),f=service({stopAt:1});
+ const run=rev=>createSpreadsheetBoard({api:f.api,auth,review:rev,folderId:folder,storage:f.storage,formulaCreationEnabled:true});
+ await assert.rejects(()=>run(review),/Cancelled by fixture/);
+ assert.equal(f.detail.items.length,200);assert.equal(f.creates,1);
+ const changed=await formulaFixture(420,'{Cost}*3');
+ await assert.rejects(()=>run(changed),/prior spreadsheet/);
+ const formula=f.detail.columns[1].config.formula;
+ f.detail.columns[1].config.formula='1';
+ await assert.rejects(()=>run(review),/column order or configuration differs/);
+ assert.equal(f.writes,1);assert.equal(f.detail.items.length,200);
+ f.detail.columns[1].config.formula=formula;
+ assert.equal((await run(review)).rows,420);
+ assert.equal(f.creates,1);assert.equal(f.writes,3);assert.equal(f.detail.items.length,420);
+ assert.equal(f.detail.values.length,420);assert.equal(f.memory.size,0);
 });
