@@ -19053,7 +19053,7 @@ async function action(name,button){
    state.board.board.created_by===creatorId;
   if(!current()||await db.allowed(boardId,'view')!==true||!current())break;
   const {creatorProfileModel}=await import('./board/presentation/creator-profile.js');
-  const {mountBoardPersonalProfile}=await import('./board/presentation/board-personal-profile.js?v=22');
+  const {mountBoardPersonalProfile}=await import('./board/presentation/board-personal-profile.js?v=23');
   if(!current())break;
   const people=normalizeBoardPeople(state.board,{boardId,workspaceId,context:state.context,actorId:userId});
   const profile=creatorProfileModel(state.board,people,state.context);if(!profile)break;
@@ -19075,8 +19075,12 @@ async function action(name,button){
    profile.crmRole=currentSignedCrmRole(state.crmRoleSnapshot,state.context)?.effectiveRole??null;
   }
   document.body.append(view);
+  // OAuth return query is a navigation hint only. Signed preferences establish connection status.
+  const returnUrl=new URL(location.href);
+  const initialChannel=profile.self&&['teams','slack'].includes(returnUrl.searchParams.get('boardChannel'))?returnUrl.searchParams.get('boardChannel'):null;
+  if(initialChannel){returnUrl.searchParams.delete('boardChannel');returnUrl.searchParams.delete('boardChannelResult');history.replaceState(null,'',returnUrl.href);}
   const dispose=mountBoardPersonalProfile(view,{
-   profile,actor:userId,workspace:workspaceId,authorized,avatarClient:profileAvatarClient,
+   initialChannel,profile,actor:userId,workspace:workspaceId,authorized,avatarClient:profileAvatarClient,
    avatarBusy:busy=>{state.avatarMutationBusy=busy;},
    avatarSaved:r=>{
     if(!authorized()||!profile.self)return;
@@ -19090,6 +19094,15 @@ async function action(name,button){
      mentions:profileMentionPreferencesApi(userId,workspaceId,authorized),
      channels:{
       read:()=>call('apsyntra_own_board_channels_v1',{p_workspace_id:workspaceId},true),
+      begin:(provider,revision)=>call('apsyntra_own_board_channel_oauth_begin_v1',{p_workspace_id:workspaceId,p_provider:provider,p_expected_revision:revision,p_board_id:boardId}),
+      navigate:url=>{if(authorized())location.assign(url);},
+      target:async(revision,action,teamId,channelId)=>{
+       const r=await call('apsyntra_own_board_channel_target_ticket_v1',{p_workspace_id:workspaceId,p_expected_revision:revision,p_action:action,p_team_id:teamId,p_channel_id:channelId});
+       if(r?.contract!=='apsyntra-board-channel-target-ticket-v1'||!/^[a-f0-9]{64}$/.test(r.ticket||'')||!authorized())throw Error('Invalid connection ticket');
+       const response=await fetch('https://jtlusodorfnyzgyuewkz.supabase.co/functions/v1/apsyntra-board-channel-oauth/target',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket:r.ticket,action}),redirect:'error',signal:AbortSignal.timeout(85000)});
+       if(!response.ok||!authorized())throw Error('Could not load Microsoft Teams destination');
+       return response.json();
+      },
       save:(provider,revision,action,webhook,events)=>call('apsyntra_own_board_channel_set_v1',{p_workspace_id:workspaceId,p_provider:provider,p_expected_revision:revision,p_action:action,p_webhook:webhook,p_events:events})
      },
      email:{read:()=>call('apsyntra_own_board_email_preferences_v1',{p_workspace_id:workspaceId},true),save:(revision,events)=>call('apsyntra_own_board_email_preferences_set_v1',{p_workspace_id:workspaceId,p_expected_revision:revision,p_events:events})},

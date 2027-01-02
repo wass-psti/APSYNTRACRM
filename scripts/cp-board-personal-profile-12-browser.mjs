@@ -38,16 +38,24 @@ api.notifications={mentions:{read:async(_board,after)=>mentionPage(after),save:a
 let email={contract:'apsyntra-own-board-email-preferences-v1',actorId:actor,workspaceId:workspace,revision:0,deliveryReady:false,events:{mention:false,owned:false,subscribed:false,thread_reply:false,own_reply:false,assigned:false,reminder:false}};
 api.notifications.email={read:async()=>structuredClone(email),save:async(revision,events)=>{if(revision!==email.revision)throw Error('Stale email');if(window.failEmail){window.failEmail=false;throw Error('Email save rejected');}window.calls.push('email');email={...email,events,revision:revision+1};return structuredClone(email);}};
 const channelOff=Object.fromEntries(Object.keys(email.events).map(k=>[k,false]));
-let channels={contract:'apsyntra-own-board-channels-v1',actorId:actor,workspaceId:workspace,deliveryReady:true,providers:{teams:{status:'disconnected',revision:0,events:{...channelOff}},slack:{status:'disconnected',revision:0,events:{...channelOff}}}};
-api.notifications.channels={read:async()=>structuredClone(channels),save:async(provider,revision,action,hook,events)=>{
- const old=channels.providers[provider];if(revision!==old.revision)throw Error('Stale');
- if(action==='connect'&&(!hook||!hook.startsWith('https://')))throw Error('Invalid destination');
- if(action!=='connect'&&hook!==null)throw Error('Unexpected credential');
+let channels={contract:'apsyntra-own-board-channels-v1',actorId:actor,workspaceId:workspace,deliveryReady:true,providers:Object.fromEntries(['teams','slack'].map(p=>[p,{status:'disconnected',transport:'webhook',destination:null,oauthReady:true,revision:0,events:{...channelOff}}]))};
+const teamID='11111111-1111-4111-8111-111111111111',channelID='19:synthetic@thread.tacv2';
+api.notifications.channels={read:async()=>structuredClone(channels),begin:async(provider,revision)=>{
+ if(revision!==channels.providers[provider].revision)throw Error('Stale');
+ return {contract:'apsyntra-board-channel-oauth-begin-v1',provider,authorizeUrl:(provider==='teams'?'https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize':'https://slack.com/oauth/v2/authorize')+'?state='+'a'.repeat(64)};
+},navigate:url=>{window.oauthNavigation=url;},target:async(revision,action,teamId,channelId)=>{
+ const c=channels.providers.teams;if(c.status!=='authorized'||revision!==c.revision)throw Error('Stale');
+ if(action==='select'){if(teamId!==teamID||channelId!==channelID)throw Error('Invalid destination');channels.providers.teams={...c,status:'pending',destination:'Engineering / General',revision:revision+1};}
+ return {contract:'apsyntra-board-channel-target-v1',selected:action==='select',items:action==='select'?[]:teamId?[{id:channelID,label:'General'}]:[{id:teamID,label:'Engineering'}]};
+},save:async(provider,revision,action,hook,events)=>{
+ const old=channels.providers[provider];if(revision!==old.revision||hook!==null||!['preferences','disconnect'].includes(action))throw Error('Invalid mutation');
  window.calls.push('channel-'+provider+'-'+action);
- channels.providers[provider]={revision:revision+1,status:action==='connect'?'pending':action==='disconnect'?'disconnected':old.status,events:action==='disconnect'?{...channelOff}:events};
+ channels.providers[provider]={...old,revision:revision+1,status:action==='disconnect'?'disconnected':old.status,destination:action==='disconnect'?null:old.destination,events:action==='disconnect'?{...channelOff}:events};
  return structuredClone(channels);
 }};
+window.completeOAuth=provider=>{const c=channels.providers[provider];channels.providers[provider]={...c,status:provider==='teams'?'authorized':'pending',transport:provider==='teams'?'teams_graph':'slack_oauth',destination:provider==='slack'?'Engineering / #alerts':null,revision:c.revision+1};};
 window.acceptChannelTest=provider=>{const c=channels.providers[provider];channels.providers[provider]={...c,status:'connected',revision:c.revision+1};};
+window.disableOAuth=provider=>{channels.providers[provider].oauthReady=false;window.oauthNavigation=null;};
 let dispose;
 window.openProfile=(own=true)=>{subject=own?actor:'other';const host=document.createElement('div');host.className='aps-board-profile-overlay';document.body.append(host);dispose=mountBoardPersonalProfile(host,{profile:{self:own,id:own?actor:'other',name:own?displayName:'Other Member',role:'owner',crmRole:own?'employee':null,department:'Engineering',email:'sample@example.invalid',avatarPath:photo},actor,workspace,authorized:()=>host.isConnected,api,avatarClient:{signedUrl:async()=>image,save:async()=>({path:photo='new-photo'}),remove:async()=>({path:photo=null})},avatarSaved:()=>{},exploreTeams:()=>window.calls.push('teams'),accountSettings:x=>window.calls.push(x),close:()=>{dispose();host.remove();}})};
 window.openProfile();
@@ -246,36 +254,37 @@ try{
  assert.equal(await mentionToggle.isChecked(),true);
  // Channel controls occupy the matrix header; integrations never pretend to be connected.
  const header=page.locator('.bp-n-matrix-header');
- assert.equal(await header.getByRole('button',{name:'Set up Microsoft Teams'}).count(),1);
- assert.equal(await header.getByRole('button',{name:'Set up Slack'}).count(),1);
+ const teams=header.getByRole('button',{name:'Connect Microsoft Teams'});
+ const slack=header.getByRole('button',{name:'Connect Slack'});
+ assert.equal(await teams.count(),1);assert.equal(await slack.count(),1);
  assert.equal(await page.locator('.bp-n-integrations-panel').count(),0);
- const teams=header.getByRole('button',{name:'Set up Microsoft Teams'});
- await teams.hover();
- assert.match(await teams.evaluate(el=>getComputedStyle(el,'::after').content),/Set up Microsoft Teams/);
- await teams.click();await page.getByText('Microsoft Teams is not connected',{exact:true}).waitFor();
- assert.equal(await teams.getAttribute('aria-expanded'),'true');
- await teams.press('Escape');assert.equal(await teams.getAttribute('aria-expanded'),'false');
- const slack=header.getByRole('button',{name:'Set up Slack'});
- await slack.click();await page.getByText('Slack is not connected',{exact:true}).waitFor();
- await action('notification-connect-close').click();
- assert.equal(await slack.getAttribute('aria-expanded'),'false');
- await slack.click();
- const hook=page.getByRole('textbox',{name:'Slack webhook URL'}).or(page.locator('input[name=webhook]'));
- await hook.fill('https://hooks.slack.com/services/TTEST/BTEST/synthetic');
- assert.equal(await page.locator('input[name=webhook]').getAttribute('type'),'password');
- await page.locator('input[name=consent]').check();await page.locator('[data-bp-form=channel] input[name=mention]').check();
- await page.getByRole('button',{name:'Connect and send test'}).click();await page.getByText('Slack test is pending',{exact:true}).waitFor();
+ await teams.hover();assert.match(await teams.evaluate(el=>getComputedStyle(el,'::after').content),/Connect Microsoft Teams/);
+ await teams.click();await page.waitForFunction(()=>window.oauthNavigation?.startsWith('https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize'));
  assert.equal(await page.locator('input[name=webhook]').count(),0);
+ await page.evaluate(()=>window.completeOAuth('teams'));
+ await action('notification-channel-refresh').click();await page.getByText('Microsoft Teams authorization completed',{exact:true}).waitFor();
+ await action('notification-teams-load').click();await page.getByRole('combobox',{name:'Team'}).selectOption({label:'Engineering'});
+ await page.getByRole('button',{name:'Load channels'}).click();await page.getByRole('combobox',{name:'Channel'}).selectOption({label:'General'});
+ await page.getByRole('button',{name:'Connect and send test'}).click();await page.getByText('Microsoft Teams test is pending',{exact:true}).waitFor();
+ await page.evaluate(()=>window.acceptChannelTest('teams'));await action('notification-channel-refresh').click();await page.getByText('Microsoft Teams is connected',{exact:true}).waitFor();
+ await action('notification-channel-disconnect').click();await page.getByText('Microsoft Teams is not connected',{exact:true}).waitFor();
+ await action('notification-connect-close').click();
+ await slack.click();await page.waitForFunction(()=>window.oauthNavigation?.startsWith('https://slack.com/oauth/v2/authorize'));
+ assert.equal(await page.locator('input[name=webhook]').count(),0);
+ await page.evaluate(()=>window.completeOAuth('slack'));await action('notification-channel-refresh').click();await page.getByText('Slack test is pending',{exact:true}).waitFor();
  await page.evaluate(()=>window.acceptChannelTest('slack'));
  await action('notification-channel-refresh').click();await page.getByText('Slack is connected',{exact:true}).waitFor();
- assert.equal(await page.locator('[data-bp-form=channel] input[name=mention]').isChecked(),true);
+ assert.equal(await page.locator('[data-bp-form=channel] input[name=mention]').isChecked(),false);
  await page.locator('[data-bp-form=channel] input[name=assigned]').check();
  await page.getByRole('button',{name:'Save preferences'}).click();await page.getByText('Channel preferences saved.',{exact:true}).waitFor();
  await page.locator('[data-bp-action=notification-connect][data-value=slack]').press('Escape');
  await page.locator('[data-bp-action=notification-connect][data-value=slack]').click();
  assert.equal(await page.locator('[data-bp-form=channel] input[name=assigned]').isChecked(),true);
  await action('notification-channel-disconnect').click();await page.getByText('Slack is not connected',{exact:true}).waitFor();
- assert.equal(await page.locator('[data-bp-form=channel] input[name=mention]').isChecked(),false);
+ await page.evaluate(()=>window.disableOAuth('slack'));await action('notification-channel-refresh').click();
+ await page.getByText('The Slack OAuth application is not configured.',{exact:false}).waitFor();await action('notification-connect-close').click();
+ await slack.click();await page.getByText('The Slack OAuth application is not configured.',{exact:false}).waitFor();
+ assert.equal(await page.evaluate(()=>window.oauthNavigation),null);
  await action('notification-connect-close').click();
  await screenshot('notifications');
  await page.setViewportSize({width:1920,height:1080});await screenshot('notifications-wide');
