@@ -261,9 +261,9 @@ try{
  }
  // Exact target name preserved but a normal target schema edit changes its revision.
  const staleTarget=await createNative(owner,'Stale typed target '+uuid(),[col('Plain text','text')]);
- const stale=await pendingConnect(owner,staleTarget),staleCol=(await actualColumns(staleTarget))[0];
+ const staleConnectCase=await pendingConnect(owner,staleTarget),staleCol=(await actualColumns(staleTarget))[0];
  expect(await rpc(owner,'wm_board_schema_mutate',{p_board_id:staleTarget,p_expected_updated_at:await rev(staleTarget),p_action:'update',p_column_id:staleCol.id,p_name:'Edited plain text',p_data_type:'text',p_config:staleCol.config,p_visible:true,p_confirm_delete:false}));
- const staleBefore=await targetSnapshot([staleTarget,stale.b.boardId]);deny(await rpc(owner,connectSetup,stale.args));assert.deepEqual(await targetSnapshot([staleTarget,stale.b.boardId]),staleBefore);
+ const staleBefore=await targetSnapshot([staleTarget,staleConnectCase.b.boardId]);deny(await rpc(owner,connectSetup,staleConnectCase.args));assert.deepEqual(await targetSnapshot([staleTarget,staleConnectCase.b.boardId]),staleBefore);
  // Raw native topology exists before reviewed setup. The review cannot delete/replace it.
  const rawTarget=await createNative(owner,'Raw typed target '+uuid(),[]),rawCase=await pendingConnect(owner,rawTarget);
  expect(await rpc(owner,'wm_board_connect_setup_v1',{p_board_id:rawCase.b.boardId,p_column_id:rawCase.b.columns[1].id,p_board_ids:[rawTarget]}));

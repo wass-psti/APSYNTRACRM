@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
@@ -37,13 +37,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = 0090d25cdd39c51599a9a011d56f29b1f53cd276
+          test "$(git rev-parse HEAD^)" = a6dda590db7cc90add68380bd7fbee6f9e9a1f45
+          test "$(git rev-parse HEAD^^)" = 0090d25cdd39c51599a9a011d56f29b1f53cd276
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
           import {execFileSync} from 'node:child_process';
           const expected=[".github/workflows/board-import-typed-01d5-diagnostic.yml","frontend/board/import/spreadsheet-doc-copy.ts","scripts/fixtures/board-import-unified-01d5/doc-values.sql","scripts/fixtures/board-import-unified-01d5/formula-connect-setup.sql","scripts/fixtures/board-import-unified-01d5/formula-recipe.mjs","scripts/fixtures/board-import-unified-01d5/formula-recipe.test.mjs","scripts/fixtures/board-import-unified-01d5/native-formula-exact.mjs","scripts/fixtures/board-import-unified-01d5/shared-typed-scope.sql","scripts/fixtures/board-import-unified-01d5/verify-doc-values.mjs","scripts/fixtures/board-import-unified-01d5/verify-typed.mjs"].map(path=>'A\t'+path).sort();
-          const actual=execFileSync('git',['diff','--name-status','--no-renames','HEAD^','HEAD'],{encoding:'utf8'}).trim().split('\n').sort();
+          const actual=execFileSync('git',['diff','--name-status','--no-renames','HEAD^^','HEAD'],{encoding:'utf8'}).trim().split('\n').sort();
           assert.deepEqual(actual,expected);
+          const correction=execFileSync('git',['diff','--name-status','--no-renames','HEAD^','HEAD'],{encoding:'utf8'}).trim().split('\n').sort();
+          assert.deepEqual(correction,['M\t.github/workflows/board-import-typed-01d5-diagnostic.yml','M\tscripts/fixtures/board-import-unified-01d5/verify-typed.mjs']);
           console.log('EXACT_TYPED_DIAGNOSTIC_PARENT_AND_PATHS_PASS',actual.length);
           NODE
           node scripts/verify-migration-source-manifest.mjs
@@ -68,7 +71,7 @@ jobs:
           test "$(sha256sum 'scripts/fixtures/board-import-unified-01d5/doc-values.sql' | cut -d' ' -f1)" = 0e02a0bc86463e5967d189cf7f9b185b3e6cbe3e753365e76e91af09293350fc
           test "$(sha256sum 'scripts/fixtures/board-import-unified-01d5/verify-doc-values.mjs' | cut -d' ' -f1)" = 69fba04ddb90446146b228104f85d6257cd9553e09a0f486d480ecf0ee07409b
           test "$(sha256sum 'frontend/board/import/spreadsheet-doc-copy.ts' | cut -d' ' -f1)" = 53a7fe9015f60b6df586118c8214307b815f1b2d7ee5d74b622ffc570c40bb08
-          test "$(git hash-object 'scripts/fixtures/board-import-unified-01d5/verify-typed.mjs')" = 0fea9a9c2bab0d3c91d423cc22f753578392f455
+          test "$(git hash-object 'scripts/fixtures/board-import-unified-01d5/verify-typed.mjs')" = 357ce109c7c7a0889ea6d372ce59868f4b29dc65
           node --check scripts/fixtures/board-import-unified-01d5/verify-typed.mjs
           node --check scripts/fixtures/board-import-unified-01d5/verify-doc-values.mjs
           node --test scripts/fixtures/board-import-unified-01d5/formula-recipe.test.mjs
