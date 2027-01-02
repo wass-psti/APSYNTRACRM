@@ -104,7 +104,7 @@ function ensureProfileStyles(){
  if(profileStylesReady)return profileStylesReady;
  const link=document.createElement('link');
  link.rel='stylesheet';
- link.href=new URL('./board-personal-profile.css?v=26',import.meta.url).href;
+ link.href=new URL('./board-personal-profile.css?v=27',import.meta.url).href;
  link.dataset.bpStyles='true';
  profileStylesReady=new Promise((resolve,reject)=>{
   link.addEventListener('load',()=>resolve(),{once:true});
@@ -147,7 +147,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   notificationTip?.remove();notificationTip=tipAnchor=tipOldDescription=null;
  }
  function showNotificationTip(anchor){
-  if(!current()||!anchor?.closest('.bp-notifications')||!anchor.dataset.bpTip)return;
+  if(!current()||!anchor?.closest('.bp-notifications,.bp-sessions')||!anchor.dataset.bpTip)return;
   if(tipAnchor===anchor)return;
   hideNotificationTip();tipAnchor=anchor;tipOldDescription=anchor.getAttribute('aria-describedby');
   const tip=document.createElement('div');tip.className='bp-n-floating-tip';tip.id='bp-n-floating-tip';tip.setAttribute('role','tooltip');tip.textContent=anchor.dataset.bpTip;
@@ -166,10 +166,10 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   tip.style.setProperty('--bp-n-tip-arrow',Math.max(10,Math.min(w-10,(r.left+r.right)/2-x))+'px');
   tip.style.setProperty('--bp-n-tip-arrow-y',Math.max(10,Math.min(h-10,(r.top+r.bottom)/2-y))+'px');
  }
- on('pointerover',e=>{const anchor=e.target.closest?.('.bp-notifications [data-bp-tip]');if(anchor&&!anchor.contains(e.relatedTarget))showNotificationTip(anchor);});
- on('pointermove',e=>{if(tipAnchor)return;const anchor=e.target.closest?.('.bp-notifications [data-bp-tip]');if(anchor)showNotificationTip(anchor);});
+ on('pointerover',e=>{const anchor=e.target.closest?.('.bp-notifications [data-bp-tip],.bp-sessions [data-bp-tip]');if(anchor&&!anchor.contains(e.relatedTarget))showNotificationTip(anchor);});
+ on('pointermove',e=>{if(tipAnchor)return;const anchor=e.target.closest?.('.bp-notifications [data-bp-tip],.bp-sessions [data-bp-tip]');if(anchor)showNotificationTip(anchor);});
  on('pointerout',e=>{if(tipAnchor&&tipAnchor.contains(e.target)&&!tipAnchor.contains(e.relatedTarget))hideNotificationTip();});
- on('focusin',e=>{const anchor=e.target.closest?.('.bp-notifications [data-bp-tip]');if(anchor?.matches(':focus-visible'))showNotificationTip(anchor);});
+ on('focusin',e=>{const anchor=e.target.closest?.('.bp-notifications [data-bp-tip],.bp-sessions [data-bp-tip]');if(anchor?.matches(':focus-visible'))showNotificationTip(anchor);});
  on('focusout',e=>{if(tipAnchor&&tipAnchor.contains(e.target)&&!tipAnchor.contains(e.relatedTarget))hideNotificationTip();});
  host.addEventListener('scroll',hideNotificationTip,{capture:true,signal:events.signal});
  window.addEventListener('resize',hideNotificationTip,{signal:events.signal});
@@ -301,9 +301,20 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   return `<section class="bp-preferences-panel"><h3>Password</h3><p class="bp-muted">Update your account password securely, or request a recovery email.</p><form class="bp-password-form" data-bp-form="password"><label class="bp-field"><span>Current password</span><input name="current" type="password" required maxlength="72" autocomplete="current-password"></label><div class="bp-password-recovery"><span>Forgot your password?</span>${button('Reset password via email','password-recovery','class="bp-link"')}</div><label class="bp-field"><span>New password</span><input name="newPassword" type="password" required minlength="12" maxlength="72" autocomplete="new-password" aria-describedby="bp-password-rules"></label><small id="bp-password-rules">12–72 characters, including a letter and a number.</small><label class="bp-field"><span>Confirm new password</span><input name="confirmation" type="password" required maxlength="72" autocomplete="new-password"></label><div class="bp-password-validation" role="status"></div><button type="submit" class="bp-primary" disabled>Save password</button></form></section>`;
  }
  function sessionPanel(){
-  if(!sessions)return `<h3>Session history</h3><p class="bp-muted">${esc(sessionsError||'Loading your sessions…')}</p>${sessionsError?button('Retry','sessions-refresh','class="bp-secondary"'):''}`;
-  const p=formatting();return `<section class="bp-sessions"><h3>Session history</h3><div class="bp-session-heading"><div><strong>${sessions.total} ${sessions.total===1?'session':'sessions'}</strong>${sessions.total>sessions.sessions.length?' · Latest '+sessions.sessions.length:''}</div>${button(icon('refresh-cw',15)+' Refresh','sessions-refresh','class="bp-secondary"')}</div><p class="bp-muted">These are retained sign-in sessions. Last usage reflects the last recorded authentication activity; locations are not recorded by the authentication service.</p><div class="bp-session-scroll" tabindex="0" aria-label="Your signed sessions"><table><thead><tr><th scope="col">Device</th><th scope="col">Location</th><th scope="col">IP address</th><th scope="col">Last usage</th><th scope="col">Time</th><th scope="col">Action</th></tr></thead><tbody>${sessions.sessions.map(row=>{const device=sessionDevice(row.userAgent),tip=row.current?'Sign out this browser and return to the login screen.':'End this device’s refresh session; it will need to sign in again. Issued access tokens may remain valid until expiry.';return `<tr><td><span class="bp-device" title="${esc(device.label)}">${icon(device.mobile?'smartphone':'monitor',17)}<span>${esc(device.label)}</span></span>${row.current?'<span class="bp-current-device">This device</span>':''}</td><td>Unavailable</td><td><span title="${esc(row.ip||'Unavailable')}">${esc(row.ip||'Unavailable')}</span></td><td>${row.lastUsage?esc(regionDate(row.lastUsage,p,p.timezone)): 'Unavailable'}</td><td>${esc(relativeUsage(row.lastUsage,p))}</td><td>${button('Log out','session-revoke',`class="bp-secondary bp-session-logout" data-value="${row.id}" title="${esc(tip)}" aria-label="Log out ${esc(device.label)}${row.current?' (this device)':''}" aria-description="${esc(tip)}"`)}</td></tr>`;}).join('')}</tbody></table></div></section>`;
+  if(!sessions)return `<section class="bp-sessions"><h3>Session history</h3><p class="bp-muted" role="status">${esc(sessionsError||'Loading your sessions…')}</p>${sessionsError?button('Retry','sessions-refresh','class="bp-secondary"'):''}</section>`;
+  const p=formatting(),locationHelp='The authentication service does not record the geographic location of sessions.';
+  const usageHelp='Last recorded authentication activity, not necessarily the last time you used the CRM.';
+  const cellTip=(value,tip=value,extra='')=>`<span class="bp-session-value" tabindex="0" data-bp-tip="${esc(tip)}" ${extra}>${esc(value)}</span>`;
+  const headerTip=(label,tip)=>`<span class="bp-session-column-label">${label}<span class="bp-session-info" tabindex="0" data-bp-tip="${esc(tip)}" aria-label="${esc(tip)}">${icon('info',13)}</span></span>`;
+  return `<section class="bp-sessions"><h3>Session history</h3>
+   <div class="bp-session-heading"><span class="bp-session-count" role="status">${sessions.total} ${sessions.total===1?'Session':'Sessions'}${sessions.total>sessions.sessions.length?' · Latest '+sessions.sessions.length:''}</span>${button(icon('refresh-cw',14)+' Refresh','sessions-refresh','class="bp-session-refresh" aria-label="Refresh sessions" data-bp-tip="Reload your signed sessions"')}</div>
+   <div class="bp-session-scroll" tabindex="0" role="region" aria-label="Your signed sessions"><table aria-label="Session history"><colgroup><col class="bp-session-device-col"><col class="bp-session-location-col"><col class="bp-session-ip-col"><col class="bp-session-date-col"><col class="bp-session-time-col"><col class="bp-session-action-col"></colgroup><thead><tr><th scope="col">Device</th><th scope="col">${headerTip('Location',locationHelp)}</th><th scope="col">IP</th><th scope="col">${headerTip('Last usage',usageHelp)}</th><th scope="col">Time</th><th scope="col"><span class="bp-sr">Actions</span></th></tr></thead><tbody>${sessions.sessions.map(row=>{
+    const device=sessionDevice(row.userAgent),ip=row.ip||'Unavailable';
+    const tip=row.current?'Sign out this browser and return to the login screen.':'End this '+device.label+' refresh session. You will need to sign in again on that device. Issued access tokens may remain valid until expiry.';
+    return `<tr><td><span class="bp-device" tabindex="0" data-bp-tip="${esc(device.label)}">${icon(device.mobile?'smartphone':'monitor',20)}<span class="bp-device-label">${esc(device.label)}</span></span>${row.current?'<span class="bp-current-device">This device</span>':''}</td><td>${cellTip('Unavailable',locationHelp,'aria-description="'+esc(locationHelp)+'"')}</td><td>${cellTip(ip)}</td><td>${row.lastUsage?esc(regionDate(row.lastUsage,p,p.timezone)):'Unavailable'}</td><td>${esc(relativeUsage(row.lastUsage,p))}</td><td>${button('Log out','session-revoke',`class="bp-secondary bp-session-logout" data-value="${row.id}" data-bp-tip="${esc(tip)}" aria-label="Log out ${esc(device.label)}${row.current?' (this device)':''}" aria-description="${esc(tip)}"`)}</td></tr>`;
+   }).join('')}</tbody></table></div></section>`;
  }
+
  async function readRegion(){
   try{if(!api.region?.read)throw Error();const r=checkRegion(await api.region.read());if(current()){region=r;regionError='';zoneOptions=null;}}
   catch{if(current())regionError='Regional preferences could not be loaded from the signed service.';}
@@ -603,6 +614,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   const previousBody=shell.querySelector('.bp-body'),scroll=tab===renderedTab&&tab==='notifications'?previousBody?.scrollTop:0;
   renderedTab=tab;
   shell.classList.toggle('bp-notifications-view',tab==='notifications');
+  shell.classList.toggle('bp-sessions-view',tab==='sessions');
   host.classList.toggle('bp-notification-overlay',tab==='notifications');
   shell.innerHTML=`<header class="bp-header"><h2 id="bp-title">Profile</h2>${button(icon('x',20),'close','class="bp-close" aria-label="Close" data-bp-tip="Close"')}</header>
   <div class="bp-layout ${own?'':'bp-readonly'}">${own?`<nav class="bp-tabs" aria-label="Profile sections">${tabs.map(([key,label,symbol])=>button(icon(symbol)+label,'tab',`data-value="${key}" aria-current="${tab===key?'page':'false'}"`)).join('')}
@@ -830,7 +842,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  });
  on('focusin',e=>{if(calendar&&e.target.matches('.bp-day'))paintRange(e.target.dataset.value);});
  on('keydown',e=>{
-  if(e.key==='Escape'&&tipAnchor&&!tipAnchor.closest('[data-bp-action]')){hideNotificationTip();e.preventDefault();e.stopPropagation();return;}
+  if(e.key==='Escape'&&tipAnchor&&(tab==='sessions'||!tipAnchor.closest('[data-bp-action]'))){hideNotificationTip();e.preventDefault();e.stopPropagation();return;}
   if(e.key==='Escape')hideNotificationTip();
   if(tab==='notifications'&&!notificationBusy&&['ArrowDown','ArrowUp'].includes(e.key)&&e.target.closest('.bp-n-channel')){
    const menu=e.target.closest('.bp-n-channel').querySelector('.bp-n-menu');

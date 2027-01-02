@@ -644,3 +644,58 @@ html[data-aps-monday-theme="dark"] .aps-board-profile-overlay .bp-primary{color:
 @media(max-width:1650px){
  .aps-board-profile-overlay .bp-n-menu,.aps-board-profile-overlay .bp-n-matrix-header>.bp-n-channel:nth-child(3) .bp-n-menu{left:auto;right:0}
 }
+
+/* CP-BOARD-PROFILE-SESSIONS-27 — compact signed session history.
+   Keep APSYNTRA theme tokens, explicit current-device status and native
+   table semantics. The table itself scrolls, not the whole profile. */
+.aps-board-profile-overlay .bp-sessions-view .bp-header{height:88px;padding:0 24px}
+.aps-board-profile-overlay .bp-sessions-view .bp-layout{grid-template-columns:280px minmax(0,1fr)}
+.aps-board-profile-overlay .bp-sessions-view .bp-tabs{padding:24px;gap:2px}
+.aps-board-profile-overlay .bp-sessions-view .bp-tabs button{height:32px;min-height:32px;padding:5px 10px}
+.aps-board-profile-overlay .bp-sessions-view .bp-body{padding:24px;overscroll-behavior:contain}
+.aps-board-profile-overlay .bp-sessions{width:100%;min-width:0}
+.aps-board-profile-overlay .bp-sessions h3{font-size:30px;font-weight:600;line-height:1.3}
+.aps-board-profile-overlay .bp-sessions .bp-session-heading{margin:28px 0 10px;min-height:32px}
+.aps-board-profile-overlay .bp-session-count{font-size:14px;color:color-mix(in srgb,var(--bp-ink) 76%,var(--bp-bg));font-weight:400}
+.aps-board-profile-overlay .bp-session-refresh{min-height:32px;padding:4px 8px;font-size:13px;color:var(--bp-accent)}
+.aps-board-profile-overlay .bp-session-scroll{max-height:442px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--bp-ink) 30%,var(--bp-bg)) var(--bp-bg);border-radius:6px;border-color:var(--bp-line);isolation:isolate}
+.aps-board-profile-overlay .bp-session-scroll table{min-width:900px;border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:14px}
+.aps-board-profile-overlay .bp-session-scroll .bp-session-device-col{width:22%}
+.aps-board-profile-overlay .bp-session-scroll .bp-session-location-col{width:17%}
+.aps-board-profile-overlay .bp-session-scroll .bp-session-ip-col{width:18%}
+.aps-board-profile-overlay .bp-session-scroll .bp-session-date-col{width:17%}
+.aps-board-profile-overlay .bp-session-scroll .bp-session-time-col{width:17%}
+.aps-board-profile-overlay .bp-session-scroll .bp-session-action-col{width:9%}
+.aps-board-profile-overlay .bp-session-scroll th,.aps-board-profile-overlay .bp-session-scroll td{height:40px;padding:6px 16px;border-bottom:1px solid var(--bp-line);text-align:left;font-size:14px;line-height:20px;vertical-align:middle}
+.aps-board-profile-overlay .bp-session-scroll th{position:sticky;top:0;z-index:2;background:var(--bp-soft);width:auto!important;font-size:13px;color:color-mix(in srgb,var(--bp-ink) 84%,var(--bp-bg));font-weight:600}
+.aps-board-profile-overlay .bp-session-scroll td:nth-child(1){white-space:normal}
+.aps-board-profile-overlay .bp-session-scroll tr:last-child td{border-bottom:0}
+.aps-board-profile-overlay .bp-session-scroll td:last-child,.aps-board-profile-overlay .bp-session-scroll th:last-child{text-align:center;padding:6px 8px}
+.aps-board-profile-overlay .bp-session-scroll tbody tr:hover,.aps-board-profile-overlay .bp-session-scroll tbody tr:focus-within{background:var(--bp-soft)}
+.aps-board-profile-overlay .bp-session-column-label{display:inline-flex;align-items:center;gap:6px}
+.aps-board-profile-overlay .bp-session-info{display:inline-flex;align-items:center;color:color-mix(in srgb,var(--bp-ink) 72%,var(--bp-bg));cursor:help}
+.aps-board-profile-overlay .bp-session-value{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;outline-offset:-2px}
+.aps-board-profile-overlay .bp-session-scroll .bp-device{display:inline-flex;vertical-align:middle;gap:7px;min-width:0;max-width:100%;overflow:hidden}
+.aps-board-profile-overlay .bp-session-scroll .bp-device>svg{flex:none;color:var(--bp-ink)}
+.aps-board-profile-overlay .bp-session-scroll .bp-device-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aps-board-profile-overlay .bp-session-scroll .bp-current-device{display:inline-block;margin:0 0 0 6px;vertical-align:middle;background:var(--bp-selected);border-radius:4px;padding:1px 5px;font-size:11px;line-height:16px;color:var(--bp-accent);white-space:nowrap}
+.aps-board-profile-overlay .bp-session-scroll .bp-session-logout{border:1px solid color-mix(in srgb,var(--bp-ink) 58%,var(--bp-bg));border-radius:5px;min-height:26px;padding:2px 8px;font-size:13px;line-height:20px;background:var(--bp-bg);white-space:nowrap}
+.aps-board-profile-overlay .bp-session-scroll .bp-session-logout:hover:not(:disabled){border-color:var(--bp-accent);background:var(--bp-selected)}
+.aps-board-profile-overlay .bp-sessions [data-bp-tip]:is(:hover,:focus-visible)::after,.aps-board-profile-overlay .bp-sessions [data-bp-tip]:is(:hover,:focus-visible)::before{content:none;display:none}
+@media(max-width:1300px){
+ .aps-board-profile-overlay .bp-sessions-view .bp-layout{grid-template-columns:230px minmax(0,1fr)}
+ .aps-board-profile-overlay .bp-session-scroll .bp-current-device{margin:1px 0 0;display:block;width:max-content}
+}
+@media(max-width:1000px){
+ .aps-board-profile-overlay .bp-sessions-view .bp-layout{grid-template-columns:200px minmax(0,1fr)}
+ .aps-board-profile-overlay .bp-sessions-view .bp-tabs{padding:16px 10px}
+ .aps-board-profile-overlay .bp-sessions-view .bp-body{padding:16px}
+}
+@media(max-width:760px){
+ .aps-board-profile-overlay .bp-sessions-view .bp-header{height:64px;padding:0 16px}
+ .aps-board-profile-overlay .bp-sessions-view .bp-tabs{padding:8px;gap:4px}
+ .aps-board-profile-overlay .bp-sessions-view .bp-body{padding:12px}
+ .aps-board-profile-overlay .bp-sessions h3{font-size:24px}
+ .aps-board-profile-overlay .bp-sessions .bp-session-heading{margin:20px 0 10px}
+ .aps-board-profile-overlay .bp-session-scroll{max-height:52vh}
+}
