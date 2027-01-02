@@ -141,6 +141,11 @@ html[data-aps-monday-theme=dark] body>.board-updates-backdrop>.board-updates-dra
 .board-updates-drawer .bu-menu>button:is(:hover,:focus-visible):not(:disabled),.board-updates-drawer .bu-management-menu>button:is(:hover,:focus-visible){background:var(--bu-pop-hover)}
 .board-updates-drawer .bu-menu>.bu-menu-divided{margin-top:9px}
 .board-updates-drawer .bu-menu>.bu-menu-divided::before{content:"";position:absolute;left:8px;right:8px;margin-top:-43px;border-top:1px solid var(--bu-line)}
+.board-updates-drawer .bu-management-menu.is-feed{min-width:248px}
+.board-updates-drawer .bu-management-menu.is-feed>button{min-height:36px}
+.board-updates-drawer .bu-management-menu.is-feed>button+button{margin-top:13px}
+.board-updates-drawer .bu-management-menu.is-feed>button+button::before{content:"";position:absolute;left:8px;right:8px;margin-top:-49px;border-top:1px solid var(--bu-line)}
+.board-updates-drawer .bu-management-menu.is-feed>button:disabled,.board-updates-drawer .bu-management-menu.is-feed>button:disabled:hover{color:var(--bu-muted)!important;opacity:.55;background:transparent;cursor:not-allowed}
 .board-updates-drawer .bu-menu form{display:grid;gap:10px;padding:4px}
 .board-updates-drawer .bu-menu label{display:grid;gap:6px;font-size:13px}
 .board-updates-drawer .bu-menu input{min-height:36px;padding:6px 8px;border:1px solid var(--bu-line);border-radius:4px;background:transparent;color:inherit;font:inherit}
