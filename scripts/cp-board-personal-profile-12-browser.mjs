@@ -353,7 +353,7 @@ try{
   await page.evaluate(()=>{document.activeElement?.blur();const body=document.querySelector('.bp-body');const desktop=document.querySelector('.bp-n-desktop');body.scrollTop+=desktop.getBoundingClientRect().top-body.getBoundingClientRect().top-10;});
   await page.waitForFunction(expected=>{const track=document.querySelector('.bp-n-switch-track').getBoundingClientRect();const thumb=document.querySelector('.bp-n-switch-track>span').getBoundingClientRect();return Math.abs(thumb.x-track.x-(expected?20:3))<1;},enabled);
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-  const g=await page.evaluate(()=>{const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom};};return {desktop:rect('.bp-n-desktop'),muted:rect('.bp-n-muted'),track:rect('.bp-n-switch-track'),thumb:rect('.bp-n-switch-track>span'),empty:rect('.bp-n-empty'),art:rect('.bp-n-empty-art')};});
+  const g=await page.evaluate(()=>{const rect=s=>{const el=document.querySelector(s);if(!el)return null;const r=el.getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom};};return {desktop:rect('.bp-n-desktop'),muted:rect('.bp-n-muted'),track:rect('.bp-n-switch-track'),thumb:rect('.bp-n-switch-track>span'),empty:rect('.bp-n-empty'),art:rect('.bp-n-empty-art')};});
   assert.equal(g.desktop.width,1200);assert.equal(g.muted.width,g.desktop.width);assert.equal(g.muted.x,g.desktop.x);
   assert.ok(Math.abs(g.desktop.height-84)<=1,JSON.stringify(g));
   assert.ok(Math.abs(g.muted.y-g.desktop.bottom-16)<=1,JSON.stringify(g));
