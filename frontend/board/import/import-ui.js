@@ -8,7 +8,7 @@ import {detectMondayCheckboxMarkers} from '../../monday-import-compat.js';
 import {importMappingReadiness,skipPendingImportChoice,
  matchConfiguredImportChoice,reassignImportItemMapping} from './import-readiness.js';
 import {availableImportColumns,initialImportMappings,CREATABLE_IMPORT_TYPES,
- buildImportPlan,reviewImportSourceRows,BOARD_IMPORT_MATCH_TYPES} from './import-core.js?v=cp-board-import-parity-01d1';
+ buildImportPlan,reviewImportSourceRows,BOARD_IMPORT_MATCH_TYPES} from './import-core.js?v=cp-board-import-parity-01d1-cp-board-import-padded-identifiers-01';
 import {executeBoardImportBatched,IMPORT_BATCH_SIZE,importBatchSize} from './import-batches.js?v=cp-board-import-parity-01d1';
 import {readImportRecovery,clearImportRecovery,sealImportRecovery,
  importDigest,verifyImportRecovery} from './import-durable.js?v=cp-board-import-parity-01d1';

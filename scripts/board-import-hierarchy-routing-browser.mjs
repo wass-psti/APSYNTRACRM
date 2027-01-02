@@ -25,7 +25,7 @@ const header=['Name','Subitems','Note','Item ID (auto generated)'];
 const childHeader=['Subitems','Name','Note','Item ID (auto generated)'];
 const rows=[
  ['files',[[1,['Synthetic Board']],[2,['Synthetic Group']],[3,header],[31,['Synthetic Parent','Synthetic Child','Parent note','101']],[32,childHeader],[33,['','Synthetic Child','Child note','102']]]],
- ['ordinary',[[1,['Name','Note']],[2,['Ordinary row','A note']]]],
+ ['ordinary',[[1,['Name','Note','Identifier','Amount']],...Array.from({length:101},(_,i)=>[i+2,['Ordinary row '+(i+1),'A note',String(i+10),String(i+0.5)]]),[103,['Last','A note','00123','12.5']]]],
  ['incomplete',[[30,header],[31,['Synthetic Parent','Synthetic Child','Parent note','101']],[32,childHeader],[33,['','Synthetic Child','Child note','102']]]]
 ];
 const xlsx=execFileSync('python3',['-c',`
@@ -102,6 +102,14 @@ try{
    await page.getByRole('button',{name:'Next',exact:true}).click();
    await page.getByRole('button',{name:'Next',exact:true}).click();
    assert.match(await page.locator('[aria-current="step"]').innerText(),/Column types/);
+   // A genuine XLSX (or XLS) late-row identifier retains its text type recommendation.
+   const identifierType=page.getByLabel('Type for Identifier',{exact:true});
+   assert.equal(await identifierType.inputValue(),'text');
+   assert.equal(await page.getByLabel('Type for Amount',{exact:true}).inputValue(),'number');
+   // Explicit conversion stays available; restore the safe default before leaving the page.
+   await identifierType.selectOption('number');
+   assert.equal(await identifierType.inputValue(),'number');
+   await identifierType.selectOption('text');
    await page.getByRole('button',{name:'Back',exact:true}).click();
    await page.getByRole('button',{name:'Back',exact:true}).click();
    await worksheet.selectOption('2');
@@ -114,7 +122,7 @@ try{
    assert.equal(await totals(),'1,1,1,0');
    assert.deepEqual(await page.evaluate(()=>window.fixtureCalls),[]);
    assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
-   console.log('PRODUCT_HIERARCHY_ROUTING_PASS',JSON.stringify({width,theme,autoHierarchy:true,flatChildBlocked:true,ordinaryFlat:true,incompleteRepair:true,worksheetSwitch:true,physicalRow33:true,noWrites:true}));
+   console.log('PRODUCT_HIERARCHY_ROUTING_PASS',JSON.stringify({width,theme,autoHierarchy:true,flatChildBlocked:true,ordinaryFlat:true,paddedIdentifierText:true,incompleteRepair:true,worksheetSwitch:true,physicalRow33:true,noWrites:true}));
   }finally{await ctx.close();}
  }
 }finally{await browser?.close();if(server.listening){server.closeAllConnections();await new Promise(ok=>server.close(ok));}}

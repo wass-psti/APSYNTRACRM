@@ -1,6 +1,6 @@
 /** New-board spreadsheet preparation is read-only until explicit commit. */
 import {validateImportSheet} from './import-parse.js';
-import {buildImportPlan,inferImportType,valueAsType,MAX_IMPORT_DESTINATION_COLUMNS} from './import-core.js?v=cp-board-import-parity-01d2';
+import {buildImportPlan,inferImportType,hasPaddedIntegerText,valueAsType,MAX_IMPORT_DESTINATION_COLUMNS} from './import-core.js?v=cp-board-import-parity-01d2-cp-board-import-padded-identifiers-01';
 import {executeBoardImportBatched} from './import-batches.js?v=cp-board-import-parity-01d2';
 import {importDigest} from './import-durable.js?v=cp-board-import-parity-01d2';
 import {validUuid} from '../../data.js';
@@ -67,6 +67,8 @@ export function suggestSpreadsheetTypes(sheet,itemIndex){
   if(validType(values,'email'))return 'email';
   if(values.some(v=>clean(v).length>1000||/[\r\n]/.test(clean(v))))return 'long_text';
   if(detectMondayCheckboxMarkers(sheet,name)||inferred==='checkbox'&&validType(values,'checkbox')&&(!values.every(v=>/^[01]$/.test(clean(v)))||/checkbox|^is |checked|enabled|active/i.test(name)))return 'checkbox';
+  // Keep identifier-like integer text out of the generic numeric fallback.
+  if(inferred==='text'&&hasPaddedIntegerText(values))return 'text';
   if(inferred==='number')return validType(values,'number')?'number':'text';
   if(values.every(v=>/^[+-]?[\d.,]+$/.test(clean(v))))return validType(values,'number')?'number':'text';
   if(inferred==='date'||spreadsheetHasTime(values)){

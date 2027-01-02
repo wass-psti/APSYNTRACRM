@@ -2,7 +2,7 @@ import {verifyImportPeopleDirectory} from './import-native-identities.js?v=cp-bo
 import {executeHierarchyImport} from './monday-hierarchy-execution.js?v=cp-board-import-parity-01d4-hierarchy';
 import {parseImportFile} from './import-parse.js?v=cp-board-import-parity-01b-cp-board-import-xls-01';
 import {spreadsheetHeaderChoices,selectSpreadsheetHeader,suggestSpreadsheetTypes,
- reviewSpreadsheetBoard,createSpreadsheetBoard} from './spreadsheet-board.js?v=cp-board-import-parity-01b-cp-board-import-parity-01d2-cp-board-import-parity-01d4-hierarchy';
+ reviewSpreadsheetBoard,createSpreadsheetBoard} from './spreadsheet-board.js?v=cp-board-import-parity-01b-cp-board-import-parity-01d2-cp-board-import-parity-01d4-hierarchy-cp-board-import-padded-identifiers-01';
 
 let wizardActive=false;
 
