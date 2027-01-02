@@ -1,22 +1,23 @@
-# CP-BOARD-PROFILE-NOTIFICATIONS-24 — Notifications refinement
+# CP-BOARD-PROFILE-NOTIFICATIONS-25 — Board Profile Notifications reference refinement
 
-This is a scoped APSYNTRA UI refinement. The supplied screenshots informed usability and control requirements, not a reproduction of another product's proprietary visual design. The CRM retains its semantic theme and pinned Lucide icon registry.
+This follow-up supersedes the CP24 presentation while leaving the signed settings contracts intact. The supplied, authorized design references are the visual acceptance criteria.
 
-## Changes
+## Visual implementation
 
-- Separate actionable Teams/Slack connection cards with visible, signed connection readiness and OAuth status. Previously the provider actions reserved an unused fourth column throughout the event matrix.
-- Three aligned table columns, distinct group bands, tighter row spacing, clear event tiles and consistent descriptions. Text describes the actual APSYNTRA event sources.
-- An All events / Available only filter, computed from the signed notification projection and existing channel capabilities. Filtering does not alter saved preferences or bulk-selection semantics.
-- Single viewport-clamped help tooltip on pointer hover or keyboard focus, dismissed on scroll, resize, focus departure or Escape. Tips explain reminder requirements, unsupported delivery, browser permissions, and provider status.
-- Keyboard navigation between the existing bulk-action buttons. Existing email and in-app save contracts, desktop permissions, muted-board pagination and CP23 OAuth remain unchanged.
-- Mobile layout stacks messaging cards and retains all three event columns without horizontal scrolling.
+- At a 1920px desktop viewport, use the 32px top/left modal inset, 88px profile header, 280px sidebar, 24px body inset, and maximum 1200px notification content. Maintain a separate scrolling settings pane.
+- Restore Notification title, subtitle, feedback action, desktop notification prompt, System Notifications heading, inline In APSYNTRA and Email menus, and compact Teams/Slack connection actions.
+- Shared channel alignment: 158px in-app and email columns and a 136px integration rail; 68px event rows, 16px checkboxes, thin section separator rules, and the reference group order.
+- Use the existing app body/title fonts and pinned Lucide registry, including color-coded provider equivalents. No screenshots or screenshot fragments are embedded in production.
+- Restore the reference row copy, with APSYNTRA-specific wording where actual behavior differs. Maintain a required Reminders section, because APSYNTRA supports scheduled update reminders.
+- Floating help bubbles support hover and keyboard focus; distinguish required versus unavailable settings, with clamped positioning, directional pointers, and Escape/scroll dismissal.
+- Desktop permissions prompt, lower switch, muted-board count and expansion retain functionality. No separate provider card or event filter remains.
+- The feedback control opens a local draft that users may copy for their CRM administrator. There is no signed feedback-submission endpoint; the interface does not claim to submit feedback.
+- Responsive layouts preserve readable columns and access on narrow devices; dark mode inherits the CRM theme.
 
 ## Backend and rollout
 
-No Supabase migration, credentials, or production configuration changes are necessary for this presentation-only revision. The provider-registration requirement from CP23 still applies. Unsupported security, campaign, automation and external product events remain unavailable; the UI does not promise features absent from APSYNTRA or silently change mandatory/optional notification policies. Existing user preferences are not rewritten.
-
-The app's import and scoped stylesheet cache versions move to 24. Merge through the normal review/build/deployment process.
+No SQL, database policy, credential or production configuration changes. All existing user preference values and supported event semantics persist. In-app mentions remain editable; scheduled reminders remain required. Unavailable events, including unsupported external products, are visibly disabled and never saved as enabled. Email and provider delivery state is signed; the real OAuth application registrations from CP23 remain required. The cache versions move to 25.
 
 ## Validation
 
-The existing profile browser fixture now checks the separate connection rail, filter semantics, viewport-contained tooltip, keyboard bulk actions, responsive layout, and ongoing notification and OAuth workflows using synthetic signed-service responses. The Node regression suite covers the existing projection, notification sources, and email/provider workers. Real third-party OAuth consent requires administrator registrations.
+The profile browser fixture checks the reference desktop geometry, inline header actions, dropdowns, group labels, disabled events, help bubbles, feedback draft, mobile scrolling, signed saves, OAuth authorization and connection lifecycle, desktop permissions and mute pagination. It captures 1920×917 reference top/middle/bottom, menus and disabled tooltip screenshots, as well as existing mobile and muted-board states. Tests use synthetic signed service responses; production OAuth consent and delivery are not simulated as verified live functionality.

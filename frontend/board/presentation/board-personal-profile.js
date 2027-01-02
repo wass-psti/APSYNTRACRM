@@ -91,7 +91,7 @@ function ensureProfileStyles(){
  if(profileStylesReady)return profileStylesReady;
  const link=document.createElement('link');
  link.rel='stylesheet';
- link.href=new URL('./board-personal-profile.css?v=24',import.meta.url).href;
+ link.href=new URL('./board-personal-profile.css?v=25',import.meta.url).href;
  link.dataset.bpStyles='true';
  profileStylesReady=new Promise((resolve,reject)=>{
   link.addEventListener('load',()=>resolve(),{once:true});
@@ -110,7 +110,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  let editing='',editingWeek=false, photo=profile.avatarPath||null,detailError='',availabilityError='',notice='',error=false;
  let displayName=profile.name,loaded=false,pointerOutside=false,calendar=null;
  let recoveryMessage='',region=null,regionError='',regionSaved='',sessions=null,sessionsError='',sessionRead=0,combo='',comboIndex=-1,zoneOptions=null;
- let teamChoices=[],channelChoices=[],selectedTeam='',notificationFilter='all';
+ let teamChoices=[],channelChoices=[],selectedTeam='',feedbackOpen=false,feedbackDraft='';
  let notifications=null,notificationError='',notificationRead=0,notificationBusy=false,notificationMenu='',channelSetup=tab==='notifications'?initialChannel:'',mutedOpen=false,mutedRows=[],mutedMore=false,renderedTab='',desktopDismissed=false;
  const dismissKey='apsyntra:board-desktop-prompt:'+actor+':'+workspace;
  try{desktopDismissed=localStorage.getItem(dismissKey)==='1';}catch{}
@@ -142,14 +142,18 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   anchor.setAttribute('aria-describedby',[tipOldDescription,tip.id].filter(Boolean).join(' '));
   const r=anchor.getBoundingClientRect(),bounds=shell.getBoundingClientRect(),margin=10;
   const leftBound=Math.max(margin,bounds.left+margin),rightBound=Math.min(innerWidth-margin,bounds.right-margin);
-  tip.style.maxWidth=Math.max(100,Math.min(300,rightBound-leftBound))+'px';
+  tip.style.maxWidth=Math.max(100,Math.min(240,rightBound-leftBound))+'px';
   const w=tip.offsetWidth,h=tip.offsetHeight;
   const left=Math.max(leftBound,Math.min((r.left+r.right-w)/2,rightBound-w));
   const topBound=Math.max(margin,bounds.top+margin),bottomBound=Math.min(innerHeight-margin,bounds.bottom-margin);
   const above=r.top-h-9,below=r.bottom+9;
-  const top=above>=topBound?above:Math.max(topBound,Math.min(below,bottomBound-h));
-  tip.style.left=left+'px';tip.style.top=top+'px';
+  let x=left,y=above>=topBound?above:Math.max(topBound,Math.min(below,bottomBound-h)),side=above>=topBound?'above':'below';
+  if(anchor.closest('.bp-n-label,.bp-n-prompt,.bp-n-desktop')&&r.right+10+w<=rightBound){x=r.right+10;y=Math.max(topBound,Math.min(r.top+(r.height-h)/2,bottomBound-h));side='right';}
+  tip.dataset.side=side;tip.style.left=x+'px';tip.style.top=y+'px';
+  tip.style.setProperty('--bp-n-tip-arrow',Math.max(10,Math.min(w-10,(r.left+r.right)/2-x))+'px');
+  tip.style.setProperty('--bp-n-tip-arrow-y',Math.max(10,Math.min(h-10,(r.top+r.bottom)/2-y))+'px');
  }
+ on('input',e=>{if(e.target.id==='bp-n-feedback-text')feedbackDraft=e.target.value.slice(0,2000);});
  on('pointerover',e=>{const anchor=e.target.closest?.('.bp-notifications [data-bp-tip]');if(anchor&&!anchor.contains(e.relatedTarget))showNotificationTip(anchor);});
  on('pointerout',e=>{if(tipAnchor&&tipAnchor.contains(e.target)&&!tipAnchor.contains(e.relatedTarget))hideNotificationTip();});
  on('focusin',e=>{const anchor=e.target.closest?.('.bp-notifications [data-bp-tip]');if(anchor?.matches(':focus-visible'))showNotificationTip(anchor);});
@@ -320,43 +324,44 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  // Dedicated Boards delivery controls. Unsupported product events are not pretend switches.
  const notificationGroups=[
   ['Communication',[
-   ['mention','Mentions of me','Tags in updates, replies or board discussions','at-sign','editable'],
-   ['owned','Updates on items I created','New activity on an item you own','message-circle','editable','APSYNTRA treats the item creator as the owner for these alerts. Use followed-item preferences for subscriptions.'],
-   ['campaign','Campaign notifications','Campaign activity','bell','unavailable'],
-   ['subscribed','Updates on items I follow','New activity on a subscribed item','message-circle','editable','Your item and board Feed subscriptions determine these alerts. Creation or assignment may subscribe you automatically; an explicit item preference takes precedence.'],
-   ['thread_reply','Replies in active threads','Conversations you have joined or reacted to','reply','editable'],
-   ['own_reply','Replies to my updates','Responses to posts you wrote','reply','editable'],
-   ['reactions','Reactions to my updates','Someone reacts to one of your posts','thumbs-up','editable']]],
+   ['mention','Mentioned me','in an update or reply','at-sign','editable'],
+   ['owned','Wrote an update','on an item I own','message-circle','editable','You become the item owner when creating an item. APSYNTRA uses the item creator as its owner for these alerts.'],
+   ['campaign','Campaigns','notifications from campaigns',null,'unavailable'],
+   ['subscribed','Wrote an update','on an item I’m subscribed to','message-circle','editable','You’re automatically subscribed to eligible items you create or are assigned to, or subscribed manually. Explicit item preferences take precedence.'],
+   ['thread_reply','Replied','to a thread I commented on or reacted to','reply','editable'],
+   ['own_reply','Replied','to an update I wrote','reply','editable'],
+   ['reactions','Reactions','to my update','thumbs-up','editable']]],
   ['Collaboration',[
-   ['assigned','Assigned items','Someone changes an item’s primary assignee to you','user-check','editable','Applies to the primary item assignee, not other People columns.'],
-   ['invitations','Invitations','Workspace, board, document, item or team','user-plus','unavailable'],
-   ['template','Template changes','Changes by a template owner','sparkles','unavailable'],
-   ['notetaker','Meeting assistant','Meeting assistant activity','audio-lines','unavailable']]],
+   ['assigned','Assigned me','to an item','circle-user-round','editable','Applies to the primary item assignee, not other People columns.'],
+   ['invitations','Invitations','to workspace, board, doc, item, or team','user-plus','unavailable'],
+   ['template','Template changes','by the template owner','sparkles','unavailable'],
+   ['notetaker','Notetaker','When Notetaker is waiting to join a meeting','audio-lines','unavailable']]],
   ['Requests',[
-   ['access','Access requests','Boards and dashboards','lock','unavailable'],
-   ['installation','App installation requests','Install or purchase applications','puzzle','unavailable']]],
-  ['Automations & reminders',[
-   ['automation','Automation notifications','Automation steps that send alerts','bot','unavailable'],
-   ['failure','Automation failures','When an automation cannot run','triangle-alert','unavailable'],
-   ['api','Custom API notifications','Alerts from developer integrations','network','unavailable','APSYNTRA does not currently offer a general-purpose Boards notification API. Developer integrations require a separate supported event source.'],
-   ['reminder','Scheduled update reminders','Reminders you explicitly set on an update','calendar','required','Scheduled reminders are delivered because you requested them. Cancel the reminder in the update to stop it.']]],
-  ['Invitations & sign-ups',[
-   ['signup','Invite accepted','When an invited person joins','user-plus','unavailable'],
-   ['nosignup','Invite pending','When an invited person has not joined','users','unavailable']]],
+   ['access','Requests access','to boards & dashboards','lock','unavailable'],
+   ['installation','Requests installation','to install & purchase apps','puzzle','unavailable']]],
+  ['Automations',[
+   ['automation','Automations with a "notify" step','this does not include "send an email" automations','bot','unavailable'],
+   ['failure','Automation failures','when automations don’t run as expected','triangle-alert','unavailable'],
+   ['api','Platform API','custom notifications using the API','network','unavailable','Custom notifications can be created by developers through supported integrations. APSYNTRA does not yet expose a general-purpose Boards notification API.']]],
+  ['Sign-ups',[
+   ['signup','Signed up','after I have invited them','user-check','unavailable'],
+   ['nosignup','Didn’t sign up','after I have invited them','user-minus','unavailable']]],
   ['Security',[
-   ['violation','Policy violation summaries','Data protection policy events','shield-check','unavailable'],
-   ['file_deleted','File removed','Data protection policy events','file','unavailable'],
-   ['redacted','Update removed or redacted','Data protection policy events','message-circle','unavailable']]],
+   ['violation','Violation summaries','for breaching DLP policies','triangle-alert','unavailable'],
+   ['file_deleted','File has been deleted','for breaching data policies','triangle-alert','unavailable'],
+   ['redacted','Update has been deleted or redacted','for breaching data policies','message-circle','unavailable']]],
   ['Agents',[
-   ['agent','Agent access changed','Access to content you own','panel-left','unavailable']]]
+   ['agent','Agent gains or loses access','to boards, docs and other content you own','panel-left','unavailable']]],
+  ['Reminders',[
+   ['reminder','Scheduled update reminders','Reminders you explicitly set on an update','calendar','required','Scheduled reminders are delivered because you requested them. Cancel the reminder in the update to stop it.']]]
  ];
  const activityKeys=['thread_reply','own_reply','reactions','owned','subscribed','assigned'];
  const legacyActivityKeys=activityKeys.slice(0,3);
  const extendedActivity=r=>activityKeys.slice(3).every(k=>typeof r?.activity?.[k]==='boolean');
- const desktopTip='Allow notifications in your browser and device settings. APSYNTRA must be open to receive desktop alerts; background push is not supported.';
+ const desktopTip='Make sure to enable notifications in both your browser and device settings. Keep APSYNTRA open to receive desktop alerts.';
  const unavailableTip='This event is not currently supported in the APSYNTRA Boards inbox.';
  const emailKeys=['mention','owned','subscribed','thread_reply','own_reply','assigned','reminder'];
- const emailUnsupported='Email delivery is not supported for this event.';
+ const emailUnsupported='This notification is not available on Email';
  const infoTip=t=>'<span class="bp-n-info" tabindex="0" data-bp-tip="'+esc(t)+'" aria-label="'+esc(t)+'">'+icon('info',15)+'</span>';
  const boardIdValid=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
  function verifyMentionPrefs(r){
@@ -514,37 +519,35 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   finally{notificationBusy=false;if(current()&&tab==='notifications')render('[data-bp-action="notification-more"]');}
  }
  function notificationPanel(){
-  const header='<div class="bp-n-heading"><div><h3>Notifications '+infoTip('Account and security messages may still arrive even if you turn off optional Boards notifications.')+'</h3><p class="bp-n-subtitle">Choose which Boards events reach you, and where.</p></div></div>';
+  const header='<div class="bp-n-heading"><div><h3>Notifications '+infoTip('We may still send you important notifications about your account and content outside of your preferred notification settings')+'</h3><p class="bp-n-subtitle">Manage your notification preferences</p></div>'+button(icon('message-circle',18)+' Give feedback','notification-feedback','class="bp-n-feedback" aria-expanded="'+feedbackOpen+'"')+'</div>'+
+   (feedbackOpen?'<div class="bp-n-feedback-panel bp-n-card" role="region" aria-label="Notification feedback"><label for="bp-n-feedback-text">Give feedback</label><p>Describe your feedback and copy it to share with your CRM administrator. It is not submitted automatically.</p><textarea id="bp-n-feedback-text" rows="3" maxlength="2000" placeholder="Tell us about your experience">'+esc(feedbackDraft)+'</textarea><div class="bp-n-actions">'+button('Cancel','notification-feedback-close')+button('Copy feedback','notification-feedback-copy','class="bp-primary"')+'</div></div>':'');
   if(notificationError)return '<section class="bp-notifications">'+header+'<div role="alert" class="bp-card">'+esc(notificationError)+' '+button('Retry','notification-retry','class="bp-secondary"')+'</div></section>';
   if(!notifications)return '<section class="bp-notifications">'+header+'<p role="status">Loading signed notification preferences…</p></section>';
   const {mention,desktop,email,channels}=notifications,permission=browserPermission(),blocked=permission==='denied'||permission==='unsupported';
   const disabled=notificationBusy?'disabled':'';
   const tooltip=(tip)=>'data-bp-tip="'+esc(tip)+'" aria-label="'+esc(tip)+'" tabindex="0"';
   const emailTip=email?'Email settings are saved separately from In-app. '+(email.deliveryReady?'New eligible events are queued for delivery.':'Delivery is paused until the email service is available; no alerts are backfilled.'):'Email preferences could not be loaded. Refresh to retry.';
-  const isSupported=([key,,,,status])=>status==='required'||status==='editable'&&(!activityKeys.slice(3).includes(key)||extendedActivity(desktop))||Boolean(email&&emailKeys.includes(key));
-  const configuredGroups=notificationGroups.map(([group,rows])=>[group,notificationFilter==='available'?rows.filter(isSupported):rows]).filter(([,rows])=>rows.length);
-  const shownCount=configuredGroups.reduce((n,[,rows])=>n+rows.length,0);
-  const totalCount=notificationGroups.reduce((n,[,rows])=>n+rows.length,0);
   const check=(key,label,status,channel)=>{
    const isEmail=channel==='email',awaiting=activityKeys.slice(3).includes(key)&&!extendedActivity(desktop);
    const active=isEmail?Boolean(email&&emailKeys.includes(key)):status==='editable'&&!awaiting;
    const required=!isEmail&&status==='required';
-   const tip=isEmail?(emailKeys.includes(key)?emailTip:emailUnsupported):awaiting?'This event requires the new Boards notification backend.':required?'This reminder is required once scheduled. Cancel it from the original update.':unavailableTip;
+   const tip=isEmail?(emailKeys.includes(key)?emailTip:emailUnsupported):awaiting?'This event requires the new Boards notification backend.':required?'This notification can’t be turned off once scheduled. Cancel it from the original update.':unavailableTip;
    const checked=active&&(isEmail?email.events[key]:key==='mention'?mention.mentionsEnabled:desktop.activity[key]);
    return '<div class="bp-n-cell" role="cell">'+(active?'<input type="checkbox" '+(isEmail?'data-bp-email':'data-bp-notification')+'="'+key+'" aria-label="'+esc(label+' — '+(isEmail?'Email':'In-app'))+'" '+(checked?'checked ':'')+disabled+'>':'<span class="bp-n-disabled" '+tooltip(tip)+'><input type="checkbox" disabled '+(required?'checked ':'')+' aria-label="'+esc(label+' — '+channel)+'"></span>')+'</div>';
   };
-  const channelMenu=(kind,label,glyph,action,bulkAction)=>button(icon(glyph,16)+' <span>'+label+'</span><span class="bp-n-chevron">'+icon('chevron-down',14)+'</span>',action,'class="bp-n-channel-button" aria-label="'+label+' notification preferences" aria-expanded="'+(notificationMenu===kind)+'" '+(notificationMenu===kind?'aria-controls="bp-n-'+kind+'-menu" ':'')+'data-bp-tip="Change all '+label+' preferences" '+disabled)+(notificationMenu===kind?'<div class="bp-n-menu" id="bp-n-'+kind+'-menu">'+button('Select all',bulkAction,'data-value="all"')+button('Select none',bulkAction,'data-value="none"')+'</div>':'');
-  const inAppHeader=channelMenu('inapp','In-app','bell','notification-menu','notification-bulk');
+  const channelMenu=(kind,label,glyph,action,bulkAction)=>button(icon(glyph,16)+' <span>'+label+'</span><span class="bp-n-chevron">'+icon('chevron-down',14)+'</span>',action,'class="bp-n-channel-button" aria-label="'+label+' notification preferences" aria-expanded="'+(notificationMenu===kind)+'" '+(notificationMenu===kind?'aria-controls="bp-n-'+kind+'-menu" ':'')+(kind==='email'&&!email?.deliveryReady?'data-bp-tip="'+esc(emailTip)+'" ':'')+disabled)+(notificationMenu===kind?'<div class="bp-n-menu" id="bp-n-'+kind+'-menu">'+button('Select all',bulkAction,'data-value="all"')+button('Select none',bulkAction,'data-value="none"')+'</div>':'');
+  const inAppHeader=channelMenu('inapp','In APSYNTRA','bell','notification-menu','notification-bulk');
   const emailHeader=email?channelMenu('email','Email','mail','notification-email-menu','notification-email-bulk'):'<span class="bp-n-disabled" '+tooltip(emailTip)+'>'+icon('mail',16)+' Email '+icon('lock',13)+'</span>';
   const desktopStatus=desktop.enabled?(permission==='granted'?'Enabled on this browser':'Enabled for your account · browser access '+(blocked?'blocked or unavailable':'not yet granted')):'Off for your account';
   const desktopButton=button('<span class="bp-n-switch-label '+(!desktop.enabled?'bp-n-switch-current':'')+'">Disable</span><span class="bp-n-switch-track" aria-hidden="true"><span></span></span><span class="bp-n-switch-label '+(desktop.enabled?'bp-n-switch-current':'')+'">Enable</span>','notification-desktop','data-value="'+(desktop.enabled?'off':'on')+'" class="bp-n-switch" role="switch" aria-checked="'+desktop.enabled+'" aria-label="Desktop notifications" aria-describedby="bp-desktop-description" '+disabled);
-  const prompt=!desktopDismissed&&permission!=='granted'&&!desktop.enabled?'<div class="bp-n-prompt">'+icon('monitor',20)+'<div><strong>Desktop alerts</strong><p>Receive new Boards alerts on this computer. '+infoTip(desktopTip)+'</p></div><div class="bp-n-actions">'+button('Dismiss','notification-dismiss',disabled)+button('Enable desktop notifications','notification-desktop','class="bp-primary" data-value="on" '+disabled)+'</div></div>':'';
+  const prompt=!desktopDismissed&&permission!=='granted'&&!desktop.enabled?'<div class="bp-n-prompt"><div><strong>'+icon('monitor',16)+' Desktop notifications</strong><p>Receive notifications directly on this computer '+infoTip(desktopTip)+'</p></div><div class="bp-n-actions">'+button('Dismiss','notification-dismiss',disabled)+button('Enable desktop notifications','notification-desktop','class="bp-primary" data-value="on" '+disabled)+'</div></div>':'';
   const providerNames={teams:'Microsoft Teams',slack:'Slack'};
   const providerButton=(provider,glyph)=>{
    const c=channels?.providers[provider],status=c?.status||'unavailable';
    const label=(['connected','authorized','pending','error'].includes(status)?'Manage ':'Connect ')+providerNames[provider];
    const hint=status==='disconnected'&&c&&!c.oauthReady?'Administrator setup required':{disconnected:'Not connected',authorized:'Choose a channel',pending:'Test pending',connected:'Connected',error:'Connection needs attention',unavailable:'Service unavailable'}[status];
-   return button('<span class="bp-n-provider-icon">'+icon(glyph,20)+'</span><span class="bp-n-provider-name"><strong>'+providerNames[provider]+'</strong><small>'+esc(hint)+'</small></span><span class="bp-n-provider-arrow">'+icon(status==='connected'?'check-circle':status==='disconnected'&&c?.oauthReady?'external-link':'chevron-right',18)+'</span>','notification-connect','data-value="'+provider+'" class="bp-n-connect" aria-label="'+label+'" aria-expanded="'+(channelSetup===provider)+'" data-bp-tip="'+label+' — '+hint+'" '+disabled);
+   const tooltipLabel=status==='disconnected'?(provider==='teams'?'Connect MS Teams':'Connect Slack'):label+' — '+hint;
+   return button(icon(status==='connected'?'check':'plus',14)+'<span class="bp-n-provider-brand" data-provider="'+provider+'">'+icon(glyph,18)+'</span>','notification-connect','data-value="'+provider+'" class="bp-n-connect" aria-label="'+label+'" aria-expanded="'+(channelSetup===provider)+'" data-bp-tip="'+esc(tooltipLabel+(status==='disconnected'&&c&&!c.oauthReady?' — '+hint:''))+'" '+disabled);
   };
   const providerPanel=(()=>{
    if(!channelSetup)return '';
@@ -568,17 +571,16 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
     '</div>'+button(icon('x',16),'notification-connect-close','aria-label="Close connection information" class="bp-n-detail-close" '+disabled)+'</div>';
   })();
   const mutedCount=Object.hasOwn(mention,'mutedTotal')?mention.mutedTotal:mutedRows.length+(mutedMore?'+':'');
-  const mutedHeader='<span class="bp-n-muted-copy"><span class="bp-n-muted-title">'+icon('bell-off',19)+' <strong>Muted boards</strong><span class="bp-n-count">'+mutedCount+'</span></span><span class="bp-n-muted-description">Personal board mutes</span><span class="bp-n-muted-secondary">Team-wide and owner mutes are excluded. Reminders and mandatory account notices are unaffected.</span></span>'+icon(mutedOpen?'chevron-up':'chevron-down',19);
+  const mutedHeader='<span class="bp-n-muted-copy"><span class="bp-n-muted-title">'+icon('bell-off',18)+' <strong>Muted Boards / <span class="bp-n-count">'+mutedCount+'</span></strong></span><span class="bp-n-muted-description">These are boards you muted for yourself</span><span class="bp-n-muted-secondary">Boards you muted for members and boards muted by their owners won’t appear here</span></span>'+icon(mutedOpen?'chevron-up':'chevron-down',18);
   const emptyMuted='<div class="bp-n-empty"><span class="bp-n-empty-icon" aria-hidden="true">'+icon('bell-off',32)+'</span><strong>No muted boards yet</strong><p>Mute alerts from a board’s menu. Return here to restore them.</p></div>';
   return '<section class="bp-notifications">'+header+prompt+
+   '<div class="bp-n-card bp-n-matrix"><div class="bp-n-grid" role="table" aria-label="System notification preferences" aria-colcount="4"><div class="bp-n-row bp-n-columns bp-n-matrix-header" role="row"><div role="columnheader" class="bp-n-system-heading"><h4>System Notifications</h4>'+button(icon('refresh-cw',14),'notification-retry','class="bp-n-refresh" aria-label="Refresh notification preferences" data-bp-tip="Reload saved preferences" '+disabled)+'</div><div role="columnheader" class="bp-n-channel">'+inAppHeader+'</div><div role="columnheader" class="bp-n-channel">'+emailHeader+'</div><div role="columnheader" class="bp-n-integrations" aria-label="Messaging integrations">'+providerButton('teams','users')+providerButton('slack','hash')+'</div></div>'+
+   (providerPanel?'<div class="bp-n-connection-row" role="row"><div role="cell" aria-colspan="4">'+providerPanel+'</div></div>':'')+
+   notificationGroups.map(([group,rows])=>'<div class="bp-n-group" role="rowgroup"><div class="bp-n-group-title" role="row"><div role="columnheader" aria-colspan="4">'+esc(group)+'</div></div>'+rows.map(([key,label,desc,glyph,status,tip])=>'<div class="bp-n-row '+(status==='unavailable'?'bp-n-unavailable':'')+'" role="row" data-bp-event="'+key+'"><div class="bp-n-label" role="rowheader">'+(glyph?'<span class="bp-n-event-icon">'+icon(glyph,18)+'</span>':'')+'<div><strong>'+esc(label)+'</strong><small>'+esc(desc)+(tip?' '+infoTip(tip):'')+'</small></div></div>'+check(key,label,status,'inapp')+check(key,label,status,'email')+'<div class="bp-n-row-spacer" role="cell"></div></div>').join('')+'</div>').join('')+'</div></div>'+
+   '<div class="bp-n-card bp-n-desktop"><div class="bp-n-label"><div><h4>'+icon('monitor',16)+' Desktop notifications</h4><p id="bp-desktop-description">Receive notifications directly on this computer '+infoTip(desktopTip)+'</p><span class="bp-n-desktop-state" role="status">'+esc(desktopStatus)+'</span></div></div><div class="bp-n-actions">'+(desktop.enabled&&permission!=='granted'?button('Allow this browser','notification-desktop','data-value="on" class="bp-secondary" '+disabled):'')+desktopButton+'</div></div>'+
+   '<div class="bp-n-card bp-n-muted">'+button(mutedHeader,'notification-muted','class="bp-n-muted-trigger" aria-expanded="'+mutedOpen+'" aria-controls="bp-n-muted-list" '+disabled)+'<div class="bp-n-muted-list" id="bp-n-muted-list" '+(mutedOpen?'':'hidden')+'>'+(mutedOpen?(mutedRows.length?mutedRows.map(b=>'<div class="bp-n-muted-row"><span>'+icon('layout-grid')+' '+esc(b.name)+'</span>'+button('Unmute','notification-unmute','data-value="'+b.id+'" class="bp-secondary" aria-label="Unmute '+esc(b.name)+'" '+disabled)+'</div>').join(''):emptyMuted)+(mutedMore?button('Load more','notification-more','class="bp-secondary bp-n-more" '+disabled):''):'')+'</div></div>'+
    (email&&!email.deliveryReady?'<div class="bp-n-email-status" role="status">'+icon('mail',16)+' Email preferences can be saved. Delivery is paused while the mail service is unavailable.</div>':'')+
-   '<section class="bp-n-card bp-n-delivery" aria-labelledby="bp-n-delivery-title"><div class="bp-n-delivery-heading"><div><h4 id="bp-n-delivery-title">Messaging connections</h4><p>Send selected Boards alerts to a linked messaging account.</p></div>'+icon('link',21)+'</div><div class="bp-n-integrations">'+providerButton('teams','users')+providerButton('slack','messages-square')+'</div>'+providerPanel+'</section>'+
-   '<div class="bp-n-card bp-n-matrix"><div class="bp-n-toolbar"><div class="bp-n-system-heading"><h4>Boards event preferences</h4>'+button(icon('refresh-cw',16),'notification-retry','class="bp-n-refresh" aria-label="Refresh notification preferences" data-bp-tip="Reload saved preferences" '+disabled)+'</div><div class="bp-n-filter" role="group" aria-label="Filter notification events">'+button('All events','notification-filter','data-value="all" aria-pressed="'+(notificationFilter==='all')+'" '+disabled)+button('Available only','notification-filter','data-value="available" aria-pressed="'+(notificationFilter==='available')+'" '+disabled)+'</div></div>'+
-   '<div class="bp-n-matrix-guide"><span>Unavailable choices cannot be changed.</span><span role="status">'+(shownCount!==totalCount?shownCount+' of '+totalCount+' events':'')+'</span></div>'+
-   '<div class="bp-n-grid" role="table" aria-label="System notification preferences" aria-colcount="3"><div class="bp-n-row bp-n-columns bp-n-matrix-header" role="row"><div role="columnheader" class="bp-n-event-heading">Event type</div><div role="columnheader" class="bp-n-channel">'+inAppHeader+'</div><div role="columnheader" class="bp-n-channel">'+emailHeader+'</div></div>'+
-   configuredGroups.map(([group,rows])=>'<div class="bp-n-group" role="rowgroup"><div class="bp-n-group-title" role="row"><div role="columnheader" aria-colspan="3">'+esc(group)+'</div></div>'+rows.map(([key,label,desc,glyph,status,tip])=>'<div class="bp-n-row '+(status==='unavailable'?'bp-n-unavailable':'')+'" role="row" data-bp-event="'+key+'"><div class="bp-n-label" role="rowheader"><span class="bp-n-event-icon">'+icon(glyph,18)+'</span><div><strong>'+esc(label)+'</strong><small>'+esc(desc)+(tip?' '+infoTip(tip):'')+'</small></div></div>'+check(key,label,status,'inapp')+check(key,label,status,'email')+'</div>').join('')+'</div>').join('')+'</div></div>'+
-   '<div class="bp-n-card bp-n-desktop"><div class="bp-n-label">'+icon('monitor',20)+'<div><h4>Desktop notifications</h4><p id="bp-desktop-description">Show Boards activity on this device. '+infoTip(desktopTip)+'</p><small class="bp-n-desktop-state">'+esc(desktopStatus)+'</small></div></div><div class="bp-n-actions">'+(desktop.enabled&&permission==='default'?button('Allow this browser','notification-desktop','data-value="on" class="bp-secondary" '+disabled):'')+desktopButton+'</div></div>'+
-   '<div class="bp-n-card bp-n-muted">'+button(mutedHeader,'notification-muted','class="bp-n-muted-trigger" aria-expanded="'+mutedOpen+'" aria-controls="bp-n-muted-list" '+disabled)+'<div class="bp-n-muted-list" id="bp-n-muted-list" '+(mutedOpen?'':'hidden')+'>'+(mutedOpen?(mutedRows.length?mutedRows.map(b=>'<div class="bp-n-muted-row"><span>'+icon('layout-grid')+' '+esc(b.name)+'</span>'+button('Unmute','notification-unmute','data-value="'+b.id+'" class="bp-secondary" aria-label="Unmute '+esc(b.name)+'" '+disabled)+'</div>').join(''):emptyMuted)+(mutedMore?button('Load more','notification-more','class="bp-secondary bp-n-more" '+disabled):''):'')+'</div></div></section>';
+   '</section>';
  }
  function popup(){
   if(menu==='photo')return `<div class="bp-popup"><section class="bp-photo-popup" role="dialog" aria-modal="true" aria-labelledby="bp-photo-title">${button(icon('x',18),'cancel-popup','class="bp-photo-close" aria-label="Close" data-bp-tip="Close"')}<div class="bp-photo-content"><header><h3 id="bp-photo-title">Change profile picture</h3></header><p>Help your team members identify you easily.</p><div class="bp-photo-preview">${avatarMarkup()}</div><input class="bp-photo-file" hidden name="image" type="file" accept="image/jpeg,image/png,image/webp">${button(icon('upload')+' Upload image','choose-photo','class="bp-primary"')}</div></section></div>`;
@@ -590,6 +592,8 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   const tabs=[['personal','Personal info','user'],['schedule','Schedule','calendar'],['working','Working status','briefcase'],['notifications','Notifications','bell'],['region','Language &amp; region','globe'],['password','Password','lock'],['sessions','Session history','history']];
   const previousBody=shell.querySelector('.bp-body'),scroll=tab===renderedTab&&tab==='notifications'?previousBody?.scrollTop:0;
   renderedTab=tab;
+  shell.classList.toggle('bp-notifications-view',tab==='notifications');
+  host.classList.toggle('bp-notification-overlay',tab==='notifications');
   shell.innerHTML=`<header class="bp-header"><h2 id="bp-title">Profile</h2>${button(icon('x',20),'close','class="bp-close" aria-label="Close" data-bp-tip="Close"')}</header>
   <div class="bp-layout ${own?'':'bp-readonly'}">${own?`<nav class="bp-tabs" aria-label="Profile sections">${tabs.map(([key,label,symbol])=>button(icon(symbol)+label,'tab',`data-value="${key}" aria-current="${tab===key?'page':'false'}"`)).join('')}
   </nav>`:''}
@@ -712,9 +716,12 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
    if(!Object.hasOwn(personalFields,v)||!canEdit(v))return;
    editing=v;menu=nested='';note('');render('#bp-edit-'+v);
   }
-  else if(a==='tab'){if(notificationBusy||!['personal','schedule','working','notifications','region','password','sessions'].includes(v))return;closeCombo();editingWeek=false;editing='';calendar=null;tab=v;menu=nested=notificationMenu=channelSetup='';note('');render(`[data-bp-action="tab"][data-value="${v}"]`);if(v==='sessions')void readSessions();if(v==='notifications')void readNotifications();}
+  else if(a==='tab'){if(notificationBusy||!['personal','schedule','working','notifications','region','password','sessions'].includes(v))return;closeCombo();editingWeek=false;editing='';calendar=null;tab=v;menu=nested=notificationMenu=channelSetup='';feedbackOpen=false;feedbackDraft='';note('');render(`[data-bp-action="tab"][data-value="${v}"]`);if(v==='sessions')void readSessions();if(v==='notifications')void readNotifications();}
   else if(a==='notification-retry'){channelSetup='';void readNotifications();}
-  else if(a==='notification-filter'&&['all','available'].includes(v)&&!notificationBusy){notificationFilter=v;notificationMenu='';render('[data-bp-action="notification-filter"][data-value="'+v+'"]');}
+  else if(a==='notification-feedback'){feedbackOpen=!feedbackOpen;if(!feedbackOpen)feedbackDraft='';render(feedbackOpen?'#bp-n-feedback-text':'[data-bp-action="notification-feedback"]');}
+  else if(a==='notification-feedback-close'){feedbackOpen=false;feedbackDraft='';render('[data-bp-action="notification-feedback"]');}
+  else if(a==='notification-feedback-copy'){const value=shell.querySelector('#bp-n-feedback-text')?.value.trim();if(!value){note('Enter your feedback first.',true);return;}if(!navigator.clipboard?.writeText){note('Clipboard unavailable. Copy the feedback text manually.',true);return;}void navigator.clipboard.writeText(value).then(()=>{if(current()){feedbackOpen=false;feedbackDraft='';note('Feedback copied. Share it with your CRM administrator.');render('[data-bp-action="notification-feedback"]');}}).catch(()=>{if(current())note('Clipboard unavailable. Copy the feedback text manually.',true);});}
+
   else if(a==='notification-menu'){channelSetup='';notificationMenu=notificationMenu==='inapp'?'':'inapp';render('[data-bp-action="notification-menu"]');}
   else if(a==='notification-bulk')setAllNotifications(v==='all');
   else if(a==='notification-email-menu'){channelSetup='';notificationMenu=notificationMenu==='email'?'':'email';render('[data-bp-action="notification-email-menu"]');}
@@ -832,6 +839,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
 
   if(!busy&&e.target.matches('.bp-working [role=radio]')&&['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].includes(e.key)){e.preventDefault();const i=statuses.findIndex(s=>s[0]===e.target.dataset.value);const v=statuses[(i+(e.key==='ArrowRight'||e.key==='ArrowDown'?1:7))%8][0];saveStatus({status:v,statusStart:null,statusEnd:null});return;}
   if(e.key==='Enter'&&editing&&e.target.closest('[data-bp-form="detail"]')&&e.target.type!=='date'){e.preventDefault();void commitEdit(null,'#bp-edit-'+editing);return;}
+  if(e.key==='Escape'&&feedbackOpen){e.preventDefault();e.stopPropagation();feedbackOpen=false;feedbackDraft='';render('[data-bp-action="notification-feedback"]');return;}
   if(e.key==='Escape'&&channelSetup){if(notificationBusy)return;e.preventDefault();e.stopPropagation();const provider=channelSetup;channelSetup='';render('[data-bp-action="notification-connect"][data-value="'+provider+'"]');return;}
   if(e.key==='Escape'&&notificationMenu){e.preventDefault();e.stopPropagation();const focus=notificationMenu==='email'?'notification-email-menu':'notification-menu';notificationMenu='';render('[data-bp-action='+focus+']');return;}
   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(busy||notificationBusy)return;if(calendar){calendar=null;render('[data-bp-action="range-toggle"]');}else if(editing){const key=editing;editing='';note('');render('#bp-edit-'+key);}else if(editingWeek){editingWeek=false;note('');render('[data-bp-action=edit-week]');}else if(nested){nested='';redrawMenu();}else if(menu==='avatar'||menu==='status'){const trigger=menu==='status'?'status-badge':'avatar';menu=nested='';redrawMenu(true,trigger);}else if(menu){menu='';render(tab==='schedule'?'[data-bp-action="pto"]':'[data-bp-action="avatar"]');}else close();}
