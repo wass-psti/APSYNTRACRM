@@ -21,7 +21,7 @@ export async function openSpreadsheetBoardWizard({api,auth,workspaceId,workspace
   style.href=new URL('./import-parity.css?v=cp-board-import-parity-01d4-hierarchy',import.meta.url).href;
   document.head.append(style);
  }
- const {mountSpreadsheetBoardReact}=await import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-import-parity-01b-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-import-parity-01c-cp-board-import-parity-01d2-cp-board-column-types-16-cp-board-import-parity-01d4-hierarchy-cp-board-update-feed-menu-17');
+ const {mountSpreadsheetBoardReact}=await import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-import-parity-01b-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-import-parity-01c-cp-board-import-parity-01d2-cp-board-column-types-16-cp-board-import-parity-01d4-hierarchy-cp-board-import-hierarchy-default-01-cp-board-update-feed-menu-17');
  overlay=document.createElement('div');overlay.className='aps-import-overlay';
  document.body.append(overlay);
  const close=()=>{try{dispose?.();}finally{overlay.remove();wizardActive=false;}};
