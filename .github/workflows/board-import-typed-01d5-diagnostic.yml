@@ -1,0 +1,126 @@
+name: CP-BOARD-IMPORT-01D5 typed scope and Formula Connect Doc signed diagnostic
+on:
+  push:
+    branches: [kelly/board-import-typed-01d5-diagnostic]
+    paths:
+      - '.github/workflows/board-import-typed-01d5-diagnostic.yml'
+      - 'scripts/fixtures/board-import-unified-01d5/shared-typed-scope.sql'
+      - 'scripts/fixtures/board-import-unified-01d5/formula-connect-setup.sql'
+      - 'scripts/fixtures/board-import-unified-01d5/formula-recipe.mjs'
+      - 'scripts/fixtures/board-import-unified-01d5/native-formula-exact.mjs'
+      - 'scripts/fixtures/board-import-unified-01d5/formula-recipe.test.mjs'
+      - 'scripts/fixtures/board-import-unified-01d5/doc-values.sql'
+      - 'scripts/fixtures/board-import-unified-01d5/verify-doc-values.mjs'
+      - 'frontend/board/import/spreadsheet-doc-copy.ts'
+      - 'scripts/fixtures/board-import-unified-01d5/verify-typed.mjs'
+permissions:
+  contents: read
+jobs:
+  signed-unified-creator:
+    if: github.repository == 'wass-psti/APSYNTRACRM' && github.event_name == 'push' && github.ref == 'refs/heads/kelly/board-import-typed-01d5-diagnostic'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      BOARD_IMPORT_TEST_DEPS: /tmp/board-import-signed-deps
+      SUPABASE_TELEMETRY_DISABLED: '1'
+      TMPDIR: /tmp
+      BOARD_HIERARCHY_DRAFT_DIR: scripts/fixtures/board-import-hierarchy-01d4c
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify registered source, frozen manifest and exact 66-file current replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 0090d25cdd39c51599a9a011d56f29b1f53cd276
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {execFileSync} from 'node:child_process';
+          const expected=[".github/workflows/board-import-typed-01d5-diagnostic.yml","frontend/board/import/spreadsheet-doc-copy.ts","scripts/fixtures/board-import-unified-01d5/doc-values.sql","scripts/fixtures/board-import-unified-01d5/formula-connect-setup.sql","scripts/fixtures/board-import-unified-01d5/formula-recipe.mjs","scripts/fixtures/board-import-unified-01d5/formula-recipe.test.mjs","scripts/fixtures/board-import-unified-01d5/native-formula-exact.mjs","scripts/fixtures/board-import-unified-01d5/shared-typed-scope.sql","scripts/fixtures/board-import-unified-01d5/verify-doc-values.mjs","scripts/fixtures/board-import-unified-01d5/verify-typed.mjs"].map(path=>'A\t'+path).sort();
+          const actual=execFileSync('git',['diff','--name-status','--no-renames','HEAD^','HEAD'],{encoding:'utf8'}).trim().split('\n').sort();
+          assert.deepEqual(actual,expected);
+          console.log('EXACT_TYPED_DIAGNOSTIC_PARENT_AND_PATHS_PASS',actual.length);
+          NODE
+          node scripts/verify-migration-source-manifest.mjs
+          test "$(sha256sum supabase/migrations/20270101135046_cp_board_match_position_01.sql | cut -d' ' -f1)" = 6ef590b8fe2a13511cdc61521912bd2d99cc68175b9cc3eeceb00bd35e5a5e3b
+          test "$(sha256sum scripts/fixtures/board-match-position-01/forward-replay.json | cut -d' ' -f1)" = e575990e857753fd167fd0811e8b31a9f527085ae4a4280989bc32ffdefa0b18
+          node --check scripts/board-match-position-01-signed.mjs
+          node --check scripts/fixtures/board-match-position-01/verify-match-modes.mjs
+          node --check scripts/fixtures/board-import-row-core/verify-core.mjs
+          node --check scripts/fixtures/board-import-row-core/verify-advanced.mjs
+          node --check scripts/fixtures/board-import-hierarchy-01d4c/verify-hierarchy.mjs
+          node --check scripts/fixtures/board-import-unified-01d5/verify-unified.mjs
+          test "$(sha256sum scripts/fixtures/board-import-unified-01d5/prospective-connect-review.sql | cut -d' ' -f1)" = c27fcc1358d36c210988e95dcf4175a0daaf25db107379d454dc15104661d6a1
+          test "$(sha256sum scripts/fixtures/board-import-unified-01d5/unified-creator.sql | cut -d' ' -f1)" = 227b440ae95ac643a97bcf2c555c520fc194c7780d91fe0d2703bde2b43bc3ee
+          test "$(sha256sum scripts/fixtures/board-import-unified-01d5/verify-unified.mjs | cut -d' ' -f1)" = 2f720a8bca037c63a4b0de92255c22db086625b35391f9ca3fc1a0f79c218dba
+          test "$(sha256sum scripts/fixtures/board-import-hierarchy-01d4c/candidate-01d4c-core-rebased.sql | cut -d' ' -f1)" = 32a6a6c0c7c964327c079cb66e6bcff1afd85b847953b481742835463ee4e306
+          # Exact reviewed candidates, no workflow or production source mutation.
+          test "$(sha256sum 'scripts/fixtures/board-import-unified-01d5/shared-typed-scope.sql' | cut -d' ' -f1)" = de15b8e2a99bc336712d9aa6b7d7a31e1dbdccc90855cf6b1bd07cae1ea8b7ad
+          test "$(sha256sum 'scripts/fixtures/board-import-unified-01d5/formula-connect-setup.sql' | cut -d' ' -f1)" = 217953dadfe2bd937d32ec7af0ddd9853ce9ae187ac6246664914179d16bd76f
+          test "$(sha256sum 'scripts/fixtures/board-import-unified-01d5/formula-recipe.mjs' | cut -d' ' -f1)" = 5edc4a8ccce779d665e87302fbaf44b4cfebb3f9331f5310155757d141f3ea4c
+          test "$(sha256sum 'scripts/fixtures/board-import-unified-01d5/native-formula-exact.mjs' | cut -d' ' -f1)" = 9a9158a464999ef1535002cb67ef4912c446fd737ac921c6c32fba27c54f2d75
+          test "$(sha256sum 'scripts/fixtures/board-import-unified-01d5/formula-recipe.test.mjs' | cut -d' ' -f1)" = 7e432cc77348716d5075039429b7b4e58ba1b12bfcdeca3f60911324c8532978
+          test "$(sha256sum 'scripts/fixtures/board-import-unified-01d5/doc-values.sql' | cut -d' ' -f1)" = 0e02a0bc86463e5967d189cf7f9b185b3e6cbe3e753365e76e91af09293350fc
+          test "$(sha256sum 'scripts/fixtures/board-import-unified-01d5/verify-doc-values.mjs' | cut -d' ' -f1)" = 69fba04ddb90446146b228104f85d6257cd9553e09a0f486d480ecf0ee07409b
+          test "$(sha256sum 'frontend/board/import/spreadsheet-doc-copy.ts' | cut -d' ' -f1)" = 53a7fe9015f60b6df586118c8214307b815f1b2d7ee5d74b622ffc570c40bb08
+          test "$(git hash-object 'scripts/fixtures/board-import-unified-01d5/verify-typed.mjs')" = 0fea9a9c2bab0d3c91d423cc22f753578392f455
+          node --check scripts/fixtures/board-import-unified-01d5/verify-typed.mjs
+          node --check scripts/fixtures/board-import-unified-01d5/verify-doc-values.mjs
+          node --test scripts/fixtures/board-import-unified-01d5/formula-recipe.test.mjs
+          node scripts/fixtures/board-import-row-core/prepare-script.mjs
+          node --check scripts/.board-import-row-core-generated.mjs
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          const manifest=JSON.parse(readFileSync('scripts/fixtures/board-match-position-01/forward-replay.json','utf8'));
+          assert.equal(Object.keys(manifest).length,66);
+          for(const [path,expected] of Object.entries(manifest)){
+            assert.match(path,/^(supabase\/migrations|sql\/(status-production-07|column-production-08)\/applied)\/[A-Za-z0-9_.-]+\.sql$/);
+            assert.equal(createHash('sha256').update(readFileSync(path)).digest('hex'),expected,path);
+          }
+          console.log('EXACT_FORWARD_SOURCE_PREFLIGHT_PASS sources=66');
+          NODE
+      - name: Install isolated signed-test dependency only
+        run: npm install --prefix "$BOARD_IMPORT_TEST_DEPS" --ignore-scripts --no-audit --no-fund pg@8.16.3
+      - name: Replay existing registered historical baseline in isolated local Supabase
+        env:
+          CP_TT_OT_CUMULATIVE_REPLAY: '1'
+          CP_TT_CRM_02A8_KEEP_STACK: '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID DATABASE_URL DB_URL API_URL SERVICE_ROLE_KEY ANON_KEY PUBLISHABLE_KEY
+          shopt -s nullglob
+          stacks=("$TMPDIR"/cp-tt-crm-02a8-*)
+          test "${#stacks[@]}" = 0
+          node scripts/run-stage-g-m45-migration-replay.mjs
+      - name: Replay pinned Board source, verify position and receipt core, then qualify signed hierarchy and unified creator
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID DATABASE_URL DB_URL API_URL SERVICE_ROLE_KEY ANON_KEY PUBLISHABLE_KEY
+          shopt -s nullglob
+          stacks=("$TMPDIR"/cp-tt-crm-02a8-*)
+          test "${#stacks[@]}" = 1
+          umask 077
+          npx --yes supabase@2.121.0 --workdir "${stacks[0]}" status -o json > "$RUNNER_TEMP/board-import-stack.json"
+          node scripts/.board-import-row-core-generated.mjs "$RUNNER_TEMP/board-import-stack.json"
+          node scripts/fixtures/board-import-hierarchy-01d4c/verify-hierarchy.mjs "$RUNNER_TEMP/board-import-stack.json"
+          node scripts/fixtures/board-import-unified-01d5/verify-unified.mjs "$RUNNER_TEMP/board-import-stack.json"
+          node --experimental-strip-types scripts/fixtures/board-import-unified-01d5/verify-typed.mjs "$RUNNER_TEMP/board-import-stack.json"
+      - name: Remove disposable stack and local credentials
+        if: always()
+        shell: bash
+        run: |
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID DATABASE_URL DB_URL API_URL SERVICE_ROLE_KEY ANON_KEY PUBLISHABLE_KEY
+          shopt -s nullglob
+          for stack in "$TMPDIR"/cp-tt-crm-02a8-*; do
+            npx --yes supabase@2.121.0 --workdir "$stack" stop --project-id cp-tt-crm-02a8-replay --no-backup || true
+          done
+          rm -f "$RUNNER_TEMP/board-import-stack.json" scripts/.board-import-row-core-generated.mjs

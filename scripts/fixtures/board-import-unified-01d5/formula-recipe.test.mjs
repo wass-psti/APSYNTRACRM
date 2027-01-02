@@ -1,0 +1,20 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {recipeForFormula} from './formula-recipe.mjs';
+import {parseFormula,evaluateFormula,storeFormula} from './native-formula-exact.mjs';
+const columns=[{position:0,name:'Quantity',type:'number'},{position:1,name:'Rate',type:'number'},{position:2,name:'Total',type:'formula'},{position:3,name:'When',type:'timeline'},{position:4,name:'Doc',type:'doc'},{position:5,name:'Derived',type:'formula'}];
+const ids=['cfd1f7f1-6d31-4695-9a0e-295ae3e46c11','cfd1f7f1-6d31-4695-9a0e-295ae3e46c12','cfd1f7f1-6d31-4695-9a0e-295ae3e46c13','cfd1f7f1-6d31-4695-9a0e-295ae3e46c14','cfd1f7f1-6d31-4695-9a0e-295ae3e46c15','cfd1f7f1-6d31-4695-9a0e-295ae3e46c16'];
+const bind=recipe=>recipe.segments.map(s=>s.literal??(s.record?'{record}':'{'+ids[s.position]+(s.suffix?'#'+s.suffix:'')+'}')).join('');
+test('native arithmetic exactly binds actual UUIDs and calculates without cached source values',()=>{
+ const {recipe}=recipeForFormula('{Quantity}*{Rate}',columns,2,'Item');
+ assert.deepEqual(recipe.segments,[{position:0},{literal:'*'},{position:1}]);
+ const formula=bind(recipe);assert.equal(formula,storeFormula('{Quantity}*{Rate}',columns.map(c=>({name:c.name,ref:ids[c.position]}))).formula);
+ assert.equal(evaluateFormula(parseFormula(formula),id=>({[ids[0]]:6,[ids[1]]:7})[id]),42);
+});
+test('actual native dependent formula references stable source position',()=>assert.deepEqual(recipeForFormula('{Total}+1',columns,5,'Item').recipe.segments,[{position:2},{literal:'+1'}]));
+test('primary record identity preserved',()=>assert.deepEqual(recipeForFormula('LEN({Item})',columns,2,'Item').recipe.segments,[{literal:'LEN('},{record:true},{literal:')'}]));
+test('timeline suffix native binding',()=>assert.deepEqual(recipeForFormula('DAYS({When#End},{When#Start})',columns,2,'Item').recipe.segments,[{literal:'DAYS('},{position:3,suffix:'end'},{literal:','},{position:3,suffix:'start'},{literal:')'}]));
+test('unknown label, self, special, malformed syntax rejected',()=>{for(const x of ['{Missing}+1','{Total}+1','{Doc}+1','{Quantity}+','{Quantity#Start}'])assert.throws(()=>recipeForFormula(x,columns,2,'Item'))});
+test('ambiguous names and reordered source positions rejected',()=>{const c=structuredClone(columns);c[1].name='Quantity';assert.throws(()=>recipeForFormula('1',c,2,'Item'));const z=structuredClone(columns);z[0].position=7;assert.throws(()=>recipeForFormula('1',z,2,'Item'))});
+test('literal quoted braces fail explicitly (no silent reference reinterpretation)',()=>assert.throws(()=>recipeForFormula('"literal {not a reference}"',columns,2,'Item'),/Literal braces/));
+test('valid constant formula retained without references',()=>assert.deepEqual(recipeForFormula('2+3*4',columns,2,'Item').recipe.segments,[{literal:'2+3*4'}]));
