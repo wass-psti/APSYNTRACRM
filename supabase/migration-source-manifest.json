@@ -4538,6 +4538,13 @@
       "sha256": "32a6a6c0c7c964327c079cb66e6bcff1afd85b847953b481742835463ee4e306"
     },
     {
+      "version": "20270102140059",
+      "name": "cp_board_import_formula_01d2",
+      "file": "20270102140059_cp_board_import_formula_01d2.sql",
+      "bytes": 5843,
+      "sha256": "f54bf196e1baa04f083fed2c06d4b92a6dea1173d99a42b15d8c498bb86c9c0d"
+    },
+    {
       "version": "20270102160000",
       "name": "cp_crm_favorites_01",
       "file": "20270102160000_cp_crm_favorites_01.sql",

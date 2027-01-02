@@ -2,11 +2,11 @@ import {verifyImportPeopleDirectory} from './import-native-identities.js?v=cp-bo
 import {executeHierarchyImport} from './monday-hierarchy-execution.js?v=cp-board-import-parity-01d4-hierarchy';
 import {parseImportFile} from './import-parse.js?v=cp-board-import-parity-01b-cp-board-import-xls-01';
 import {spreadsheetHeaderChoices,selectSpreadsheetHeader,suggestSpreadsheetTypes,
- reviewSpreadsheetBoard,createSpreadsheetBoard} from './spreadsheet-board.js?v=cp-board-import-parity-01b-cp-board-import-parity-01d2-cp-board-import-parity-01d4-hierarchy-cp-board-import-padded-identifiers-01';
+ reviewSpreadsheetBoard,createSpreadsheetBoard} from './spreadsheet-board.js?v=cp-board-import-parity-01b-cp-board-import-parity-01d2-cp-board-import-parity-01d4-hierarchy-cp-board-import-padded-identifiers-01-cp-board-import-native-formula-01';
 
 let wizardActive=false;
 
-export async function openSpreadsheetBoardWizard({api,auth,workspaceId,workspaceLabel,folderId=null,folderLabel='',onComplete}){
+export async function openSpreadsheetBoardWizard({api,auth,workspaceId,workspaceLabel,folderId=null,folderLabel='',onComplete,stagedFormulaReview=false,formulaCreationEnabled=false}){
  // Protect the entire entry path, including its asynchronous signed context check.
  if(wizardActive)return;
  wizardActive=true;
@@ -21,12 +21,12 @@ export async function openSpreadsheetBoardWizard({api,auth,workspaceId,workspace
   style.href=new URL('./import-parity.css?v=cp-board-import-parity-01d4-hierarchy',import.meta.url).href;
   document.head.append(style);
  }
- const {mountSpreadsheetBoardReact}=await import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-import-parity-01b-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-import-parity-01c-cp-board-import-parity-01d2-cp-board-column-types-16-cp-board-import-parity-01d4-hierarchy-cp-board-import-hierarchy-default-01-cp-board-update-feed-menu-17-cp-board-import-hierarchy-visibility-01-cp-board-import-xls-01-cp-board-import-padded-identifiers-01');
+ const {mountSpreadsheetBoardReact}=await import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-import-parity-01b-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-import-parity-01c-cp-board-import-parity-01d2-cp-board-column-types-16-cp-board-import-parity-01d4-hierarchy-cp-board-import-hierarchy-default-01-cp-board-update-feed-menu-17-cp-board-import-hierarchy-visibility-01-cp-board-import-xls-01-cp-board-import-padded-identifiers-01-cp-board-import-native-formula-01');
  overlay=document.createElement('div');overlay.className='aps-import-overlay';
  document.body.append(overlay);
  const close=()=>{try{dispose?.();}finally{overlay.remove();wizardActive=false;}};
   dispose=mountSpreadsheetBoardReact(overlay,{
-   workspaceId,workspaceLabel,folderLabel,
+   workspaceId,workspaceLabel,folderLabel,stagedFormulaReview,formulaCreationEnabled,
    hierarchyActorId:signed.id,hierarchyExtendedReferences:api.extendedRefsSupported===true,
    commitHierarchy:(plan,onProgress,signal)=>executeHierarchyImport({api,auth,plan,folderId,onProgress,signal,enabled:true}),
    parse:file=>parseImportFile(file,{rawRows:true,includeRowNumbers:true}),
@@ -39,8 +39,8 @@ export async function openSpreadsheetBoardWizard({api,auth,workspaceId,workspace
     if(auth.userId!==signed.id)throw Error('Signed People directory could not be verified.');
     return verifyImportPeopleDirectory(raw,{actorId:signed.id,workspaceId});
    },
-   review:data=>reviewSpreadsheetBoard({...data,extendedReferences:api.extendedRefsSupported===true}),
-   commit:(review,onProgress)=>createSpreadsheetBoard({api,auth,review,folderId,onProgress}),
+   review:data=>reviewSpreadsheetBoard({...data,stagedFormulaReview,extendedReferences:api.extendedRefsSupported===true}),
+   commit:(review,onProgress)=>createSpreadsheetBoard({api,auth,review,folderId,onProgress,formulaCreationEnabled}),
    onClose:close,onComplete:async result=>{close();await onComplete(result);}
   });
  }catch(error){overlay?.remove();wizardActive=false;throw error;}

@@ -4,6 +4,7 @@ on:
     paths:
       - '.github/workflows/board-import-hierarchy-01d4c.yml'
       - 'supabase/migrations/20270102044617_cp_board_import_hierarchy_receipts_01d4c.sql'
+      - 'supabase/migrations/20270102140059_cp_board_import_formula_01d2.sql'
       - 'supabase/migrations/20270102011712_cp_crm_repo_audit_board_validator_acl_01b.sql'
       - 'supabase/migrations/20270102012029_cp_board_import_identified_row_receipt_core_01d3.sql'
       - 'scripts/fixtures/board-import-row-core/**'
@@ -11,6 +12,8 @@ on:
       - 'scripts/fixtures/board-import-hierarchy-01d4c/**'
       - 'scripts/monday-hierarchy-genuine-signed-browser.mjs'
       - 'scripts/board-import-hierarchy-routing-browser.mjs'
+      - 'scripts/board-import-formula-positive-browser.mjs'
+      - 'frontend/tests/board-import-formula-review.test.mjs'
       - 'scripts/build-board-inline-react-host.mjs'
       - 'frontend/board/import/**'
       - 'frontend/board/inline/ui/**'
@@ -29,6 +32,7 @@ on:
     paths:
       - '.github/workflows/board-import-hierarchy-01d4c.yml'
       - 'supabase/migrations/20270102044617_cp_board_import_hierarchy_receipts_01d4c.sql'
+      - 'supabase/migrations/20270102140059_cp_board_import_formula_01d2.sql'
       - 'supabase/migrations/20270102011712_cp_crm_repo_audit_board_validator_acl_01b.sql'
       - 'supabase/migrations/20270102012029_cp_board_import_identified_row_receipt_core_01d3.sql'
       - 'scripts/fixtures/board-import-row-core/**'
@@ -36,6 +40,8 @@ on:
       - 'scripts/fixtures/board-import-hierarchy-01d4c/**'
       - 'scripts/monday-hierarchy-genuine-signed-browser.mjs'
       - 'scripts/board-import-hierarchy-routing-browser.mjs'
+      - 'scripts/board-import-formula-positive-browser.mjs'
+      - 'frontend/tests/board-import-formula-review.test.mjs'
       - 'scripts/build-board-inline-react-host.mjs'
       - 'frontend/board/import/**'
       - 'frontend/board/inline/ui/**'
@@ -141,7 +147,7 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           node scripts/build-board-inline-react-host.mjs
           git diff --exit-code -- frontend/board/inline/ui/generated/board-inline-react-host.js
-          node --test frontend/tests/fueltrans-lazy.test.mjs frontend/tests/board-import-new-spreadsheet.test.mjs frontend/tests/board-import-native-identities.test.mjs frontend/tests/monday-export-hierarchy.test.mjs frontend/tests/monday-hierarchy-review-model.test.mjs frontend/tests/monday-hierarchy-orchestration.test.mjs
+          node --test frontend/tests/board-import-formula-review.test.mjs frontend/tests/fueltrans-lazy.test.mjs frontend/tests/board-import-new-spreadsheet.test.mjs frontend/tests/board-import-native-identities.test.mjs frontend/tests/monday-export-hierarchy.test.mjs frontend/tests/monday-hierarchy-review-model.test.mjs frontend/tests/monday-hierarchy-orchestration.test.mjs
           node --check scripts/monday-hierarchy-genuine-signed-browser.mjs
       - name: Local product hierarchy routing acceptance
         shell: bash
@@ -159,6 +165,20 @@ jobs:
           test -n "$CHROME_BIN"
           test -s "$RUNNER_TEMP/board-import-stack.json"
           node scripts/monday-hierarchy-genuine-signed-browser.mjs "$RUNNER_TEMP/board-import-stack.json"
+      - name: Genuine signed native Formula import acceptance (disposable only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID DATABASE_URL DB_URL API_URL SERVICE_ROLE_KEY ANON_KEY PUBLISHABLE_KEY
+          export CHROME_BIN="$(command -v google-chrome)"
+          test -n "$CHROME_BIN"
+          test -s "$RUNNER_TEMP/board-import-stack.json"
+          umask 077
+          # The registered Formula source is outside the frozen replay. The positive test
+          # applies these exact bytes once, only after ordinary hierarchy acceptance.
+          test "$(sha256sum supabase/migrations/20270102140059_cp_board_import_formula_01d2.sql | cut -d' ' -f1)" = f54bf196e1baa04f083fed2c06d4b92a6dea1173d99a42b15d8c498bb86c9c0d
+          node --check scripts/board-import-formula-positive-browser.mjs
+          node scripts/board-import-formula-positive-browser.mjs "$RUNNER_TEMP/board-import-stack.json" "supabase/migrations/20270102140059_cp_board_import_formula_01d2.sql"
       - name: Remove disposable stack and local credentials
         if: always()
         shell: bash
