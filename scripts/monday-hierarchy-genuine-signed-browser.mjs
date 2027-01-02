@@ -109,7 +109,8 @@ try{
  const layout=async(page,theme)=>{const f=await page.locator('.spreadsheet-board-dialog').evaluate(d=>({width:d.clientWidth,scroll:d.scrollWidth,body:d.querySelector('.aps-import-body').clientWidth,bodyScroll:d.querySelector('.aps-import-body').scrollWidth,page:document.documentElement.scrollWidth,viewport:innerWidth,theme:getComputedStyle(d).getPropertyValue('--imp-bg').trim()}));assert.ok(f.scroll<=f.width+1&&f.bodyScroll<=f.body+1&&f.page<=f.viewport+1,JSON.stringify(f));assert.equal(f.theme,theme==='dark'?'#252936':'#fff');};
  async function review(page,theme,boardName){
   await page.locator('[data-spreadsheet-file]').setInputFiles(file);
-  await page.getByRole('button',{name:'Preserve Monday hierarchy'}).click();
+  const mode=page.getByRole('button',{name:'Preserve Monday hierarchy'});
+  await mode.waitFor();assert.equal(await mode.getAttribute('aria-pressed'),'true','Recognized Monday hierarchy opens automatically');
   assert.equal((await page.getByLabel('Hierarchy totals').locator('strong').allTextContents()).join(','),'2,3,1,1');
   assert.equal(await page.getByRole('button',{name:'Review column mappings'}).isDisabled(),true);
   const pending=page.getByLabel('Review Excel row 8');await pending.getByLabel('Review action').selectOption('retain');

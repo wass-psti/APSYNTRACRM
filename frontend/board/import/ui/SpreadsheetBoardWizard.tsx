@@ -1,7 +1,7 @@
 import React,{useMemo,useState,useRef,useEffect} from "react";
 import {Check,ChevronLeft,ChevronRight,FileUp,FileSpreadsheet,X} from "lucide-react";
 import {MondayHierarchyWizard} from "./MondayHierarchyWizard";
-import {detectMondayHierarchy} from "../monday-export-hierarchy.js";
+import {inspectMondayHierarchy} from "../monday-export-hierarchy.js";
 import {buildImportPeopleIndex,importPeopleCandidates} from "../import-native-identities.js";
 
 type Props={
@@ -22,6 +22,7 @@ const previewCell=(value:any)=>String(value??"").slice(0,150);
 
 export function SpreadsheetBoardWizard(props:Props){
  const [sourceFile,setSourceFile]=useState<File|null>(null),[hierarchyMode,setHierarchyMode]=useState(false),[hierarchyOpened,setHierarchyOpened]=useState(false);
+ const [flatOverride,setFlatOverride]=useState(false);
  const [file,setFile]=useState<any>(null),[sheetIndex,setSheetIndex]=useState(0);
  const [rowPage,setRowPage]=useState(0);
  const [header,setHeader]=useState(0),[item,setItem]=useState(0),[types,setTypes]=useState<string[]>([]);
@@ -46,8 +47,12 @@ export function SpreadsheetBoardWizard(props:Props){
  },[step]);
  useEffect(()=>{dialog.current?.focus();return()=>{(focusBefore.current as HTMLElement)?.focus?.();};},[]);
  const raw=file?.sheets[sheetIndex];
- const detectedHierarchy=useMemo(()=>!!props.hierarchyActorId&&raw&&!!detectMondayHierarchy(raw),[raw,props.hierarchyActorId]);
+ const hierarchyInfo=useMemo(()=>raw?inspectMondayHierarchy(raw):null,[raw]);
+ const detectedHierarchy=!!props.hierarchyActorId&&hierarchyInfo?.recognized===true;
  const activeHierarchy=step===2&&hierarchyMode&&detectedHierarchy&&!!sourceFile;
+ const flatBlocked=!!hierarchyInfo&&(hierarchyInfo.subitemRows.length>0||hierarchyInfo.recognized&&!detectedHierarchy);
+ const flatAllowed=!flatBlocked&&(!detectedHierarchy||flatOverride);
+ const hierarchyRows=hierarchyInfo?.subitemRows.slice(0,8).join(", ")||"";
  const choices=useMemo(()=>raw?props.headers(raw):[],[raw]);
  const validRows=useMemo(()=>new Set(choices.map(c=>c.row)),[choices]);
  const rawEntries=raw?.entries||[];
@@ -89,16 +94,21 @@ export function SpreadsheetBoardWizard(props:Props){
    setItem(primary);setTypes(props.suggest(selected,primary));
   }catch(e:any){setError(e.message||"Select a valid header row.");}
  };
+ const chooseHierarchyDefault=(source:any)=>{
+  const info=inspectMondayHierarchy(source),preserve=!!props.hierarchyActorId&&info?.recognized===true;
+  setHierarchyMode(preserve);setHierarchyOpened(preserve);setFlatOverride(false);
+  if(info)setError("");
+ };
  const selectSheet=(index:number)=>{
-  const source=file.sheets[index];setHierarchyMode(false);setHierarchyOpened(false);setSheetIndex(index);setRowPage(0);
-  pickHeader(source,props.headers(source)[0]?.row||0);
+  const source=file.sheets[index];setSheetIndex(index);setRowPage(0);
+  pickHeader(source,props.headers(source)[0]?.row||0);chooseHierarchyDefault(source);
  };
  const read=async(next:File)=>{
   if(busy||locked)return;
   setBusy(true);setError("");
   try{const parsed=await props.parse(next);const raw=parsed.sheets[0];const rows=props.headers(raw);
-   setFile(parsed);setSourceFile(next);setHierarchyMode(false);setHierarchyOpened(false);setSheetIndex(0);setRowPage(0);
-   pickHeader(raw,rows[0]?.row||0);
+   setFile(parsed);setSourceFile(next);setSheetIndex(0);setRowPage(0);
+   pickHeader(raw,rows[0]?.row||0);chooseHierarchyDefault(raw);
    setName(next.name.replace(/\.[^.]+$/,"").slice(0,120));
    setStep(2);
   }catch(e:any){setError(e.message||"File could not be read.");}
@@ -106,6 +116,7 @@ export function SpreadsheetBoardWizard(props:Props){
  };
  const next=()=>{
   try{
+   if(step>=2&&!flatAllowed)throw Error("Use Preserve Monday hierarchy or choose a corrected worksheet before continuing.");
    if(step===2){if(!sheet)throw Error("Select a valid header row.");setStep(3);return;}
    if(step===3){setStep(4);setError("");return;}
    if(step===4){if(hasPeople&&(!directory||invalidIdentities.length||pendingIdentities.length&&approvedPeople!==identityKey))throw Error("Resolve and approve the People identities before reviewing.");const peopleMappings=new Map(pendingIdentities.map(x=>[x.token,x.person!.id]));const verified=props.review({sheet,types,name,description,workspaceId:props.workspaceId,formulaConfirmed:formula,dateModes,peopleDirectory:directory,peopleMappings,dropdownLimits,peopleLimits});setReview(verified);setStep(5);setError("");}
@@ -134,16 +145,20 @@ export function SpreadsheetBoardWizard(props:Props){
    <FileUp size={34}/><input data-spreadsheet-file ref={ref} hidden type="file" accept=".csv,.xlsx" onChange={e=>e.target.files?.[0]&&void read(e.target.files[0])}/>
    <button className="primary" disabled={busy} onClick={()=>ref.current?.click()}>{busy?"Reading file…":"Browse"}</button>
    <h2>or drag and drop your spreadsheet</h2><p>CSV and XLSX · Up to 8 MB · Up to 8,000 data rows · 30 destination columns</p></div></div>}
+  {step===2&&<section className="aps-import-config"><label>Worksheet<select value={sheetIndex} disabled={busy||locked} onChange={e=>selectSheet(Number(e.target.value))}>{file.sheets.map((x:any,i:number)=><option value={i} key={i}>{x.name}</option>)}</select></label></section>}
   {step===2&&detectedHierarchy&&<div className="mh-mode" aria-label="Import mode">
-   <button className="secondary" type="button" aria-pressed={!activeHierarchy} disabled={busy||locked} onClick={()=>setHierarchyMode(false)}>Flat spreadsheet</button>
-   <button className="secondary" type="button" aria-pressed={activeHierarchy} disabled={busy||locked} onClick={()=>{setHierarchyMode(true);setHierarchyOpened(true);}}>Preserve Monday hierarchy</button>
+   <button className="secondary" type="button" aria-pressed={!activeHierarchy} disabled={busy||locked} onClick={()=>{setHierarchyMode(false);setFlatOverride(false);setError("");}}>Flat spreadsheet</button>
+   <button className="secondary" type="button" aria-pressed={activeHierarchy} disabled={busy||locked} onClick={()=>{setHierarchyMode(true);setHierarchyOpened(true);setFlatOverride(false);setError("");}}>Preserve Monday hierarchy</button>
   </div>}
-  {step===2&&detectedHierarchy&&hierarchyOpened&&sourceFile&&<div hidden={!activeHierarchy} inert={!activeHierarchy}><MondayHierarchyWizard raw={raw} source={sourceFile!} workspaceId={props.workspaceId} actorId={props.hierarchyActorId!}
+  {step===2&&hierarchyInfo&&!activeHierarchy&&<section className="aps-import-config" aria-label="Hierarchy import guidance">
+   {flatBlocked?<p role="alert">{detectedHierarchy?"This worksheet contains subitem rows that cannot be imported as ordinary item names. Choose Preserve Monday hierarchy to retain the original groups and subitems.":"This worksheet appears to contain a Monday hierarchy, but its complete export headers or hierarchy review are unavailable. Choose another worksheet or upload a complete Monday export with the original Board, group, Name/Subitems and Item ID headers."}{hierarchyRows?" Review physical rows "+hierarchyRows+".":""} No rows have been imported.</p>:<><p role="status">Flat mode does not preserve Monday groups or subitems. It uses your selected header and treats each populated row as one item. Use Preserve Monday hierarchy to retain the original structure.</p><label><input type="checkbox" checked={flatOverride} onChange={e=>setFlatOverride(e.target.checked)}/> I have reviewed this worksheet and want to import it as flat items.</label></>}
+  </section>}
+  {step===2&&detectedHierarchy&&hierarchyOpened&&sourceFile&&<div hidden={!activeHierarchy} inert={!activeHierarchy}><MondayHierarchyWizard key={sheetIndex} raw={raw} source={sourceFile!} workspaceId={props.workspaceId} actorId={props.hierarchyActorId!}
    extendedReferences={props.hierarchyExtendedReferences===true} loadPeople={props.loadPeople} commitHierarchy={props.commitHierarchy}
    onBusy={setBusy} onLocked={setLocked} onComplete={props.onComplete}/></div>}
   {step===2&&<section className="aps-import-config" hidden={activeHierarchy} inert={activeHierarchy}>
    <h2>Select the header row</h2><p>Choose the numbered row containing your column names.</p>
-   <label>Worksheet<select value={sheetIndex} onChange={e=>selectSheet(Number(e.target.value))}>{file.sheets.map((x:any,i:number)=><option value={i} key={i}>{x.name}</option>)}</select></label>
+
    <label>Jump to header row<select value={header} disabled={!choices.length} onChange={e=>{const row=Number(e.target.value);setRowPage(Math.floor(rawEntries.findIndex((entry:any)=>entry.number===row)/20));pickHeader(raw,row);}}>{!choices.length&&<option value={0}>No valid headers</option>}{choices.map(c=><option value={c.row} key={c.row}>Row {c.row}: {c.headers.join(" · ").slice(0,240)}</option>)}</select></label>
    <div className="spreadsheet-table-wrap spreadsheet-grid" tabIndex={0} aria-label="Spreadsheet header preview"><table><thead><tr><th scope="col">Row</th>{Array.from({length:previewColumns},(_,i)=><th scope="col" key={i}>{columnLetter(i)}</th>)}</tr></thead><tbody>{visibleEntries.map((entry:any)=><tr key={entry.number} data-selected={entry.number===header}><th scope="row"><button type="button" className="spreadsheet-grid-pick" aria-label={"Select header row "+entry.number} aria-pressed={entry.number===header} disabled={!validRows.has(entry.number)} onClick={()=>pickHeader(raw,entry.number)}>{entry.number}{entry.number===header&&<Check size={14} aria-hidden="true"/>}</button></th>{Array.from({length:previewColumns},(_,i)=><td key={i}>{previewCell(entry.values[i])}</td>)}</tr>)}</tbody></table></div>
    {rawEntries.length>20&&<div className="spreadsheet-grid-pages"><button className="secondary" disabled={!rowPage} onClick={()=>setRowPage(rowPage-1)}>Previous rows</button><span>{rowPage*20+1}–{Math.min((rowPage+1)*20,rawEntries.length)} of {rawEntries.length}</span><button className="secondary" disabled={(rowPage+1)*20>=rawEntries.length} onClick={()=>setRowPage(rowPage+1)}>Next rows</button></div>}
@@ -184,8 +199,9 @@ export function SpreadsheetBoardWizard(props:Props){
   </main>
   <footer className="aps-import-footer">
    <button type="button" className="secondary" disabled={busy} onClick={props.onClose}>{locked?"Close":"Cancel"}</button>
+   {step===2&&activeHierarchy&&!locked&&<button className="secondary" disabled={busy} onClick={()=>{setStep(1);setError("");}}>Choose another file</button>}
    {step>1&&!locked&&!activeHierarchy&&<button className="secondary" disabled={busy} onClick={()=>{setStep(step-1);setError("");}}><ChevronLeft size={16}/> Back</button>}
-   {step>1&&step<5&&!activeHierarchy&&<button className="primary" disabled={busy||(step===2&&!sheet)} onClick={next}>Next <ChevronRight size={16}/></button>}
+   {step>1&&step<5&&!activeHierarchy&&<button className="primary" disabled={busy||!flatAllowed||(step===2&&!sheet)} onClick={next}>Next <ChevronRight size={16}/></button>}
    {step===5&&<button className="primary" disabled={busy} onClick={()=>void commit()}>{busy?"Importing…":locked?"Resume import":"Create Board"}</button>}
   </footer>
  </div>;

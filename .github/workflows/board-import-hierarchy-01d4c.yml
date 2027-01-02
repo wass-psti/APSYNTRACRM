@@ -10,6 +10,7 @@ on:
       - 'scripts/fixtures/board-import-row-core-notifications21/**'
       - 'scripts/fixtures/board-import-hierarchy-01d4c/**'
       - 'scripts/monday-hierarchy-genuine-signed-browser.mjs'
+      - 'scripts/board-import-hierarchy-routing-browser.mjs'
       - 'scripts/build-board-inline-react-host.mjs'
       - 'frontend/board/import/**'
       - 'frontend/board/inline/ui/**'
@@ -34,6 +35,7 @@ on:
       - 'scripts/fixtures/board-import-row-core-notifications21/**'
       - 'scripts/fixtures/board-import-hierarchy-01d4c/**'
       - 'scripts/monday-hierarchy-genuine-signed-browser.mjs'
+      - 'scripts/board-import-hierarchy-routing-browser.mjs'
       - 'scripts/build-board-inline-react-host.mjs'
       - 'frontend/board/import/**'
       - 'frontend/board/inline/ui/**'
@@ -141,6 +143,13 @@ jobs:
           git diff --exit-code -- frontend/board/inline/ui/generated/board-inline-react-host.js
           node --test frontend/tests/fueltrans-lazy.test.mjs frontend/tests/board-import-new-spreadsheet.test.mjs frontend/tests/board-import-native-identities.test.mjs frontend/tests/monday-export-hierarchy.test.mjs frontend/tests/monday-hierarchy-review-model.test.mjs frontend/tests/monday-hierarchy-orchestration.test.mjs
           node --check scripts/monday-hierarchy-genuine-signed-browser.mjs
+      - name: Local product hierarchy routing acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CHROME_BIN="$(command -v google-chrome)"
+          test -n "$CHROME_BIN"
+          node scripts/board-import-hierarchy-routing-browser.mjs
       - name: Genuine signed product wizard hierarchy and flat import acceptance
         shell: bash
         run: |

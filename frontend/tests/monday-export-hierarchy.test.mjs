@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classifyMondayHierarchy as classify,detectMondayHierarchy as detect} from '../board/import/monday-export-hierarchy.js';
+import {classifyMondayHierarchy as classify,detectMondayHierarchy as detect,inspectMondayHierarchy as inspect} from '../board/import/monday-export-hierarchy.js';
 const header=['Name','Subitems','Owner','Files','Expiry Date','Item ID (auto generated)'];
 const subHeader=['Subitems','Name','Owner','Status','Date','Item ID (auto generated)'];
 const make=(rows)=>({worksheet:'Sheet',entries:rows.map(([number,...values])=>({number,values})),formulaWarnings:[]});
@@ -83,4 +83,20 @@ test('only explicit reasoned exclusion of a nonstructural unresolved row unlocks
  assert.throws(()=>reviewMondayHierarchy(raw,{excludeUnknownRows:[{row:12,reason:'wrong row'}]}),/explicit reason/);
  const dup=base();dup[10]=[12,'Other','','','','','125'];
  assert.throws(()=>reviewMondayHierarchy(make(dup),{excludeUnknownRows:[{row:12,reason:'attempt to waive duplicate'}]}),/explicit reason/);
+});
+
+test('recognized export routes to hierarchy with physical subitem rows, never flat by default',()=>{
+ const sheet=make([[1,'Synthetic board'],[2,'Synthetic group'],[3,...header],
+  [31,'Synthetic parent','Synthetic child','','','','101'],[32,...subHeader],[33,'','Synthetic child','','','','102']]);
+ assert.deepEqual(inspect(sheet),{recognized:true,headerRow:3,subitemRows:[32,33]});
+ const reviewed=classify(sheet);assert.equal(reviewed.canProceed,true);assert.equal(reviewed.counts.parents,1);assert.equal(reviewed.counts.subitems,1);
+ assert.deepEqual(reviewed.children.map(x=>[x.row,x.parentSourceId]),[[33,'101']]);
+});
+test('incomplete Name/Subitems export gives repair guidance without inventing hierarchy',()=>{
+ const sheet=make([[30,...header],[31,'Parent','Child','','','','101'],[32,...subHeader],[33,'','Child','','','','102']]);
+ assert.equal(detect(sheet),null);
+ assert.deepEqual(inspect(sheet),{recognized:false,headerRow:30,subitemRows:[32,33]});
+ assert.equal(inspect(make([[1,'Name','Subitems'],[2,'Ordinary item','Literal text'],[3,'','An ordinary value']])),null);
+ assert.deepEqual(inspect(make([[1,'Name','Subitems'],[2,'Parent','Child'],[3,'Subitems','Name'],[4,'','Child']])),{recognized:false,headerRow:1,subitemRows:[3,4]});
+ assert.equal(inspect(make([[1,'Name','Status'],[2,'Ordinary item','Ready']])),null);
 });

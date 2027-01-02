@@ -1,0 +1,71 @@
+name: CP-BOARD-IMPORT hierarchy routing local product diagnostic
+on:
+  push:
+    branches: [kelly/board-import-hierarchy-routing-diagnostic]
+    paths:
+      - '.github/workflows/board-import-hierarchy-routing-diagnostic.yml'
+permissions:
+  contents: read
+jobs:
+  local-product-routing:
+    if: github.repository == 'wass-psti/APSYNTRACRM' && github.ref_name == 'kelly/board-import-hierarchy-routing-diagnostic'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify exact reviewed parent, paths and source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 9e3ba3b78600ea4907bb394570c9f45e649ba0aa
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          diff -u <(printf '%s\n' '.github/workflows/board-import-hierarchy-01d4c.yml' '.github/workflows/board-import-hierarchy-routing-diagnostic.yml' 'frontend/app.js' 'frontend/board/import/import-ui.js' 'frontend/board/import/monday-export-hierarchy.js' 'frontend/board/import/spreadsheet-board-ui.js' 'frontend/board/import/ui/SpreadsheetBoardWizard.tsx' 'frontend/tests/fueltrans-lazy.test.mjs' 'frontend/tests/monday-export-hierarchy.test.mjs' 'index.html' 'scripts/board-import-hierarchy-routing-browser.mjs' 'scripts/monday-hierarchy-genuine-signed-browser.mjs' | LC_ALL=C sort) <(git diff --name-only HEAD^ HEAD | LC_ALL=C sort)
+          test "$(git hash-object 'frontend/board/import/monday-export-hierarchy.js')" = d28c41448e55976a4278efbe27eda61d2072cff7
+          test "$(git hash-object 'frontend/board/import/ui/SpreadsheetBoardWizard.tsx')" = 8d9b1fc71cfed2a9985ffa8482a004e5dbd2e870
+          test "$(git hash-object 'frontend/tests/monday-export-hierarchy.test.mjs')" = 9b2fdce250cd931b41d63614be5768cd1ef91767
+          test "$(git hash-object 'scripts/monday-hierarchy-genuine-signed-browser.mjs')" = b80ff4a2f28fcf902f653fdf8ba37b526c26532c
+          test "$(git hash-object 'scripts/board-import-hierarchy-routing-browser.mjs')" = 506dd7ba2b75c50eeae0c3409a9c634d0fd7e3bb
+          test "$(git hash-object 'frontend/app.js')" = a3d0d330691b8c8b43da51b516d35fc66d3448e2
+          test "$(git hash-object 'frontend/board/import/spreadsheet-board-ui.js')" = a443833643f3f2b85793ec7f8cf5044cb1ed7908
+          test "$(git hash-object 'frontend/board/import/import-ui.js')" = fb046525f5903b02a4092a72f962f05de758e000
+          test "$(git hash-object 'frontend/tests/fueltrans-lazy.test.mjs')" = 9d9f1e25a2cabe2908e2f88fd8a00b241cd465b8
+          test "$(git hash-object 'index.html')" = 3660da05cb858fb7097ca47f9730880d91e1ad23
+          test "$(git hash-object '.github/workflows/board-import-hierarchy-01d4c.yml')" = 5003aeaba631719b5150942c476f39446a1958a8
+      - name: Build exact generated Board host and run routing tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --test frontend/tests/monday-export-hierarchy.test.mjs frontend/tests/board-import-new-spreadsheet.test.mjs frontend/tests/board-import-native-identities.test.mjs frontend/tests/monday-hierarchy-review-model.test.mjs frontend/tests/monday-hierarchy-orchestration.test.mjs frontend/tests/fueltrans-lazy.test.mjs
+          node --check scripts/monday-hierarchy-genuine-signed-browser.mjs
+          node scripts/build-board-inline-react-host.mjs
+          sha256sum frontend/board/inline/ui/generated/board-inline-react-host.js
+          git hash-object frontend/board/inline/ui/generated/board-inline-react-host.js
+      - name: Synthetic local actual-product entry on desktop and mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CHROME_BIN="$(command -v google-chrome)"
+          test -n "$CHROME_BIN"
+          node scripts/board-import-hierarchy-routing-browser.mjs
+      - name: Record generated asset fingerprint
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/hierarchy-routing-generated"
+          cp frontend/board/inline/ui/generated/board-inline-react-host.js "$RUNNER_TEMP/hierarchy-routing-generated/"
+          cd "$RUNNER_TEMP/hierarchy-routing-generated"
+          sha256sum board-inline-react-host.js > SHA256SUMS
+          wc -c board-inline-react-host.js
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: hierarchy-routing-generated-host
+          path: ${{ runner.temp }}/hierarchy-routing-generated/
+          if-no-files-found: error
+          retention-days: 7
