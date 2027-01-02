@@ -1,5 +1,5 @@
 // Positive Formula acceptance only. Run against the existing disposable signed Board stack.
-// Usage: node scripts/board-import-formula-positive-browser.mjs <local-stack.json> <exact-01d2-sql>
+// Usage: node scripts/board-import-formula-positive-browser.mjs <local-stack.json> <registered-01d2-sql>
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {randomUUID,randomBytes,createHash} from 'node:crypto';
@@ -19,8 +19,10 @@ assert.equal(base.origin,'http://127.0.0.1:54321');
 assert.equal(dburl.hostname,'127.0.0.1');assert.equal(dburl.port,'55432');
 const anon=status.ANON_KEY,service=status.SERVICE_ROLE_KEY;
 assert.ok(anon&&service);
+assert.equal(resolve(migrationFile),resolve(import.meta.dirname,'../supabase/migrations/20270102140059_cp_board_import_formula_01d2.sql'),'Use the exact registered Formula migration.');
 const sql=await readFile(migrationFile,'utf8');
-assert.equal(createHash('sha256').update(sql).digest('hex'),'f54bf196e1baa04f083fed2c06d4b92a6dea1173d99a42b15d8c498bb86c9c0d','Use the exact historical, reviewed 01D.2 candidate.');
+assert.equal(Buffer.byteLength(sql),5843);
+assert.equal(createHash('sha256').update(sql).digest('hex'),'f54bf196e1baa04f083fed2c06d4b92a6dea1173d99a42b15d8c498bb86c9c0d','Use the exact installed and reviewed 01D.2 migration.');
 const {Client}=createRequire(resolve(process.env.BOARD_IMPORT_TEST_DEPS,'package.json'))('pg');
 const db=new Client({connectionString:dburl.toString()});
 const request=async(path,{token=anon,key=anon,body}={})=>{
@@ -88,7 +90,7 @@ let browser,connected=false;
 try{
  await db.connect();connected=true;
  const exists=await db.query("select to_regprocedure('public.wm_spreadsheet_formula_board_create_once(uuid,uuid,uuid,text,text,text,jsonb,text,jsonb)') is not null as present");
- assert.equal(exists.rows[0].present,false,'The reviewed candidate must not already be applied in this disposable test.');
+ assert.equal(exists.rows[0].present,false,'The registered Formula migration must not already be applied in this disposable test.');
  await db.query(sql);
  const installed=await db.query("select to_regprocedure('public.wm_spreadsheet_formula_board_create_once(uuid,uuid,uuid,text,text,text,jsonb,text,jsonb)') is not null as present");
  assert.equal(installed.rows[0].present,true);

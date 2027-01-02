@@ -4,6 +4,7 @@ on:
     paths:
       - '.github/workflows/board-import-hierarchy-01d4c.yml'
       - 'supabase/migrations/20270102044617_cp_board_import_hierarchy_receipts_01d4c.sql'
+      - 'supabase/migrations/20270102140059_cp_board_import_formula_01d2.sql'
       - 'supabase/migrations/20270102011712_cp_crm_repo_audit_board_validator_acl_01b.sql'
       - 'supabase/migrations/20270102012029_cp_board_import_identified_row_receipt_core_01d3.sql'
       - 'scripts/fixtures/board-import-row-core/**'
@@ -31,6 +32,7 @@ on:
     paths:
       - '.github/workflows/board-import-hierarchy-01d4c.yml'
       - 'supabase/migrations/20270102044617_cp_board_import_hierarchy_receipts_01d4c.sql'
+      - 'supabase/migrations/20270102140059_cp_board_import_formula_01d2.sql'
       - 'supabase/migrations/20270102011712_cp_crm_repo_audit_board_validator_acl_01b.sql'
       - 'supabase/migrations/20270102012029_cp_board_import_identified_row_receipt_core_01d3.sql'
       - 'scripts/fixtures/board-import-row-core/**'
@@ -172,12 +174,11 @@ jobs:
           test -n "$CHROME_BIN"
           test -s "$RUNNER_TEMP/board-import-stack.json"
           umask 077
-          # Historical reviewed Formula SQL is test input only, never registered with production migrations.
-          git fetch --no-tags --depth=1 https://github.com/wass-psti/APSYNTRACRM.git cd922ba8b4d666463ab06e4a4d2de81f312dab7d
-          git show cd922ba8b4d666463ab06e4a4d2de81f312dab7d:supabase/migrations/20270102065358_cp_board_import_formula_01d2.sql > "$RUNNER_TEMP/formula-01d2.sql"
-          test "$(sha256sum "$RUNNER_TEMP/formula-01d2.sql" | cut -d' ' -f1)" = f54bf196e1baa04f083fed2c06d4b92a6dea1173d99a42b15d8c498bb86c9c0d
+          # The registered Formula source is outside the frozen replay. The positive test
+          # applies these exact bytes once, only after ordinary hierarchy acceptance.
+          test "$(sha256sum supabase/migrations/20270102140059_cp_board_import_formula_01d2.sql | cut -d' ' -f1)" = f54bf196e1baa04f083fed2c06d4b92a6dea1173d99a42b15d8c498bb86c9c0d
           node --check scripts/board-import-formula-positive-browser.mjs
-          node scripts/board-import-formula-positive-browser.mjs "$RUNNER_TEMP/board-import-stack.json" "$RUNNER_TEMP/formula-01d2.sql"
+          node scripts/board-import-formula-positive-browser.mjs "$RUNNER_TEMP/board-import-stack.json" "supabase/migrations/20270102140059_cp_board_import_formula_01d2.sql"
       - name: Remove disposable stack and local credentials
         if: always()
         shell: bash
@@ -187,6 +188,6 @@ jobs:
           for stack in "$TMPDIR"/cp-tt-crm-02a8-*; do
             npx --yes supabase@2.121.0 --workdir "$stack" stop --project-id cp-tt-crm-02a8-replay --no-backup || true
           done
-          rm -f "$RUNNER_TEMP/board-import-stack.json" "$RUNNER_TEMP/formula-01d2.sql" scripts/.board-import-row-core-generated.mjs
+          rm -f "$RUNNER_TEMP/board-import-stack.json" scripts/.board-import-row-core-generated.mjs
           for n in 1 2 3 4 5 6; do rm -f "$RUNNER_TEMP/row-core-notifications21-sources/$n.sql"; done
           rmdir "$RUNNER_TEMP/row-core-notifications21-sources" 2>/dev/null || true
