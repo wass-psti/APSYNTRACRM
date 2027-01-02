@@ -18,6 +18,7 @@ DECLARE
  teams text:='https://default-test.environment.api.powerplatform.com/powerautomate/automations/direct/cu/20/workflows/0123456789abcdef0123456789abcdef/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=synthetic_fixture_token';
  r jsonb; result jsonb; challenge text; token text; qid uuid; lease uuid; rev bigint; sid uuid; oldgen uuid;
 BEGIN
+ PERFORM set_config('fixture.workspace',w::text,false); PERFORM set_config('fixture.board',board::text,false);
  PERFORM set_config('fixture.actor',a::text,false); PERFORM set_config('fixture.session','00000000-0000-4000-8000-000000000021',false);
  r:=public.apsyntra_own_board_channels_v1(w);
  IF r#>>'{providers,slack,status}'<>'disconnected' OR r#>'{providers,teams,events}' IS DISTINCT FROM off OR r->>'deliveryReady'<>'false' THEN RAISE EXCEPTION 'Bad default'; END IF;
