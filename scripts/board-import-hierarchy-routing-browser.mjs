@@ -87,7 +87,9 @@ try{
    await preserve.click();assert.equal(await totals(),'1,1,1,0');
    await worksheet.selectOption('1');
    await page.getByRole('heading',{name:'Select the header row'}).waitFor();
-   assert.equal(await preserve.count(),0);
+   assert.equal(await preserve.isVisible(),true);
+   await preserve.click();assert.match(await page.locator('.aps-import-error').innerText(),/complete Monday export structure/);
+   assert.equal(await preserve.getAttribute('aria-pressed'),'false');
    assert.equal(await page.getByRole('button',{name:'Next',exact:true}).isEnabled(),true);
    await page.getByRole('button',{name:'Next',exact:true}).click();
    await page.getByRole('button',{name:'Next',exact:true}).click();
@@ -96,7 +98,9 @@ try{
    await page.getByRole('button',{name:'Back',exact:true}).click();
    await worksheet.selectOption('2');
    await guidance.getByRole('alert').waitFor();assert.match(await guidance.innerText(),/complete Monday export/);assert.match(await guidance.innerText(),/physical rows 32, 33/);
-   assert.equal(await preserve.count(),0);
+   assert.equal(await preserve.isVisible(),true);
+   await preserve.click();assert.match(await page.locator('.aps-import-error').innerText(),/complete Monday export structure/);
+   assert.equal(await preserve.getAttribute('aria-pressed'),'false');
    assert.equal(await page.getByRole('button',{name:'Next',exact:true}).isDisabled(),true);
    await worksheet.selectOption('0');await preserve.waitFor();assert.equal(await preserve.getAttribute('aria-pressed'),'true');
    assert.equal(await totals(),'1,1,1,0');
