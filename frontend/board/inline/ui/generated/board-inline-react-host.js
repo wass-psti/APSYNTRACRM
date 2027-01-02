@@ -38709,7 +38709,7 @@ function lE(e) {
 							}, t))
 						})] })
 					}),
-					V === 2 && ve && /* @__PURE__ */ (0, q.jsxs)("div", {
+					V === 2 && /* @__PURE__ */ (0, q.jsxs)("div", {
 						className: "mh-mode",
 						"aria-label": "Import mode",
 						children: [/* @__PURE__ */ (0, q.jsx)("button", {
@@ -38727,7 +38727,7 @@ function lE(e) {
 							"aria-pressed": ye,
 							disabled: H || se,
 							onClick: () => {
-								i(!0), o(!0), c(!1), ie("");
+								ve ? (i(!0), o(!0), c(!1), ie("")) : ie(e.hierarchyActorId ? "This worksheet does not contain the complete Monday export structure. Choose a worksheet or upload an export with the original Board, group, Name/Subitems and Item ID headers." : "Hierarchy review is unavailable in this import context.");
 							},
 							children: "Preserve Monday hierarchy"
 						})]
