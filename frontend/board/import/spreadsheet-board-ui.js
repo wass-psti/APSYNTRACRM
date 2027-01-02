@@ -1,7 +1,8 @@
 import {verifyImportPeopleDirectory} from './import-native-identities.js?v=cp-board-import-parity-01d2';
+import {executeHierarchyImport} from './monday-hierarchy-execution.js?v=cp-board-import-parity-01d4-hierarchy';
 import {parseImportFile} from './import-parse.js?v=cp-board-import-parity-01b';
 import {spreadsheetHeaderChoices,selectSpreadsheetHeader,suggestSpreadsheetTypes,
- reviewSpreadsheetBoard,createSpreadsheetBoard} from './spreadsheet-board.js?v=cp-board-import-parity-01b-cp-board-import-parity-01d2';
+ reviewSpreadsheetBoard,createSpreadsheetBoard} from './spreadsheet-board.js?v=cp-board-import-parity-01b-cp-board-import-parity-01d2-cp-board-import-parity-01d4-hierarchy';
 
 let wizardActive=false;
 
@@ -17,15 +18,17 @@ export async function openSpreadsheetBoardWizard({api,auth,workspaceId,workspace
  const styleId='aps-spreadsheet-board-style';
  if(!document.getElementById(styleId)){
   const style=document.createElement('link');style.id=styleId;style.rel='stylesheet';
-  style.href=new URL('./import-parity.css?v=cp-board-import-parity-01c-cp-board-import-parity-01d2',import.meta.url).href;
+  style.href=new URL('./import-parity.css?v=cp-board-import-parity-01d4-hierarchy',import.meta.url).href;
   document.head.append(style);
  }
- const {mountSpreadsheetBoardReact}=await import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-import-parity-01b-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-import-parity-01c-cp-board-import-parity-01d2-cp-board-column-types-16');
+ const {mountSpreadsheetBoardReact}=await import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-import-parity-01b-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-import-parity-01c-cp-board-import-parity-01d2-cp-board-column-types-16-cp-board-import-parity-01d4-hierarchy');
  overlay=document.createElement('div');overlay.className='aps-import-overlay';
  document.body.append(overlay);
  const close=()=>{try{dispose?.();}finally{overlay.remove();wizardActive=false;}};
   dispose=mountSpreadsheetBoardReact(overlay,{
    workspaceId,workspaceLabel,folderLabel,
+   hierarchyActorId:signed.id,hierarchyExtendedReferences:api.extendedRefsSupported===true,
+   commitHierarchy:(plan,onProgress,signal)=>executeHierarchyImport({api,auth,plan,folderId,onProgress,signal,enabled:true}),
    parse:file=>parseImportFile(file,{rawRows:true,includeRowNumbers:true}),
    headers:spreadsheetHeaderChoices,selectHeader:selectSpreadsheetHeader,suggest:suggestSpreadsheetTypes,
    loadPeople:async()=>{
