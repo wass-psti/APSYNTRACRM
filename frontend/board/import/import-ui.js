@@ -49,7 +49,7 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
  overlay.className='aps-import-overlay';
  overlay.setAttribute('role','presentation');
  const previousFocus=document.activeElement;
- const [{mountBoardImportReact}]=await Promise.all([import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-10d-pdf-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-import-parity-01c-cp-board-import-parity-01d1-cp-board-column-types-16-cp-board-import-parity-01d2-cp-board-import-parity-01d4-hierarchy-cp-board-import-hierarchy-default-01-cp-board-update-feed-menu-17-cp-board-import-hierarchy-visibility-01-cp-board-import-xls-01-cp-board-import-padded-identifiers-01-cp-board-import-native-formula-01'),loadImportStyle()]);
+ const [{mountBoardImportReact}]=await Promise.all([import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-10d-pdf-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-import-parity-01c-cp-board-import-parity-01d1-cp-board-column-types-16-cp-board-import-parity-01d2-cp-board-import-parity-01d4-hierarchy-cp-board-import-hierarchy-default-01-cp-board-update-feed-menu-17-cp-board-import-hierarchy-visibility-01-cp-board-import-xls-01-cp-board-import-padded-identifiers-01-cp-board-import-native-formula-01-cp-board-import-native-doc-01'),loadImportStyle()]);
  const chrome=mountBoardImportReact(overlay);
  const close=()=>{
   if(state.busy)return;

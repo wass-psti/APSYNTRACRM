@@ -81,3 +81,6 @@ export function mountBoardDocReact(container:HTMLElement,props:DocViewerProps){
  flushSync(()=>root.render(<BoardDocViewer {...props}/>));
  return ()=>root.unmount();
 }
+
+// Share the existing native editor's pure document review with the importer.
+export {reviewAuthorSuppliedDoc} from '../../import/spreadsheet-doc-review.ts';

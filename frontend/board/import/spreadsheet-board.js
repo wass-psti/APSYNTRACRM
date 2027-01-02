@@ -1,5 +1,6 @@
 /** New-board spreadsheet preparation is read-only until explicit commit. */
 import {createImportFormulaManifest,bindImportFormulas} from './import-formula-review.js';
+import {reviewSpreadsheetDocs,persistSpreadsheetDocs,verifySpreadsheetDocPointers} from './spreadsheet-doc-import.js';
 import {validateImportSheet} from './import-parse.js';
 import {buildImportPlan,inferImportType,hasPaddedIntegerText,valueAsType,MAX_IMPORT_DESTINATION_COLUMNS} from './import-core.js?v=cp-board-import-parity-01d2-cp-board-import-padded-identifiers-01';
 import {executeBoardImportBatched} from './import-batches.js?v=cp-board-import-parity-01d2';
@@ -84,7 +85,7 @@ export function suggestSpreadsheetTypes(sheet,itemIndex){
 function mappingsFor(sheet,types,columns){
  return sheet.headers.map((source,i)=>{
   if(types[i]==='item')return {source,action:'item',type:'text'};
-  if(types[i]==='skip'||types[i]==='formula')return {source,action:'skip',type:'text'};
+  if(types[i]==='skip'||types[i]==='formula'||types[i]==='doc')return {source,action:'skip',type:'text'};
   const c=columns.find(x=>x.name===source&&x.data_type===types[i]);
   if(!c)fail('A reviewed spreadsheet column is missing from the Board.');
   return {source,action:'existing',columnId:c.id,type:types[i]};
@@ -97,13 +98,13 @@ function planFor(sheet,detail,types,extendedReferences){
  const group={action:'existing',groupId:detail.groups[0].id};
  return {mappings,group,plan:buildImportPlan({sheet,detail,mappings,group,matches,extendedReferences})};
 }
-export function reviewSpreadsheetBoard({sheet,types,name,description='',workspaceId,formulaConfirmed=false,extendedReferences=false,dateModes={},peopleDirectory=null,peopleMappings=new Map(),dropdownLimits={},peopleLimits={},formulaExpressions={},formulaResultsConfirmed=false,stagedFormulaReview=false}){
+export function reviewSpreadsheetBoard({sheet,types,name,description='',workspaceId,formulaConfirmed=false,extendedReferences=false,dateModes={},peopleDirectory=null,peopleMappings=new Map(),dropdownLimits={},peopleLimits={},formulaExpressions={},formulaResultsConfirmed=false,stagedFormulaReview=false,docChoices={},stagedDocReview=false,docReviewer}){
  name=clean(name);
  if(!name||name.length>120)fail('Enter a Board name of 1–120 characters.');
  if(typeof description!=='string'||description.length>1200)fail('Board description must not exceed 1,200 characters.');
  if(!validUuid(workspaceId))fail('Select the signed workspace.');
  if(!Array.isArray(types)||types.length!==sheet.headers.length||types.filter(t=>t==='item').length!==1||
-  types.some(t=>!['item','skip',...spreadsheetBoardTypes,...(stagedFormulaReview?['formula']:[])].includes(t)))fail('Select exactly one Item-name column and supported column types.');
+  types.some(t=>!['item','skip',...spreadsheetBoardTypes,...(stagedFormulaReview?['formula']:[]),...(stagedDocReview?['doc']:[])].includes(t)))fail('Select exactly one Item-name column and supported column types.');
  if(types.filter(t=>t!=='item'&&t!=='skip').length>MAX_IMPORT_DESTINATION_COLUMNS)
   fail('Our Board supports 30 physical columns. Explicitly exclude the additional source columns.');
  const columns=sheet.headers.flatMap((source,i)=>{
@@ -130,6 +131,7 @@ export function reviewSpreadsheetBoard({sheet,types,name,description='',workspac
   const manifest=createImportFormulaManifest(columns.map((c,i)=>({...c,id:uuid(i+3)})),expressions,primaryLabel);
   formulaReview={expressions,manifest};
  }
+ const docReview=types.includes('doc')?reviewSpreadsheetDocs({sheet,types,docChoices,docReviewer}):null;
  const nativeIdentityImport=types.some(t=>t==='dropdown'||t==='people');
  let reviewedSheet={...sheet,formulaWarningsConfirmed:formulaConfirmed};
  if(nativeIdentityImport){
@@ -150,7 +152,7 @@ export function reviewSpreadsheetBoard({sheet,types,name,description='',workspac
  const draft=planFor(reviewedSheet,detail,types,extendedReferences);
  return {name,description,sheet:reviewedSheet,types:[...types],columns,workspaceId,
   primaryLabel,extendedReferences,preview:draft.plan.preview,
-  ...(formulaReview?{formulaReview}:{}),
+  ...(formulaReview?{formulaReview}:{}),...(docReview?{docReview}:{}),
   ...(nativeIdentityImport?{identityReview:{source:sheet.rows,columns,actorId:types.includes('people')?peopleDirectory.actorId:null}}:{})};
 }
 function same(a,b){
@@ -217,8 +219,10 @@ async function retryExact(rpc,name,args,onUncertain=()=>{}){
  }
 }
 export async function createSpreadsheetBoard({api,auth,review,folderId=null,storage=globalThis.localStorage,
-  crypto=globalThis.crypto,locks=globalThis.navigator?.locks,onProgress=()=>{},formulaCreationEnabled=false}){
- const typed=review.types.includes('formula');
+  crypto=globalThis.crypto,locks=globalThis.navigator?.locks,onProgress=()=>{},formulaCreationEnabled=false,docCreationEnabled=false,docReviewer}){
+ const typed=review.types.includes('formula'),hasDocs=review.types.includes('doc'),native=typed||hasDocs;
+ if(hasDocs&&(!docCreationEnabled||!review.docReview))fail('Doc creation is not yet certified. No Board was created.');
+ if(hasDocs&&!same(reviewSpreadsheetDocs({sheet:review.sheet,types:review.types,docChoices:review.docReview.choices,docReviewer}),review.docReview))fail('Doc review changed. Review again before creating the Board.');
  if(typed&&(!formulaCreationEnabled||!review.formulaReview))fail('Formula creation is not yet certified. No Board was created.');
  const formulaManifest=typed?createImportFormulaManifest(review.columns.map((c,i)=>({...c,id:uuid(i+3)})),review.formulaReview.expressions,review.primaryLabel):null;
  if(typed&&!same(formulaManifest,review.formulaReview.manifest))fail('Formula review changed. Review again before creating the Board.');
@@ -242,6 +246,7 @@ export async function createSpreadsheetBoard({api,auth,review,folderId=null,stor
  const digest=await importDigest({name:review.name,description:review.description,types:review.types,
   sheet:review.sheet,folderId,extendedReferences:review.extendedReferences,
   ...(typed?{formulaColumns:review.columns,formulaManifest}:{}),
+  ...(hasDocs?{docColumns:review.columns,docReview:review.docReview}:{}),
   ...(review.identityReview?{identityReview:review.identityReview}:{}),
   ...(review.columns.some(c=>c.data_type==='date'&&c.config.include_time===true)?{dateTimeColumns:review.columns.filter(c=>c.data_type==='date'&&c.config.include_time===true).map(c=>c.name)}:{})},crypto);
  const storageKey=markerKey(actor.id,review.workspaceId);
@@ -264,11 +269,11 @@ export async function createSpreadsheetBoard({api,auth,review,folderId=null,stor
  assertOwnership();
  const params={p_request_id:intent.requestId,p_workspace_id:review.workspaceId,p_folder_id:folderId,
   p_name:review.name,p_description:review.description,p_primary_label:review.primaryLabel,
-  p_columns:review.columns,p_source_digest:digest,...(typed?{p_formulas:formulaManifest}:{})};
+  p_columns:review.columns,p_source_digest:digest,...(native?{p_formulas:formulaManifest??[]}:{})};
  const rpc=(name,args)=>{assertOwnership();return api.rpc(name,args);};
  let boardId,uncertain=false;
  try{
-  boardId=await retryExact(rpc,typed?'wm_spreadsheet_formula_board_create_once':'wm_spreadsheet_board_create_once',params,()=>{uncertain=true;});
+  boardId=await retryExact(rpc,native?'wm_spreadsheet_formula_board_create_once':'wm_spreadsheet_board_create_once',params,()=>{uncertain=true;});
  }catch(error){
   // Only a fresh, definitively rejected first request can be abandoned. A
   // later rejection cannot disprove a preceding commit with lost acknowledgement.
@@ -313,12 +318,20 @@ export async function createSpreadsheetBoard({api,auth,review,folderId=null,stor
  const final=await api.board(boardId,{importVerification:true});
  if(final.board?.id!==boardId||checkExistingPrefix(review,final).completed!==review.sheet.rows.length||await readProgress()!==review.sheet.rows.length)
   fail('The created Board has not been fully reconciled. Reopen this import with the same reviewed source.');
+ if(hasDocs){
+  const saveJournal=docJournal=>{assertOwnership();const next={...intent,docJournal};const serialized=JSON.stringify(next);storage.setItem(storageKey,serialized);intent=next;owned=serialized;assertOwnership();};
+  await persistSpreadsheetDocs({api,auth,actorId:actor.id,boardId,requestId:intent.requestId,review,detail:final,crypto,journal:intent.docJournal,saveJournal,onProgress,assertOwnership});
+  const verified=await api.board(boardId,{importVerification:true});
+  if(verified.board?.id!==boardId||checkExistingPrefix(review,verified).completed!==review.sheet.rows.length||await readProgress()!==review.sheet.rows.length)
+   fail('The imported Board changed during Doc creation. Inspect it before continuing.');
+  if(!same(await verifySpreadsheetDocPointers({review,detail:verified,crypto,requestId:intent.requestId,complete:true}),intent.docJournal.binding))fail('The imported Doc target identities changed. Inspect the Board before continuing.');
+ }
  const finalContext=await api.context();
  if(finalContext.user_id!==actor.id||finalContext.workspace_id!==review.workspaceId||finalContext.profile?.status!=='active')
   fail('Signed workspace changed before completion. Reopen the original import.');
  assertOwnership();
  storage.removeItem(storageKey);
- return {boardId,rows:review.sheet.rows.length,columns:review.columns.length};
+ return {boardId,rows:review.sheet.rows.length,columns:review.columns.length,...(hasDocs?{docs:review.docReview.cells.length}:{})};
  };
  // One active operation per signed scope across tabs. Do not enqueue a second
  // click, which could become a new intent after the first tab completes.
