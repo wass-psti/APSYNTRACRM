@@ -1,0 +1,99 @@
+name: Native Doc import positive signed diagnostic
+on:
+  push:
+    branches: [diagnostic/cp-board-import-native-doc-positive]
+permissions:
+  contents: read
+jobs:
+  signed-doc-positive:
+    if: github.repository == 'wass-psti/APSYNTRACRM' && github.event_name == 'push' && github.ref == 'refs/heads/diagnostic/cp-board-import-native-doc-positive'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      BOARD_IMPORT_TEST_DEPS: /tmp/board-import-signed-deps
+      SUPABASE_TELEMETRY_DISABLED: '1'
+      TMPDIR: /tmp
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Verify reviewed source and exact candidate ancestry
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "a41d55895ca11a34b5c16e6a72b9ff2d970f78ad"
+          expected="$(printf '%s\n' '.github/workflows/board-import-native-doc-positive-diagnostic.yml' 'scripts/board-import-doc-positive-bootstrap.mjs' | sort)"
+          test "$(git diff --name-only HEAD^ HEAD | sort)" = "$expected"
+          test "$(git rev-parse HEAD:scripts/board-import-doc-positive-bootstrap.mjs)" = "fd8005cf7d7d01c9845d915926b1fe5dfca81222"
+          test "$(git rev-parse HEAD:frontend/board/inline/ui/generated/board-inline-react-host.js)" = "aba33b242889060920ff441f999c041fab0c98b5"
+          test "$(sha256sum frontend/board/inline/ui/generated/board-inline-react-host.js | cut -d' ' -f1)" = d8481beda2d06e891905fb4405522404f533f9925cff47e6471d2aed2e884315
+          test "$(git rev-parse HEAD:supabase/migration-candidates/board-spreadsheet-native-doc.sql)" = "edec89236bfb942478884e1b2e03998d1a3a2301"
+          test "$(git rev-parse HEAD:frontend/board/import/spreadsheet-doc-import.js)" = "4ed5662083eeee5fdb36cef9a8eb2cdfa29328eb"
+          test "$(git rev-parse HEAD:scripts/board-import-doc-positive-browser.mjs)" = "5e0c4bf09d3a8175e3b7b837770389cc08d12638"
+          test "$(sha256sum supabase/migration-candidates/board-spreadsheet-native-doc.sql | cut -d' ' -f1)" = e2b76cdf6f47f87ec269ff274dd64a4c7608f5d1e27246b5601a97fcbfb9baee
+          test "$(sha256sum supabase/migrations/20270102140059_cp_board_import_formula_01d2.sql | cut -d' ' -f1)" = f54bf196e1baa04f083fed2c06d4b92a6dea1173d99a42b15d8c498bb86c9c0d
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 22
+          node scripts/verify-migration-source-manifest.mjs
+          node --check scripts/board-import-doc-positive-bootstrap.mjs
+          node --check scripts/board-import-doc-positive-browser.mjs
+      - name: Exact generated Board host, focused Doc review and controller tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          node scripts/build-board-inline-react-host.mjs
+          git diff --exit-code -- frontend/board/inline/ui/generated/board-inline-react-host.js
+          node --experimental-strip-types --test frontend/tests/board-import-doc-review.test.mjs frontend/tests/board-import-native-doc.test.mjs frontend/tests/board-import-formula-review.test.mjs
+          npm run typecheck
+          ./node_modules/.bin/tsc --noEmit --strict --target ES2022 --lib ES2022,DOM,DOM.Iterable --module ESNext --moduleResolution Bundler --jsx react-jsx --allowJs --checkJs false --skipLibCheck --forceConsistentCasingInFileNames --verbatimModuleSyntax --allowImportingTsExtensions frontend/board/import/spreadsheet-doc-review.ts
+      - name: Install existing isolated signed-test dependency
+        run: npm install --prefix "$BOARD_IMPORT_TEST_DEPS" --ignore-scripts --no-audit --no-fund pg@8.16.3
+      - name: Replay existing registered historical baseline in disposable local Supabase
+        env:
+          CP_TT_OT_CUMULATIVE_REPLAY: '1'
+          CP_TT_CRM_02A8_KEEP_STACK: '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID DATABASE_URL DB_URL API_URL SERVICE_ROLE_KEY ANON_KEY PUBLISHABLE_KEY
+          shopt -s nullglob
+          stacks=("$TMPDIR"/cp-tt-crm-02a8-*)
+          test "${#stacks[@]}" = 0
+          node scripts/run-stage-g-m45-migration-replay.mjs
+      - name: Replay exact released native Board sources (positive bootstrap only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID DATABASE_URL DB_URL API_URL SERVICE_ROLE_KEY ANON_KEY PUBLISHABLE_KEY
+          shopt -s nullglob
+          stacks=("$TMPDIR"/cp-tt-crm-02a8-*)
+          test "${#stacks[@]}" = 1
+          umask 077
+          npx --yes supabase@2.121.0 --workdir "${stacks[0]}" status -o json > "$RUNNER_TEMP/board-import-stack.json"
+          node scripts/board-import-doc-positive-bootstrap.mjs "$RUNNER_TEMP/board-import-stack.json"
+      - name: Genuine signed native Doc-only and mixed Formula import acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID DATABASE_URL DB_URL API_URL SERVICE_ROLE_KEY ANON_KEY PUBLISHABLE_KEY
+          export CHROME_BIN="$(command -v google-chrome)"
+          test -n "$CHROME_BIN"
+          test -s "$RUNNER_TEMP/board-import-stack.json"
+          umask 077
+          node scripts/board-import-doc-positive-browser.mjs "$RUNNER_TEMP/board-import-stack.json" supabase/migrations/20270102140059_cp_board_import_formula_01d2.sql supabase/migration-candidates/board-spreadsheet-native-doc.sql
+      - name: Remove disposable local stack and ephemeral credentials
+        if: always()
+        shell: bash
+        run: |
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID DATABASE_URL DB_URL API_URL SERVICE_ROLE_KEY ANON_KEY PUBLISHABLE_KEY
+          shopt -s nullglob
+          for stack in "$TMPDIR"/cp-tt-crm-02a8-*; do
+            npx --yes supabase@2.121.0 --workdir "$stack" stop --project-id cp-tt-crm-02a8-replay --no-backup || true
+          done
+          rm -f "$RUNNER_TEMP/board-import-stack.json"
