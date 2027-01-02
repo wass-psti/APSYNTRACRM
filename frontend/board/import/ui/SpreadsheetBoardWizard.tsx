@@ -142,9 +142,9 @@ export function SpreadsheetBoardWizard(props:Props){
   <p className="aps-import-source-info">Workspace: {props.workspaceLabel}{props.folderLabel?" · Folder: "+props.folderLabel:""}</p>
   {error&&<p className="aps-import-error" role="alert">{error}</p>}
   {step===1&&<div className="aps-import-center"><div className="aps-import-drop" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(e.dataTransfer.files.length===1)void read(e.dataTransfer.files[0]);}}>
-   <FileUp size={34}/><input data-spreadsheet-file ref={ref} hidden type="file" accept=".csv,.xlsx" onChange={e=>e.target.files?.[0]&&void read(e.target.files[0])}/>
+   <FileUp size={34}/><input data-spreadsheet-file ref={ref} hidden type="file" accept=".csv,.xlsx,.xls" onChange={e=>e.target.files?.[0]&&void read(e.target.files[0])}/>
    <button className="primary" disabled={busy} onClick={()=>ref.current?.click()}>{busy?"Reading file…":"Browse"}</button>
-   <h2>or drag and drop your spreadsheet</h2><p>CSV and XLSX · Up to 8 MB · Up to 8,000 data rows · 30 destination columns</p></div></div>}
+   <h2>or drag and drop your spreadsheet</h2><p>CSV, XLSX and XLS · Up to 8 MB · Up to 8,000 data rows · 30 destination columns</p></div></div>}
   {step===2&&<section className="aps-import-config"><label>Worksheet<select aria-label="Worksheet" value={sheetIndex} disabled={busy||locked} onChange={e=>selectSheet(Number(e.target.value))}>{file.sheets.map((x:any,i:number)=><option value={i} key={i}>{x.name}</option>)}</select></label></section>}
   {step===2&&<div className="mh-mode" aria-label="Import mode">
    <button className="secondary" type="button" aria-pressed={!activeHierarchy} disabled={busy||locked} onClick={()=>{setHierarchyMode(false);setFlatOverride(false);setError("");}}>Flat spreadsheet</button>

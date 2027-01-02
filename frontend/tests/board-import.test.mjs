@@ -30,7 +30,8 @@ test('CSV handles BOM, multiline quoted cells, escaped quotes, and delimiter det
  assert.throws(()=>parseDelimited('Name\n"unfinished'),/unterminated/);
 });
 test('file checks reject bad extensions and invalid XLSX structures',async()=>{
- await assert.rejects(()=>parseImportFile(new File(['abc'],'import.xls')),/CSV and XLSX/);
+ await assert.rejects(()=>parseImportFile(new File(['abc'],'import.xls')),/genuine binary XLS/);
+ await assert.rejects(()=>parseImportFile(new File(['abc'],'import.txt')),/CSV, XLSX and XLS/);
  await assert.rejects(()=>parseImportFile(new File(['abc'],'import.xlsx')),/XLSX ZIP/);
 });
 test('source type detection and exact existing-column reuse are stable',()=>{

@@ -120,7 +120,7 @@ jobs:
           [[ "$DB_URL" =~ ^postgresql://[^/]+@127\.0\.0\.1:54322/postgres$ ]]
           export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           test -n "$CHROME_BIN"
-          node scripts/board-import-parity-signed-browser.mjs
+          node scripts/board-import-parity-signed-browser.mjs --mixed
       - name: Remove disposable stack
         if: always()
         shell: bash

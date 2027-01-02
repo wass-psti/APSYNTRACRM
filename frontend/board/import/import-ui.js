@@ -1,7 +1,7 @@
 /** BIMP-03: reusable, signed board-import wizard for ordinary APSYNTRA boards. */
 import {ApiError} from '../../session.js';
 import {canManuallyEditBoard} from '../inline/inline-items.js';
-import {parseImportFile} from './import-parse.js';
+import {parseImportFile} from './import-parse.js?v=cp-board-import-xls-01';
 import {normalizeImportFailure} from './import-errors.js';
 import {choiceCreationPreview,provisionImportChoiceColumn} from './import-choice-setup.js';
 import {detectMondayCheckboxMarkers} from '../../monday-import-compat.js';
@@ -49,7 +49,7 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
  overlay.className='aps-import-overlay';
  overlay.setAttribute('role','presentation');
  const previousFocus=document.activeElement;
- const [{mountBoardImportReact}]=await Promise.all([import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-10d-pdf-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-import-parity-01c-cp-board-import-parity-01d1-cp-board-column-types-16-cp-board-import-parity-01d2-cp-board-import-parity-01d4-hierarchy-cp-board-import-hierarchy-default-01-cp-board-update-feed-menu-17-cp-board-import-hierarchy-visibility-01'),loadImportStyle()]);
+ const [{mountBoardImportReact}]=await Promise.all([import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-10d-pdf-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-import-parity-01c-cp-board-import-parity-01d1-cp-board-column-types-16-cp-board-import-parity-01d2-cp-board-import-parity-01d4-hierarchy-cp-board-import-hierarchy-default-01-cp-board-update-feed-menu-17-cp-board-import-hierarchy-visibility-01-cp-board-import-xls-01'),loadImportStyle()]);
  const chrome=mountBoardImportReact(overlay);
  const close=()=>{
   if(state.busy)return;
@@ -407,7 +407,7 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
    state.mappings=initialImportMappings(parsed.sheets[state.sheet],detail,{
     canCreate:state.manage&&!marker,extendedReferences:state.extendedReferences,boardWide:state.scope==='board'});
    state.allowColumns=state.manage&&!marker;
-   state.groupName=('Imported '+parsed.name.replace(/\.(xlsx|csv)$/i,'')).slice(0,120);
+   state.groupName=('Imported '+parsed.name.replace(/\.(xlsx|xls|csv)$/i,'')).slice(0,120);
    state.step=2;state.allowColumns=state.manage&&!marker;
   }catch(error){
    if(/Workbook contains no populated worksheets to import\./.test(String(error?.message||''))){

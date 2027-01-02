@@ -32,10 +32,10 @@ export interface ImportUploadProps {busy:boolean; batchSize:number; recovery?:{c
 export function BoardImportUpload({busy,batchSize,recovery}:ImportUploadProps){
   return <div className="aps-import-center"><div className="aps-import-drop" data-imp-drop="">
     <FileUp size={34} aria-hidden="true" className="aps-import-upload-icon"/>
-    <input type="file" id="aps-import-file-input" accept=".csv,.xlsx" hidden disabled={busy}/>
+    <input type="file" id="aps-import-file-input" accept=".csv,.xlsx,.xls" hidden disabled={busy}/>
     <button type="button" className="primary" data-imp="browse" disabled={busy}>{busy?"Reading file…":"Browse"}</button>
     <h2>or drag and drop your file</h2>
-    <p>CSV and XLSX · Maximum 8 MB · 20,000 source rows</p>
+    <p>CSV, XLSX and XLS · Maximum 8 MB · 20,000 source rows</p>
     <p>Verified batches of up to {batchSize} rows</p>
     {recovery&&<><p>Previous import: {recovery.completed} of {recovery.rows} rows verified. Select the same workbook to continue.</p>
       <button type="button" className="secondary" data-imp="clear-recovery" disabled={busy}>Discard recovery marker</button></>}
