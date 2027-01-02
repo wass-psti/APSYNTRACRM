@@ -3,13 +3,13 @@
 dialog.tt-shift-dialog {
   --shift-surface: #fff;
   --shift-panel: #e6f1fb;
-  --shift-ink: #12294d;
+  --shift-ink: #24205f;
   --shift-text: #17171c;
   --shift-muted: #59595d;
   --shift-line: #dedee2;
-  --shift-accent: #0756d8;
-  --shift-accent-hover: #1f4480;
-  --shift-accent-soft: #e5eefb;
+  --shift-accent: #4f43b1;
+  --shift-accent-hover: #40359a;
+  --shift-accent-soft: #eeebfc;
   --shift-ok: #1f7a4d;
   --shift-ok-soft: #e7f6ee;
   --shift-warn: #a33a1f;
@@ -23,13 +23,13 @@ dialog.tt-shift-dialog {
   border-radius: 20px;
   background: var(--shift-surface);
   color: var(--shift-text);
-  box-shadow: 0 24px 60px rgb(9 23 46 / 22%), 0 2px 8px rgb(9 23 46 / 8%);
+  box-shadow: 0 24px 60px rgb(20 18 58 / 22%), 0 2px 8px rgb(20 18 58 / 8%);
   font-family: var(--aps-font-body);
   font-size: 14px;
   line-height: 1.45;
   color-scheme: light;
 }
-dialog.tt-shift-dialog::backdrop { background: rgb(9 23 46 / 38%); backdrop-filter: blur(2px); }
+dialog.tt-shift-dialog::backdrop { background: rgb(20 18 58 / 38%); backdrop-filter: blur(2px); }
 dialog.tt-shift-dialog[open] { animation: tt-shift-in .16s ease-out; }
 @keyframes tt-shift-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }
 
@@ -68,13 +68,13 @@ dialog.tt-shift-dialog[open] { animation: tt-shift-in .16s ease-out; }
   display: grid; place-items: center; width: 64px; height: 26px; padding: 0; border: 0; border-radius: 8px;
   background: transparent; color: var(--shift-accent); cursor: pointer;
 }
-.tt-shift-dialog .tt-shift-step:hover:not(:disabled) { background: rgb(7 86 216 / 10%); }
+.tt-shift-dialog .tt-shift-step:hover:not(:disabled) { background: rgb(79 67 177 / 10%); }
 .tt-shift-dialog .tt-shift-value {
   width: 64px; height: 56px; padding: 0; border: 1px solid var(--shift-line); border-radius: 12px;
   background: var(--shift-surface); color: var(--shift-ink); text-align: center;
   font-family: inherit; font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1;
 }
-.tt-shift-dialog .tt-shift-value:focus { border-color: var(--shift-accent); outline: 2px solid rgb(7 86 216 / 25%); outline-offset: 1px; }
+.tt-shift-dialog .tt-shift-value:focus { border-color: var(--shift-accent); outline: 2px solid rgb(79 67 177 / 25%); outline-offset: 1px; }
 .tt-shift-dialog .tt-shift-colon { color: var(--shift-ink); font-size: 28px; font-weight: 700; line-height: 1; }
 .tt-shift-dialog .tt-shift-period {
   display: grid; gap: 4px; margin-left: 6px; padding: 4px; border-radius: 12px; background: var(--shift-surface);
@@ -89,7 +89,7 @@ dialog.tt-shift-dialog[open] { animation: tt-shift-in .16s ease-out; }
 
 .tt-shift-dialog .tt-shift-quick { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .tt-shift-dialog .tt-shift-quick button {
-  padding: 6px 12px; border: 1px solid rgb(7 86 216 / 30%); border-radius: 999px; background: var(--shift-surface);
+  padding: 6px 12px; border: 1px solid rgb(79 67 177 / 30%); border-radius: 999px; background: var(--shift-surface);
   color: var(--shift-accent); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
 }
 .tt-shift-dialog .tt-shift-quick button:hover:not(:disabled) { background: var(--shift-accent-soft); }
@@ -121,13 +121,13 @@ dialog.tt-shift-dialog[open] { animation: tt-shift-in .16s ease-out; }
 .tt-shift-dialog button:focus-visible { outline: 2px solid var(--shift-accent); outline-offset: 2px; }
 
 html[data-aps-monday-theme="dark"] dialog.tt-shift-dialog {
-  --shift-surface: #242832; --shift-panel: #293d59; --shift-ink: #d2e3ff; --shift-text: #edf0f7;
-  --shift-muted: #bec8d9; --shift-line: #495365; --shift-accent: #4d91ff; --shift-accent-hover: #71a8ff;
+  --shift-surface: #242832; --shift-panel: #293d59; --shift-ink: #e2dfff; --shift-text: #edf0f7;
+  --shift-muted: #bec8d9; --shift-line: #495365; --shift-accent: #8f82ff; --shift-accent-hover: #a59bff;
   --shift-accent-soft: #373d64; --shift-ok: #8fe0b5; --shift-ok-soft: #1d3a2d; --shift-warn: #ffb4a1; --shift-warn-soft: #4a2a22;
   color-scheme: dark;
 }
 html[data-aps-monday-theme="dark"] dialog.tt-shift-dialog .tt-shift-save,
-html[data-aps-monday-theme="dark"] dialog.tt-shift-dialog .tt-shift-period button.is-selected { background: #2564c9; }
+html[data-aps-monday-theme="dark"] dialog.tt-shift-dialog .tt-shift-period button.is-selected { background: #6555ce; }
 html[data-aps-monday-theme="dark"] dialog.tt-shift-dialog::backdrop { background: rgb(0 0 0 / 55%); }
 
 @media (max-width: 420px) {
