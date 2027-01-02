@@ -14,17 +14,18 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          fetch-depth: 4
+          fetch-depth: 5
       - name: Verify exact candidate ancestry and diagnostic scope
         run: |
-          test "$(git rev-parse HEAD^)" = 6289900b1ae514c3c175db6fc48bbcb0ed1725af
-          test "$(git rev-parse HEAD^^)" = e4d32f9d81d45e4444115280e6a959b72441e7d8
-          test "$(git rev-parse HEAD^^^)" = 638a60f0080e8eefef5cce90e32f3032df380026
-          test "$(git hash-object scripts/material-sourcing-native-route-browser.mjs)" = 57e5a1417024f12d404465d0f378967540df3d5c
+          test "$(git rev-parse HEAD^)" = a0cb3cc7767cf3da33651186e585b325022caf64
+          test "$(git rev-parse HEAD^^)" = 6289900b1ae514c3c175db6fc48bbcb0ed1725af
+          test "$(git rev-parse HEAD^^^)" = e4d32f9d81d45e4444115280e6a959b72441e7d8
+          test "$(git rev-parse HEAD^^^^)" = 638a60f0080e8eefef5cce90e32f3032df380026
+          test "$(git hash-object scripts/material-sourcing-native-route-browser.mjs)" = ce75e87087669b23f1b300a16561d6fae123b1ce
           printf '%s\n' .github/workflows/cp-ms-fixture-readiness-diagnostic.yml scripts/material-sourcing-native-route-browser.mjs | LC_ALL=C sort > "$RUNNER_TEMP/ms-ready-expected-paths"
-          git diff --name-only HEAD^^^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/ms-ready-observed-paths"
-          git diff --name-only HEAD^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/ms-r2-observed-paths"
-          diff -u "$RUNNER_TEMP/ms-ready-expected-paths" "$RUNNER_TEMP/ms-r2-observed-paths"
+          git diff --name-only HEAD^^^^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/ms-ready-observed-paths"
+          git diff --name-only HEAD^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/ms-r3-observed-paths"
+          diff -u "$RUNNER_TEMP/ms-ready-expected-paths" "$RUNNER_TEMP/ms-r3-observed-paths"
           diff -u "$RUNNER_TEMP/ms-ready-expected-paths" "$RUNNER_TEMP/ms-ready-observed-paths"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -34,7 +35,7 @@ jobs:
           npm ci --no-audit --no-fund
           node --check scripts/material-sourcing-native-route-browser.mjs
           npm run build
-      - name: Run original route and geometry assertions in Chromium
+      - name: Run original route assertions with causal request tracing in Chromium
         run: |
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           test -n "$BROWSER"

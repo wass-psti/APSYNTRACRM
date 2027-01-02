@@ -27,6 +27,14 @@ const type={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','
 const root=process.cwd();
 const screenshots=process.env.MATERIAL_SCREENSHOTS;
 if(screenshots)await mkdir(screenshots,{recursive:true});
+function traceReplace(source,needle,replacement){
+ assert.equal(source.split(needle).length,2,'Exact diagnostic hook must match once');
+ return source.replace(needle,replacement);
+}
+function traceInsert(source,needle,insertion){
+ assert.equal(source.split(needle).length,2,'Exact diagnostic hook must match once');
+ return source.replace(needle,needle+insertion);
+}
 const server=createServer(async(req,res)=>{
  try{
   const path=new URL(req.url,'http://localhost').pathname;
@@ -37,7 +45,19 @@ const server=createServer(async(req,res)=>{
    const source=bytes.toString();
    const loader='async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeContext=null){';
    assert.equal(source.split(loader).length,2);
-   bytes=source.replace(loader,loader+'\n globalThis.materialTestLegacyCalls.push({boardId,tab});');
+   bytes=traceInsert(source,loader,'\n globalThis.materialTestLegacyCalls.push({boardId,tab});');
+   bytes=traceInsert(bytes," mountedSourcingReads.set(host,generation);",
+    "\n globalThis.materialTestRecord('operational-mount',host,{force,pricingOnly,previous:!!previous,generation:globalThis.materialTestIdentity(generation),caller:(new Error().stack||'').split('\\n').slice(2,8).map(frame=>frame.replace(/\\?[^)]*/g,''))});"); 
+  }else if(path==='/frontend/apps/MaterialSourcing/native-screen.js'){
+   bytes=traceInsert(bytes.toString(),'export async function loadOperationalCommercial(host,scope){',
+    "\n const traceLoadId=globalThis.materialTestIdentity(scope); globalThis.materialTestRecord('commercial-load-start',host,{load:traceLoadId});");
+   bytes=traceInsert(bytes,'    const itemIds=[...new Set(pending.map(row=>row.itemId.toLowerCase()))];',
+    "\n globalThis.materialTestRecord('commercial-batch-auth-start',host,{load:traceLoadId,count:itemIds.length});");
+   bytes=traceReplace(bytes,'readProtectedSourcingItems({...scope,itemIds})','readProtectedSourcingItems({...scope,itemIds,diagnosticLoadId:traceLoadId})');
+  }else if(path==='/frontend/material-sourcing-application.js'){
+   bytes=traceReplace(bytes.toString(),'export async function readProtectedSourcingItems({api,auth,boardId,workspaceId,itemIds}){','export async function readProtectedSourcingItems({api,auth,boardId,workspaceId,itemIds,diagnosticLoadId}){');
+   bytes=traceInsert(bytes,' const actor=await authorizeMaterialSourcingViewer(input);\n const signedToken=auth.accessToken;',
+    "\n globalThis.materialTestRecord('commercial-auth-complete',null,{load:diagnosticLoadId,count:ids.length});");
   }
   res.writeHead(200,{'Content-Type':type[extname(file)]||'application/octet-stream'}).end(bytes);
  }catch{res.writeHead(404).end();}
@@ -61,10 +81,28 @@ try{
   const context=await browser.newContext({serviceWorkers:'block',hasTouch:!!layout});
   await context.addInitScript(({actor,email})=>{
    globalThis.materialTestLegacyCalls=[];
+   const trace=[],identities=new WeakMap();let nextIdentity=0;
+   globalThis.materialTestIdentity=value=>{
+    if(!identities.has(value))identities.set(value,++nextIdentity);
+    return identities.get(value);
+   };
+   globalThis.materialTestTrace=trace;
+   globalThis.materialTestRecord=(type,host,details={})=>{
+    trace.push({type,at:performance.timeOrigin+performance.now(),
+     host:host?globalThis.materialTestIdentity(host):null,...details});
+   };
+   for(const type of ['pointerdown','keydown','click','change','touchstart']){
+    document.addEventListener(type,event=>{
+     const target=event.target?.closest?.('.ms-native-table-mode,[data-action="mrh-native-sort"]');
+     if(!target)return;
+     globalThis.materialTestRecord('interaction-'+type,target.closest('.ms-native-sourcing'),{
+      control:target.matches('[data-action="mrh-native-sort"]')?'sort':'display-toggle'});
+    },{capture:true,passive:true});
+   }
    localStorage.setItem('apsyntra.crm.auth.v1',JSON.stringify({access_token:'disposable-signed-access',
     refresh_token:'disposable-signed-refresh',expires_at:Math.floor(Date.now()/1e3)+3600,user:{id:actor,email}}));
   },{actor,email});
-  const calls=[],errors=[];
+  const calls=[],errors=[],networkTrace=[],routeTrace=[],windows=[];
   await context.route('**/*',async route=>{
    const req=route.request(),url=new URL(req.url());
    if(url.origin===origin){
@@ -76,7 +114,7 @@ try{
     'Access-Control-Allow-Headers':'apikey,authorization,content-type,x-client-info'};
    if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
    const rpc=url.pathname.match(/^\/rest\/v1\/rpc\/(.+)$/)?.[1];
-   if(rpc)calls.push(rpc);
+   if(rpc){calls.push(rpc);routeTrace.push({rpc,index:calls.length-1,at:Date.now(),method:req.method()});}
    if(rpc==='mrh_native_ordinary_page')assert.equal(req.headers().authorization,'Bearer disposable-signed-access');
    const privileged=mode==='board-authorized', role=privileged?'ADMIN':'REQUESTOR';
    const values={
@@ -98,6 +136,23 @@ try{
   });
   const page=await context.newPage();
   page.on('pageerror',error=>errors.push(error.message));
+  // Chromium gives actual request initiation, not the later route-intercept timestamp.
+  const cdp=await context.newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Debugger.enable');
+  await cdp.send('Debugger.setAsyncCallStackDepth',{maxDepth:8});
+  cdp.on('Network.requestWillBeSent',event=>{
+   const rpc=new URL(event.request.url).pathname.match(/^\/rest\/v1\/rpc\/(.+)$/)?.[1];
+   if(!rpc||!(/^(mrh_|material_request_hub_|wm_get_board_|wm_auth_access_context|work_board_access)/.test(rpc)))return;
+   const chain=[];let stack=event.initiator.stack;
+   while(stack&&chain.length<8){
+    chain.push({description:stack.description||'',frames:stack.callFrames.slice(0,12).map(frame=>({
+     functionName:frame.functionName,source:frame.url.split('?')[0],line:frame.lineNumber+1,column:frame.columnNumber+1}))});
+    stack=stack.parent;
+   }
+   networkTrace.push({rpc,at:event.wallTime*1000,monotonic:event.timestamp,method:event.request.method,
+    initiator:event.initiator.type,stack:chain});
+  });
   try{
    await page.goto(origin+'/'+hash,{waitUntil:'domcontentloaded'});
    const marker=mode==='denied'?page.getByText('Access denied by your workspace permissions.',{exact:true}):
@@ -200,6 +255,8 @@ try{
       assert.ok(action.scrollWidth<=action.width+1);
      }
      const callsBefore=calls.length;
+     const window={width,theme,callsBefore,at:Date.now()};
+     windows.push(window);
      if(screenshots&&mode==='board-authorized'&&renderer&&width===390)await table.screenshot({path:screenshots+'/compact-'+theme+'.png'});
      await modeToggle.focus();
      await modeToggle.press('Space');
@@ -215,6 +272,9 @@ try{
      await page.getByRole('button',{name:'Sort by Qty',exact:true}).click();
      const direction=await table.locator('th[data-ms-col="quantity"]').getAttribute('aria-sort');
      assert.equal(await rows.first().getAttribute('data-ms-item'),direction==='ascending'?second.id:itemId);
+     window.end=Date.now();
+     window.callsAfter=calls.length;
+     window.rawCalls=calls.slice(callsBefore).filter(name=>name.startsWith('mrh_')||name.startsWith('material_request_hub_')||name.startsWith('wm_get_board_'));
      assert.deepEqual(calls.slice(callsBefore).filter(name=>name.startsWith('mrh_')||name.startsWith('material_request_hub_')||name.startsWith('wm_get_board_')),[],
       'display toggle and loaded sort introduce no Material Sourcing or board data RPCs');
      results.push({mode,renderer:layout,width,theme,compact,full});
@@ -242,7 +302,13 @@ try{
     await detail.waitFor({state:'hidden'});
    }
    results.push({mode,hash,renderer:layout,legacyLoaderCalls:0,boardShell:mode==='board-authorized'});
-  }catch(error){throw Error(JSON.stringify({mode,hash,layout,calls,errors,body:(await page.locator('body').innerText()).slice(-900)}),{cause:error});}
+   if(layout)console.log('MS_CAUSAL_TRACE '+JSON.stringify({mode,layout,windows,networkTrace,routeTrace,
+    lifecycle:await page.evaluate(()=>globalThis.materialTestTrace)}));
+  }catch(error){
+   console.log('MS_CAUSAL_TRACE '+JSON.stringify({mode,layout,windows,networkTrace,routeTrace,
+    lifecycle:await page.evaluate(()=>globalThis.materialTestTrace)}));
+   throw Error(JSON.stringify({mode,hash,layout,calls,errors,body:(await page.locator('body').innerText()).slice(-900)}),{cause:error});
+  }
   finally{await context.close();}
  }
  console.log(JSON.stringify(results,null,2));
