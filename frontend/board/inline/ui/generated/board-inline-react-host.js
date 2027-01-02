@@ -9050,7 +9050,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 	}
 	n(), t.exports = g();
 })), v = (e) => (e.match(/\d+[xX]\d+|[A-Z]?[a-z]+|[A-Z]|\d+/g) ?? []).join("-").toLowerCase();
-// ../../../Users/adminIT/APSYNTRACRM/node_modules/lucide-react/dist/esm/shared/src/utils/toLucideIconData.mjs
+// node_modules/lucide-react/dist/esm/shared/src/utils/toLucideIconData.mjs
 function y(e, t, n = []) {
 	if (t == null) throw Error("[lucide]: iconNode is required when icon name is used");
 	return {
@@ -9060,7 +9060,7 @@ function y(e, t, n = []) {
 		...n.length > 0 ? { aliases: n } : {}
 	};
 }
-// ../../../Users/adminIT/APSYNTRACRM/node_modules/lucide-react/dist/esm/shared/src/utils/toCamelCase.mjs
+// node_modules/lucide-react/dist/esm/shared/src/utils/toCamelCase.mjs
 var b = (e) => {
 	let t = "", n = !1;
 	for (let r of e) r === "-" || r === "_" || r <= " " ? n = t.length > 0 : (t.length === 0 ? t += r.toLowerCase() : t += n ? r.toUpperCase() : r, n = !1);
@@ -9083,7 +9083,7 @@ var b = (e) => {
 	"stroke-linecap": "round",
 	"stroke-linejoin": "round"
 };
-// ../../../Users/adminIT/APSYNTRACRM/node_modules/lucide-react/dist/esm/shared/src/build/buildLucideIconNode.mjs
+// node_modules/lucide-react/dist/esm/shared/src/build/buildLucideIconNode.mjs
 function w(e) {
 	return e != null;
 }
@@ -9123,7 +9123,7 @@ function T(e, t = {}) {
 		})
 	];
 }
-// ../../../Users/adminIT/APSYNTRACRM/node_modules/lucide-react/dist/esm/shared/src/build/buildLucideIconForReact.mjs
+// node_modules/lucide-react/dist/esm/shared/src/build/buildLucideIconForReact.mjs
 function E(e, t = {}) {
 	return T(e, {
 		...t,
@@ -9137,7 +9137,7 @@ function E(e, t = {}) {
 		}
 	});
 }
-// ../../../Users/adminIT/APSYNTRACRM/node_modules/lucide-react/dist/esm/shared/src/utils/hasA11yProp.mjs
+// node_modules/lucide-react/dist/esm/shared/src/utils/hasA11yProp.mjs
 var D = (e) => {
 	if (typeof e != "object" || !e) return !1;
 	for (let t in e) if (Object.prototype.hasOwnProperty.call(e, t) && (t.startsWith("aria-") || t === "role" || t === "title") && e[t] != null) return !0;
@@ -9163,7 +9163,7 @@ var D = (e) => {
 		...x
 	}, [...C.map(([e, t]) => (0, O.createElement)(e, t)), ...Array.isArray(c) ? c : [c]]);
 });
-// ../../../Users/adminIT/APSYNTRACRM/node_modules/lucide-react/dist/esm/createLucideIcon.mjs
+// node_modules/lucide-react/dist/esm/createLucideIcon.mjs
 function M(e, t = [], n = []) {
 	let r = typeof e == "string" ? y(e, t, n) : e, i = (0, O.forwardRef)(({ className: e, ...t }, n) => (0, O.createElement)(j, {
 		ref: n,
@@ -9173,7 +9173,7 @@ function M(e, t = [], n = []) {
 	}));
 	return r.name && (i.displayName = x(r.name)), i;
 }
-// ../../../Users/adminIT/APSYNTRACRM/node_modules/lucide-react/dist/esm/icons/archive.mjs
+// node_modules/lucide-react/dist/esm/icons/archive.mjs
 var N = {
 	name: "archive",
 	size: 24,
@@ -11627,7 +11627,7 @@ function Lr({ edited: e }) {
 		children: "Edited"
 	});
 }
-// ../../../Users/adminIT/APSYNTRACRM/node_modules/@tiptap/core/dist/rolldown-runtime-D8jQpDG7.js
+// node_modules/@tiptap/core/dist/rolldown-runtime-D8jQpDG7.js
 var Rr = Object.defineProperty, zr = (e, t) => {
 	let n = {};
 	for (var r in e) Rr(n, r, {
@@ -11636,7 +11636,7 @@ var Rr = Object.defineProperty, zr = (e, t) => {
 	});
 	return t || Rr(n, Symbol.toStringTag, { value: "Module" }), n;
 };
-// ../../../Users/adminIT/APSYNTRACRM/node_modules/orderedmap/dist/index.js
+// node_modules/orderedmap/dist/index.js
 function Br(e) {
 	this.content = e;
 }
@@ -11701,7 +11701,7 @@ Br.prototype = {
 	if (e) for (var n in e) t.push(n, e[n]);
 	return new Br(t);
 };
-// ../../../Users/adminIT/APSYNTRACRM/node_modules/prosemirror-model/dist/index.js
+// node_modules/prosemirror-model/dist/index.js
 function Vr(e, t, n) {
 	for (let r = 0;; r++) {
 		if (r == e.childCount || r == t.childCount) return e.childCount == t.childCount ? null : n;
@@ -13477,7 +13477,7 @@ function ua(e, t, n, r) {
 		contentDOM: s
 	};
 }
-// ../../../Users/adminIT/APSYNTRACRM/node_modules/prosemirror-transform/dist/index.js
+// node_modules/prosemirror-transform/dist/index.js
 var da = 65535, fa = 2 ** 16;
 function pa(e, t) {
 	return e + t * fa;
@@ -15558,7 +15558,7 @@ var Ps = Ns(es, ns, cs), Fs = Ns(es, ds, fs), Is = {
 };
 for (let e in Is) Ls[e] = Is[e];
 typeof navigator < "u" ? /Mac|iP(hone|[oa]d)/.test(navigator.platform) : typeof os < "u" && os.platform && os.platform();
-// ../../../Users/adminIT/APSYNTRACRM/node_modules/prosemirror-schema-list/dist/index.js
+// node_modules/prosemirror-schema-list/dist/index.js
 function Rs(e, t = null) {
 	return function(n, r) {
 		let { $from: i, $to: a } = n.selection, o = i.blockRange(a);
@@ -15630,7 +15630,7 @@ function Gs(e) {
 		return !0;
 	};
 }
-// ../../../Users/adminIT/APSYNTRACRM/node_modules/prosemirror-view/dist/index.js
+// node_modules/prosemirror-view/dist/index.js
 var Ks = function(e) {
 	for (var t = 0;; t++) if (e = e.previousSibling, !e) return t;
 };
@@ -19189,7 +19189,7 @@ for (var Sf = 1; Sf <= 24; Sf++) vf[Sf + 111] = "F" + Sf;
 for (var Sf = 65; Sf <= 90; Sf++) vf[Sf] = String.fromCharCode(Sf + 32), yf[Sf] = String.fromCharCode(Sf);
 for (var Cf in vf) yf.hasOwnProperty(Cf) || (yf[Cf] = vf[Cf]);
 typeof navigator < "u" && /Mac|iP(hone|[oa]d)/.test(navigator.platform), typeof navigator < "u" && /Win/.test(navigator.platform);
-// ../../../Users/adminIT/APSYNTRACRM/node_modules/prosemirror-keymap/dist/index.js
+// node_modules/prosemirror-keymap/dist/index.js
 var wf = 200, Tf = function() {};
 Tf.prototype.append = function(e) {
 	return e.length ? (e = Tf.from(e), !this.length && e || e.length < wf && this.leafAppend(e) || this.length < wf && e.leafPrepend(this) || this.appendInner(e)) : this;
@@ -19382,7 +19382,7 @@ var jf = class e {
 	}
 }, Mf = 20;
 new $o("history"), new $o("closeHistory");
-// ../../../Users/adminIT/APSYNTRACRM/node_modules/@tiptap/core/dist/index.js
+// node_modules/@tiptap/core/dist/index.js
 function Nf(e) {
 	let { state: t, transaction: n } = e, { selection: r } = n, { doc: i } = n, { storedMarks: a } = n;
 	return {
@@ -30924,7 +30924,7 @@ function lx({ file: e, url: t, text: n, pdfBlob: r, current: i, close: a, callba
 		})]
 	});
 }
-// ../../../Users/adminIT/APSYNTRACRM/node_modules/fflate/esm/browser.js
+// node_modules/fflate/esm/browser.js
 var ux = Uint8Array, dx = Uint16Array, fx = Int32Array, px = new ux([
 	0,
 	0,
