@@ -10,7 +10,8 @@ import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {chromium} from 'playwright';
 const root=fileURLToPath(new URL('../',import.meta.url));
-const paths=new Set(['/frontend/board/presentation/board-personal-profile.js','/frontend/board/presentation/board-personal-profile.css','/frontend/profile-avatar.js','/frontend/lucide-icons.js','/frontend/apsyntra-styles.bundle.css']);
+const paths=new Set(['/frontend/board/presentation/board-personal-profile.js','/frontend/board/presentation/board-personal-profile.css','/frontend/profile-avatar.js','/frontend/lucide-icons.js','/frontend/apsyntra-styles.bundle.css','/frontend/brand-fonts.js']);
+const fontPaths=new Set(['Figtree-Latin-Variable.woff2','Figtree-LatinExt-Variable.woff2','Poppins-Latin-400.woff2','Poppins-Latin-500.woff2','Poppins-LatinExt-500.woff2','Poppins-Latin-600.woff2','Roboto-Variable.woff','Roboto-Italic-Variable.woff'].map(name=>'/frontend/assets/fonts/'+name));
 const html=`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"><style>body{font:14px system-ui,sans-serif;margin:0;background:#f5f6fa}#app{padding:40px}</style></head><body><main id="app"><h1>Sample board</h1><p>Browser validation fixture</p></main><script type="module">
 import {mountBoardPersonalProfile} from '/frontend/board/presentation/board-personal-profile.js';
 const actor='00000000-0000-4000-8000-000000000001',workspace='00000000-0000-4000-8000-000000000002';
@@ -61,7 +62,7 @@ window.openProfile=(own=true)=>{subject=own?actor:'other';const host=document.cr
 window.openProfile();
 </script></body></html>`;
 const server=createServer(async(req,res)=>{
- try{const path=new URL(req.url,'http://localhost').pathname;if(path==='/'){res.setHeader('Content-Type','text/html');res.end(html);return;}if(!paths.has(path)){res.writeHead(404);res.end();return;}const body=await readFile(join(root,path));res.setHeader('Content-Type',path.endsWith('.css')?'text/css':'text/javascript');res.end(body);}
+ try{const path=new URL(req.url,'http://localhost').pathname;if(path==='/'){res.setHeader('Content-Type','text/html');res.end(html);return;}if(!paths.has(path)&&!fontPaths.has(path)){res.writeHead(404);res.end();return;}const body=await readFile(join(root,path));res.setHeader('Content-Type',path.endsWith('.css')?'text/css':path.endsWith('.woff2')?'font/woff2':path.endsWith('.woff')?'font/woff':'text/javascript');res.end(body);}
  catch{res.writeHead(404);res.end();}
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -239,7 +240,7 @@ try{
  await action('notification-email-menu').click();await action('notification-email-bulk').filter({hasText:'Select all'}).click();
  await page.waitForFunction(()=>Array.from(document.querySelectorAll('[data-bp-email]')).every(e=>e.checked&&!e.disabled));
  assert.equal(await page.locator('[data-bp-notification=owned]').isChecked(),false);
- await action('notification-email-menu').click();await action('notification-email-bulk').filter({hasText:'Select none'}).click();
+ await action('notification-email-menu').click();await action('notification-email-menu').press('ArrowDown');assert.equal(await page.evaluate(()=>document.activeElement.textContent.trim()),'Select all');await page.keyboard.press('ArrowDown');assert.equal(await page.evaluate(()=>document.activeElement.textContent.trim()),'Select none');await page.keyboard.press('Enter');
  await page.waitForFunction(()=>Array.from(document.querySelectorAll('[data-bp-email]')).every(e=>!e.checked&&!e.disabled));
  await page.locator('[data-bp-email=assigned]').press('Space');
  await page.waitForFunction(()=>document.querySelector('[data-bp-email=assigned]').checked&&!document.querySelector('[data-bp-email=assigned]').disabled);
@@ -247,18 +248,53 @@ try{
  await page.getByText('Email save rejected').waitFor();assert.equal(await page.locator('[data-bp-email=assigned]').isChecked(),true);
  assert.equal(await page.getByRole('switch',{name:'Desktop notifications'}).getAttribute('aria-checked'),'false');
  assert.equal(await page.locator('[data-bp-notification=owned]').isChecked(),false);
- assert.equal(await page.locator('.bp-n-label small').first().evaluate(el=>getComputedStyle(el).fontSize),'14px');
- assert.equal(await page.locator('.bp-n-row').nth(1).evaluate(el=>el.getBoundingClientRect().height>=70),true);
+ assert.equal(await page.locator('[data-bp-event=mention] .bp-n-label small').evaluate(el=>getComputedStyle(el).fontSize),'14px');
+ assert.equal(await page.locator('[data-bp-event=mention]').evaluate(el=>el.getBoundingClientRect().height>=68),true);
  assert.equal(await page.evaluate(()=>window.calls.includes('notifications')),false);
  const mentionToggle=page.locator('[data-bp-notification=mention]');
  assert.equal(await mentionToggle.isChecked(),true);
- // Channel controls occupy the matrix header; integrations never pretend to be connected.
- const header=page.locator('.bp-n-matrix-header');
- const teams=header.getByRole('button',{name:'Connect Microsoft Teams'});
- const slack=header.getByRole('button',{name:'Connect Slack'});
+ // Screenshot reference: one inline channel header, no separate provider rail or filter.
+ const rail=page.locator('.bp-n-matrix-header');
+ const teams=rail.getByRole('button',{name:'Connect Microsoft Teams'});
+ const slack=rail.getByRole('button',{name:'Connect Slack'});
  assert.equal(await teams.count(),1);assert.equal(await slack.count(),1);
- assert.equal(await page.locator('.bp-n-integrations-panel').count(),0);
- await teams.hover();assert.match(await teams.evaluate(el=>getComputedStyle(el,'::after').content),/Connect Microsoft Teams/);
+ assert.equal(await page.locator('.bp-n-delivery,.bp-n-filter').count(),0);
+ assert.equal(await page.locator('.bp-n-grid').getAttribute('aria-colcount'),'4');
+ assert.equal(await page.locator('.bp-n-system-heading h4').innerText(),'System Notifications');
+ assert.deepEqual(await page.locator('.bp-n-group-title').allTextContents(),['Communication','Collaboration','Requests','Automations','Sign-ups','Security','Agents','Reminders']);
+ assert.equal(await page.locator('[data-bp-event=campaign] input:disabled').count(),2);
+ assert.equal(await page.locator('[data-bp-event=reminder] input:disabled').count(),1);
+ await action('notification-feedback').click();
+ await page.locator('#bp-n-feedback-text').fill('Fixture feedback');
+ await action('notification-feedback-close').click();
+ assert.equal(await page.locator('#bp-n-feedback-text').count(),0);
+ await page.setViewportSize({width:1920,height:917});
+ await tab('personal').click();await tab('notifications').click();await visible(mentionToggle);
+ await page.evaluate(async()=>{await import('/frontend/brand-fonts.js');await document.fonts.ready;});
+ await page.locator('.bp-body').evaluate(el=>el.scrollTop=0);
+ const geometry=await page.evaluate(()=>{const rect=s=>document.querySelector(s).getBoundingClientRect();return {dialog:rect('.bp-dialog').x,nav:rect('.bp-tabs').width,card:rect('.bp-n-matrix').width,body:rect('.bp-body').x,heading:rect('.bp-n-heading').x,prompt:rect('.bp-n-prompt').height,row:rect('[data-bp-event=mention]').height,headerX:rect('.bp-n-matrix-header>.bp-n-channel:nth-child(2)').x,checkboxX:rect('[data-bp-notification=mention]').x};});
+ assert.equal(geometry.dialog,32);assert.equal(geometry.nav,280);assert.equal(geometry.card,1200);assert.equal(geometry.heading-geometry.body,24);
+ assert.ok(geometry.prompt>=82&&geometry.prompt<=86);assert.equal(geometry.row,68);
+ assert.ok(Math.abs(geometry.checkboxX+8-(geometry.headerX+79))<=2);
+ await screenshot('notifications-reference-top');
+ await action('notification-menu').click();await action('notification-bulk').filter({hasText:'Select all'}).hover();await screenshot('notifications-reference-inapp-menu');await page.keyboard.press('Escape');
+ await action('notification-email-menu').click();await action('notification-email-bulk').filter({hasText:'Select all'}).hover();await screenshot('notifications-reference-email-menu');await page.keyboard.press('Escape');
+ const hoverHelp=async target=>{await target.evaluate(el=>el.scrollIntoView({block:'center'}));await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));await page.mouse.move(4,4);await target.hover();await page.getByRole('tooltip').waitFor();};
+ await hoverHelp(page.locator('[data-bp-event=reactions] .bp-n-disabled'));
+ assert.match(await page.getByRole('tooltip').innerText(),/not available on Email/);
+ assert.equal(await page.locator('.bp-header').evaluate(el=>el.getBoundingClientRect().top),32,'Profile header must stay pinned while the body scrolls');
+ await screenshot('notifications-reference-disabled-email');
+ await page.locator('[data-bp-event=assigned]').evaluate(el=>el.scrollIntoView({block:'start'}));await screenshot('notifications-reference-middle');
+ await page.locator('.bp-n-muted').evaluate(el=>el.scrollIntoView({block:'end'}));assert.equal(await page.locator('.bp-header').evaluate(el=>el.getBoundingClientRect().top),32);await screenshot('notifications-reference-bottom');
+ await page.setViewportSize({width:1440,height:900});
+ const ownedTip=page.locator('[data-bp-event=owned] .bp-n-info');
+ await hoverHelp(ownedTip);
+ const floating=page.getByRole('tooltip');
+ await floating.waitFor();
+ assert.match(await floating.innerText(),/item owner/);
+ const rect=await floating.boundingBox();assert.ok(rect.x>=0&&rect.y>=0&&rect.x+rect.width<=1440&&rect.y+rect.height<=900);
+ await hoverHelp(teams);await floating.waitFor();assert.match(await floating.innerText(),/Connect MS Teams/);
+
  await teams.click();await page.waitForFunction(()=>window.oauthNavigation?.startsWith('https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize'));
  assert.equal(await page.locator('input[name=webhook]').count(),0);
  await page.evaluate(()=>window.completeOAuth('teams'));
@@ -286,7 +322,7 @@ try{
  await slack.click();await page.getByText('The Slack OAuth application is not configured.',{exact:false}).waitFor();
  assert.equal(await page.evaluate(()=>window.oauthNavigation),null);
  await action('notification-connect-close').click();
- await screenshot('notifications');
+ await page.locator('.bp-body').evaluate(el=>el.scrollTop=0);await screenshot('notifications');
  await page.setViewportSize({width:1920,height:1080});await screenshot('notifications-wide');
  assert.equal(await page.locator('.bp-body').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
  await page.setViewportSize({width:1440,height:900});
