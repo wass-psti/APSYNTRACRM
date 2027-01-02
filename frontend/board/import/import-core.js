@@ -261,6 +261,10 @@ function normalizeImportDate(value){
  }
  return null;
 }
+// Leading-zero integer text is an identifier-like value, not an inferred number.
+export function hasPaddedIntegerText(values){
+ return values.some(value=>typeof value==='string'&&/^[+-]?0\d+$/.test(value.trim()));
+}
 export function inferImportType(header,values=[]){
  const label=key(header),all=values.map(clean).filter(Boolean),sample=all.slice(0,100);
  // An entirely empty source column has no evidence for a choice schema.
@@ -278,6 +282,8 @@ export function inferImportType(header,values=[]){
  if(label.includes('url')||label.includes('website'))return 'url';
  // Scan the entire source column: long descriptions can appear after the first 100 rows.
  if(all.some(value=>value.length>1000))return 'long_text';
+ // Check every row before sampled numeric/Boolean inference can discard zeroes.
+ if(hasPaddedIntegerText(values))return 'text';
  if(!sample.length)return 'text';
  if(sample.every(x=>/^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)%$/.test(x)))return 'percentage';
  if(sample.every(x=>/^(true|false|yes|no|0|1)$/i.test(x)))return 'checkbox';

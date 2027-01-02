@@ -8,7 +8,7 @@ import {detectMondayCheckboxMarkers} from '../../monday-import-compat.js';
 import {importMappingReadiness,skipPendingImportChoice,
  matchConfiguredImportChoice,reassignImportItemMapping} from './import-readiness.js';
 import {availableImportColumns,initialImportMappings,CREATABLE_IMPORT_TYPES,
- buildImportPlan,reviewImportSourceRows,BOARD_IMPORT_MATCH_TYPES} from './import-core.js?v=cp-board-import-parity-01d1';
+ buildImportPlan,reviewImportSourceRows,BOARD_IMPORT_MATCH_TYPES} from './import-core.js?v=cp-board-import-parity-01d1-cp-board-import-padded-identifiers-01';
 import {executeBoardImportBatched,IMPORT_BATCH_SIZE,importBatchSize} from './import-batches.js?v=cp-board-import-parity-01d1';
 import {readImportRecovery,clearImportRecovery,sealImportRecovery,
  importDigest,verifyImportRecovery} from './import-durable.js?v=cp-board-import-parity-01d1';
@@ -49,7 +49,7 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
  overlay.className='aps-import-overlay';
  overlay.setAttribute('role','presentation');
  const previousFocus=document.activeElement;
- const [{mountBoardImportReact}]=await Promise.all([import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-10d-pdf-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-import-parity-01c-cp-board-import-parity-01d1-cp-board-column-types-16-cp-board-import-parity-01d2-cp-board-import-parity-01d4-hierarchy-cp-board-import-hierarchy-default-01-cp-board-update-feed-menu-17-cp-board-import-hierarchy-visibility-01-cp-board-import-xls-01'),loadImportStyle()]);
+ const [{mountBoardImportReact}]=await Promise.all([import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-10d-pdf-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-import-parity-01c-cp-board-import-parity-01d1-cp-board-column-types-16-cp-board-import-parity-01d2-cp-board-import-parity-01d4-hierarchy-cp-board-import-hierarchy-default-01-cp-board-update-feed-menu-17-cp-board-import-hierarchy-visibility-01-cp-board-import-xls-01-cp-board-import-padded-identifiers-01'),loadImportStyle()]);
  const chrome=mountBoardImportReact(overlay);
  const close=()=>{
   if(state.busy)return;

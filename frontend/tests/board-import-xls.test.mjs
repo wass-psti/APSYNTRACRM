@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as X from '../board/import/vendor/sheetjs/xlsx.mjs';
 import {parseImportFile} from '../board/import/import-parse.js';
+import {inferImportType,initialImportMappings,valueAsType} from '../board/import/import-core.js';
+import {selectSpreadsheetHeader,suggestSpreadsheetTypes} from '../board/import/spreadsheet-board.js';
 import {classifyMondayHierarchy} from '../board/import/monday-export-hierarchy.js';
 function file(rows,configure=()=>{}){
  const wb=X.utils.book_new(),sheet=X.utils.aoa_to_sheet(rows);
@@ -73,4 +75,31 @@ test('BIFF8 cached numeric, Boolean and text formula results do not produce miss
   assert.equal(raw.sheets[0].entries[2].values[1],String(value));
   assert.deepEqual(raw.sheets[0].formulaWarnings,[]);
  }
+});
+
+test('padded integer identifiers are inferred as Text in CSV and binary XLS after row 100',async()=>{
+ const headers=['Name','Identifier','Amount'];
+ const rows=[headers,...Array.from({length:101},(_,i)=>['Row '+(i+1),String(i+10),i+0.5]),['Last','00123',12.5]];
+ const files=[new File([rows.map(row=>row.join(',')).join('\n')],'identifiers.csv'),file(rows)];
+ for(const source of files){
+  const raw=(await parseImportFile(source,{rawRows:true})).sheets[0];
+  const sheet=selectSpreadsheetHeader(raw,1);
+  assert.equal(sheet.rows.at(-1)[1],'00123',source.name);
+  assert.deepEqual(suggestSpreadsheetTypes(sheet,0),['item','text','number'],source.name);
+  const mappings=initialImportMappings(sheet,{columns:[]},{canCreate:true});
+  assert.equal(mappings[1].action,'create',source.name);
+  assert.equal(mappings[1].columnType,'text',source.name);
+  assert.equal(valueAsType(sheet.rows.at(-1)[1],'text'),'00123',source.name);
+  const numberColumn={id:'10000000-0000-4000-8000-000000000001',name:'Identifier',
+   data_type:'number',column_key:'col_0',config:{},visible:true,system_key:null};
+  const existing=initialImportMappings(sheet,{columns:[numberColumn]},{canCreate:true});
+  assert.equal(existing[1].action,'existing',source.name);
+  assert.equal(existing[1].targetType,'number',source.name);
+  assert.equal(valueAsType(sheet.rows.at(-1)[1],'number'),123,source.name);
+ }
+ assert.equal(inferImportType('Amount',['0.01','12.5']),'number');
+ assert.equal(inferImportType('Amount',['0','2']),'number');
+ assert.equal(inferImportType('Status',['00123']),'status');
+ assert.equal(inferImportType('Phone',['00123']),'phone');
+ assert.equal(inferImportType('Identifier',['00']),'text');
 });
