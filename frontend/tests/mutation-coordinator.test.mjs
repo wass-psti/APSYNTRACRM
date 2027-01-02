@@ -15,7 +15,7 @@ function fixture(){
   fingerprint:digest,
   dispatch:async(meta,payload)=>{
    calls++;attempts.push({id:meta.requestId,payload});
-   if(mode==='reject') throw Object.assign(Error('invalid'),{definite:true});
+   if(mode==='reject'||mode==='conflict') throw Object.assign(Error('invalid'),{definite:true,conflict:mode==='conflict'});
    if(!saved.has(meta.requestId)){writes++;saved.set(meta.requestId,{...payload,id:meta.requestId});}
    const response=saved.get(meta.requestId);
    if(gate)await gate.promise;
@@ -30,20 +30,37 @@ function fixture(){
     return {status:'unknown'};
    return {status:'confirmed',value:row};
   },
-  rejected:error=>error?.definite===true?'Invalid payload':null
+  rejected:error=>error?.definite===true?{status:error.conflict?'conflict':'rejected',reason:error.conflict?'Revision conflict':'Invalid payload'}:null
  };
  return {adapter,attempts,saved,newId:()=>String(++sequence),stats:()=>({calls,writes,readCalls}),
   setMode:value=>mode=value,setUnavailable:value=>readUnavailable=value,
   setActor:value=>actor=value,setWorkspace:value=>workspace=value,setGate:value=>gate=value};
 }
 function journal(){
- let failSave=false,failLoad=false,failClear=false;
- const rows=new Map(),history=[];
- return {rows,history,setFailSave:v=>failSave=v,setFailLoad:v=>failLoad=v,setFailClear:v=>failClear=v,
+ let failSave=false,failAfterReserve=false,failLoad=false,failClear=false;
+ let nonce=0;
+ const rows=new Map(),owners=new Map(),generations=new Map(),history=[];
+ const generation=slot=>String(generations.get(slot)??0);
+ const advance=slot=>generations.set(slot,(generations.get(slot)??0)+1);
+ const read=slot=>({generation:generation(slot),metadata:structuredClone(rows.get(slot)??null),reservationId:owners.get(slot)??null});
+ const same=(left,right)=>left&&JSON.stringify(left)===JSON.stringify(right);
+ return {rows,history,newReservationId:()=>String(++nonce),setFailSave:v=>failSave=v,setFailAfterReserve:v=>failAfterReserve=v,setFailLoad:v=>failLoad=v,setFailClear:v=>failClear=v,
   adapter:{
-   async load(slot){if(failLoad)throw Error('unavailable');return rows.get(slot)??null;},
-   async save(slot,metadata){if(failSave)throw Error('unavailable');history.push(structuredClone(metadata));rows.set(slot,structuredClone(metadata));},
-   async clear(slot,id){if(failClear)throw Error('unavailable');assert.equal(rows.get(slot)?.requestId,id);rows.delete(slot);}
+   async load(slot){if(failLoad)throw Error('unavailable');return read(slot);},
+   async reserve(slot,expected,metadata,reservationId){
+    if(failSave)throw Error('unavailable');
+    const existing=rows.get(slot);
+    if(same(existing,metadata))return {acquired:false,snapshot:read(slot)};
+    if(existing||expected!==generation(slot))return {acquired:false,snapshot:read(slot)};
+    history.push(structuredClone(metadata));rows.set(slot,structuredClone(metadata));owners.set(slot,reservationId);advance(slot);
+    if(failAfterReserve)throw Error('reservation response lost');
+    return {acquired:true,snapshot:read(slot)};
+   },
+   async clear(slot,metadata,reservationId){
+    if(failClear)throw Error('unavailable');
+    if(same(rows.get(slot),metadata)&&(reservationId===undefined||owners.get(slot)===reservationId)){rows.delete(slot);owners.delete(slot);advance(slot);}
+    return read(slot);
+   }
   }};
 }
 test('double click and duplicate begin single-flight, immutable payload, new identical confirmed request gets a new key',async()=>{
@@ -59,7 +76,7 @@ test('double click and duplicate begin single-flight, immutable payload, new ide
 test('cancel before dispatch and reopen a changed draft invalidates old handle',async()=>{
  const f=fixture(),c=createMutationCoordinator({newId:f.newId});
  const a=await c.begin(intent(),{name:'old'},f.adapter);
- assert.equal(a.discard(),true);
+ assert.equal(await a.discard(),true);
  const b=await c.begin(intent(),{name:'new'},f.adapter);
  assert.equal((await a.execute()).status,'blocked');assert.equal((await b.execute()).status,'confirmed');assert.notEqual(a.metadata.requestId,b.metadata.requestId);
  assert.equal(f.stats().writes,1);
@@ -69,7 +86,7 @@ test('unmount cannot cancel dispatched work; old callback suppressed, new view a
  let oldCurrent=true,old=0,latest=0;
  const a=await c.begin(intent(),{name:'one'},f.adapter);
  const first=a.execute({current:()=>oldCurrent,report:()=>old++});
- assert.equal(a.discard(),false);
+ assert.equal(await a.discard(),false);
  oldCurrent=false;
  const b=await c.begin(intent(),{name:'one'},f.adapter);
  const second=b.execute({current:()=>true,report:()=>latest++});
@@ -93,7 +110,7 @@ test('ambiguous keyed write blocks changed payload, changed operation class, and
  const a=await c.begin(intent(),{name:'one'},f.adapter);assert.equal((await a.execute()).status,'unknown');
  await assert.rejects(c.begin(intent(),{name:'different'},f.adapter),/unresolved/);
  await assert.rejects(c.begin(intent('hold'),{name:'one'},f.adapter),/unresolved/);
- assert.equal(a.discard(),false);assert.equal((await a.execute()).status,'blocked');assert.equal(f.stats().calls,1);
+ assert.equal(await a.discard(),false);assert.equal((await a.execute()).status,'blocked');assert.equal(f.stats().calls,1);
  f.setMode('ok');assert.equal((await a.retry()).status,'confirmed');
  assert.deepEqual(f.attempts[0],f.attempts[1]);assert.equal(f.stats().writes,1);
 });
@@ -119,7 +136,7 @@ test('definite initial rejection is terminal; ambiguous retry rejection cannot e
  f.setMode('reject');assert.equal((await b.retry()).status,'unknown');assert.equal((await b.reconcile()).status,'confirmed');
 });
 test('durable journal is metadata only, required load/save failure blocks dispatch, reload reconciles same intent',async()=>{
- const f=fixture(),j=journal(),options={newId:f.newId,journal:j.adapter,durable:true};
+ const f=fixture(),j=journal(),options={newId:f.newId,journal:j.adapter,newReservationId:j.newReservationId,durable:true};
  assert.throws(()=>createMutationCoordinator({newId:f.newId,durable:true}),/journal required/);
  const c=createMutationCoordinator(options);
  j.setFailLoad(true);await assert.rejects(c.begin(intent(),{name:'one'},f.adapter),/journal could not be read/);
@@ -139,10 +156,10 @@ test('invalid digest, colliding generated identity, and optional stale journal c
  await assert.rejects(c.begin(intent(),{name:'one'},bad),/Invalid mutation digest/);
  const a=await c.begin(intent(),{name:'one'},f.adapter);assert.equal((await a.execute()).status,'confirmed');
  await assert.rejects(c.begin(intent('keyed',{resource:'draft-2'}),{name:'two'},f.adapter),/collision/);
- const j=journal(),d=createMutationCoordinator({newId:f.newId,journal:j.adapter,durable:true});
+ const j=journal(),d=createMutationCoordinator({newId:f.newId,journal:j.adapter,newReservationId:j.newReservationId,durable:true});
  const b=await d.begin(intent(),{name:'one'},f.adapter);j.setFailClear(true);
  const result=await b.execute();assert.equal(result.status,'confirmed');assert.equal(result.journalWarning,true);assert.equal(j.rows.size,1);
- const recovered=createMutationCoordinator({newId:f.newId,journal:j.adapter,durable:true});
+ const recovered=createMutationCoordinator({newId:f.newId,journal:j.adapter,newReservationId:j.newReservationId,durable:true});
  const retry=await recovered.begin(intent(),{name:'one'},f.adapter);assert.equal(retry.status(),'unknown');
  j.setFailClear(false);assert.equal((await retry.reconcile()).status,'confirmed');assert.equal(j.rows.size,0);
 });
@@ -167,10 +184,76 @@ test('CAS readback mismatch is unknown, never manufactured confirmation or dupli
 });
 test('journal write interrupted by scope change never dispatches; original scope can safely resume',async()=>{
  const f=fixture(),gate=deferred();let saveStarted=false;
- const j=journal(),wrapped={...j.adapter,save:async (...args)=>{saveStarted=true;await gate.promise;await j.adapter.save(...args);}};
- const c=createMutationCoordinator({newId:f.newId,journal:wrapped,durable:true});
+ const j=journal(),wrapped={...j.adapter,reserve:async (...args)=>{saveStarted=true;await gate.promise;return j.adapter.reserve(...args);}};
+ const c=createMutationCoordinator({newId:f.newId,journal:wrapped,newReservationId:j.newReservationId,durable:true});
  const a=await c.begin(intent(),{name:'one'},f.adapter);
  const pending=a.execute();while(!saveStarted)await Promise.resolve();
  f.setActor('other');gate.resolve();assert.equal((await pending).status,'blocked');
  assert.equal(f.stats().calls,0);f.setActor('actor-1');assert.equal((await a.execute()).status,'confirmed');assert.equal(f.stats().writes,1);
+});
+
+test('atomic cross-coordinator reservation prevents different key and stale generation dispatch; existing stable key can reopen',async()=>{
+ const f=fixture(),j=journal();
+ const c1=createMutationCoordinator({newId:()=> 'first',journal:j.adapter,newReservationId:j.newReservationId,durable:true});
+ const c2=createMutationCoordinator({newId:()=> 'second',journal:j.adapter,newReservationId:j.newReservationId,durable:true});
+ const a=await c1.begin(intent(),{name:'one'},f.adapter),b=await c2.begin(intent(),{name:'one'},f.adapter);
+ const gate=deferred();f.setGate(gate);
+ const inFlight=a.execute();while(f.stats().calls===0)await Promise.resolve();
+ assert.equal((await b.execute()).status,'blocked');assert.equal(f.stats().calls,1);
+ assert.equal(await b.discard(),true);
+ const resumed=await c2.begin(intent(),{name:'one'},f.adapter);assert.equal(resumed.metadata.requestId,a.metadata.requestId);
+ assert.equal(resumed.status(),'unknown');assert.equal((await resumed.reconcile()).status,'confirmed');assert.equal(f.stats().calls,1);
+ gate.resolve();assert.equal((await inFlight).status,'confirmed');assert.equal(f.stats().writes,1);
+ const c3=createMutationCoordinator({newId:()=> 'third',journal:j.adapter,newReservationId:j.newReservationId,durable:true});
+ const c4=createMutationCoordinator({newId:()=> 'fourth',journal:j.adapter,newReservationId:j.newReservationId,durable:true});
+ const third=await c3.begin(intent(),{name:'one'},f.adapter),fourth=await c4.begin(intent(),{name:'one'},f.adapter);
+ assert.equal((await third.execute()).status,'confirmed');
+ assert.equal((await fourth.execute()).status,'blocked');assert.equal((await fourth.execute()).status,'blocked');
+ assert.equal(f.stats().calls,2);assert.equal(await fourth.discard(),true);
+});
+test('lost reservation response and failed compare-key cleanup retain original undispatched handle; changed draft blocked',async()=>{
+ const f=fixture(),j=journal(),c=createMutationCoordinator({newId:f.newId,journal:j.adapter,newReservationId:j.newReservationId,durable:true});
+ const a=await c.begin(intent(),{name:'one'},f.adapter);
+ j.setFailAfterReserve(true);j.setFailClear(true);
+ assert.equal((await a.execute()).status,'blocked');assert.equal(f.stats().calls,0);assert.equal(j.rows.size,1);
+ assert.equal(await a.discard(),false);
+ await assert.rejects(c.begin(intent(),{name:'different'},f.adapter),/unresolved/);
+ const existing=await c.begin(intent(),{name:'one'},f.adapter);assert.equal(existing.metadata.requestId,a.metadata.requestId);
+ j.setFailClear(false);j.setFailAfterReserve(false);
+ assert.equal(await existing.discard(),true);assert.equal(j.rows.size,0);
+ const fresh=await c.begin(intent(),{name:'different'},f.adapter);assert.notEqual(fresh.metadata.requestId,a.metadata.requestId);
+ assert.equal((await fresh.execute()).status,'confirmed');assert.equal(f.stats().writes,1);
+});
+test('scope switch after reservation disallows discard until original scope returns; exact cleanup never dispatches',async()=>{
+ const f=fixture(),j=journal(),gate=deferred();let reserved=false;
+ const adapter={...j.adapter,reserve:async (...args)=>{
+  const result=await j.adapter.reserve(...args);reserved=true;await gate.promise;return result;
+ }};
+ const c=createMutationCoordinator({newId:f.newId,journal:adapter,newReservationId:j.newReservationId,durable:true});
+ const a=await c.begin(intent(),{name:'one'},f.adapter),pending=a.execute();
+ while(!reserved)await Promise.resolve();f.setActor('other');gate.resolve();
+ assert.equal((await pending).status,'blocked');assert.equal(await a.discard(),false);assert.equal(j.rows.size,1);assert.equal(f.stats().calls,0);
+ f.setActor('actor-1');j.setFailClear(true);assert.equal(await a.discard(),false);
+ await assert.rejects(c.begin(intent(),{name:'different'},f.adapter),/unresolved/);
+ j.setFailClear(false);assert.equal(await a.discard(),true);assert.equal(j.rows.size,0);
+});
+test('initial proven CAS conflict is distinct, but retry conflict does not erase prior ambiguity',async()=>{
+ const f=fixture(),c=createMutationCoordinator({newId:f.newId});
+ f.setMode('conflict');const a=await c.begin(intent('cas'),{name:'one'},f.adapter);
+ assert.deepEqual(await a.execute(),{status:'conflict',reason:'Revision conflict'});
+ assert.equal(a.status(),'conflict');assert.equal(f.stats().writes,0);
+ const next=await c.begin(intent('keyed'),{name:'one'},f.adapter);assert.notEqual(next.metadata.requestId,a.metadata.requestId);
+ f.setMode('lost');assert.equal((await next.execute()).status,'unknown');
+ f.setMode('conflict');assert.equal((await next.retry()).status,'unknown');assert.equal((await next.reconcile()).status,'confirmed');
+});
+
+test('same generated key collision across coordinators cannot dispatch a second non-replayable operation',async()=>{
+ const f=fixture(),j=journal();
+ const a=await createMutationCoordinator({newId:()=> 'collision',journal:j.adapter,newReservationId:j.newReservationId,durable:true}).begin(intent('hold'),{name:'one'},f.adapter);
+ const b=await createMutationCoordinator({newId:()=> 'collision',journal:j.adapter,newReservationId:j.newReservationId,durable:true}).begin(intent('hold'),{name:'one'},f.adapter);
+ const gate=deferred();f.setGate(gate);
+ const pending=a.execute();while(f.stats().calls===0)await Promise.resolve();
+ assert.equal((await b.execute()).status,'blocked');assert.equal(b.status(),'unknown');assert.equal((await b.retry()).status,'blocked');assert.equal(await b.discard(),false);
+ gate.resolve();assert.equal((await pending).status,'confirmed');assert.equal((await b.reconcile()).status,'confirmed');
+ assert.equal(f.stats().calls,1);assert.equal(f.stats().writes,1);
 });
