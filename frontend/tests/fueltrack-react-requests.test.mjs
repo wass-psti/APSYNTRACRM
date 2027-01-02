@@ -12,8 +12,6 @@ import {
 import {
   getFuelTrackSubmissionKey,
   clearFuelTrackSubmissionKey,
-  replaceFuelTrackSubmissionKey,
-  isFuelTrackTerminalRequestState,
 } from "../fueltrack-v3-submission-key.js";
 
 const workspaceId = "00000000-0000-4000-8000-000000000001";
@@ -436,17 +434,15 @@ test("FuelTrack verified success clears its pending key so a later intentional r
   assert.equal(clearFuelTrackSubmissionKey({...context,key:first.key}),false);
 });
 
-test("FuelTrack idempotency continues in memory when session storage is unavailable",()=>{
-  const storage={
-    getItem(){throw new Error("storage unavailable");},
-    setItem(){throw new Error("storage unavailable");},
-  };
+test("FuelTrack blocks a new write when session storage cannot persist the recovery key",()=>{
   const key="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-  const result=getFuelTrackSubmissionKey({
-    fingerprint:"valid payload",userId:"user-a",workspaceId,boardId:FUELTRACK_V3_ID,
-    storage,createId:()=>key,
-  });
-  assert.equal(result.key,key);
+  const base={fingerprint:"valid payload",userId:"user-a",workspaceId,boardId:FUELTRACK_V3_ID,createId:()=>key};
+  const fail=()=>{throw Error("storage unavailable");};
+  for(const storage of [null,{getItem:fail,setItem:fail},{getItem:()=>null,setItem:fail},{getItem:()=>null,setItem(){}}]){
+    assert.throws(()=>getFuelTrackSubmissionKey({...base,storage}),/safely save the submission recovery key/);
+  }
+  const storage=createFuelTrackMemoryStorage();
+  assert.equal(getFuelTrackSubmissionKey({...base,storage}).key,key);
 });
 
 test("FuelTrack request submission restores and clears its scoped pending key in the delegated handler",()=>{
@@ -460,24 +456,25 @@ test("FuelTrack request submission restores and clears its scoped pending key in
   assert.match(index,/cp-ft-ops-01a-m2-idempotency-01-20261210/);
 });
 
-test("FuelTrack rotates a stale idempotency key when an earlier request is terminal",()=>{
-  const storage=createFuelTrackMemoryStorage();
-  const fingerprint=JSON.stringify({kind:"vehicle",details:{plate:"TEST-01",purpose:"Repeat trip request"}});
-  const firstKey="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-  const replacementKey="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-  const context={fingerprint,userId:"user-a",workspaceId,boardId:FUELTRACK_V3_ID,storage};
-  const first=getFuelTrackSubmissionKey({...context,createId:()=>firstKey});
-  const replacement=replaceFuelTrackSubmissionKey({...context,createId:()=>replacementKey});
-  const retry=getFuelTrackSubmissionKey({...context,createId:()=> "cccccccc-cccc-4ccc-8ccc-cccccccccccc"});
-  assert.equal(first.key,firstKey);
-  assert.equal(replacement.key,replacementKey);
-  assert.equal(retry.key,replacementKey);
+test("FuelTrack retries an existing durable key after storage recovers, never replacing a lost marker",()=>{
+  const storage=createFuelTrackMemoryStorage(), base={fingerprint:"identical trip",userId:"user-a",workspaceId,boardId:FUELTRACK_V3_ID,storage};
+  const firstKey="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", secondKey="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  assert.equal(getFuelTrackSubmissionKey({...base,createId:()=>firstKey}).key,firstKey);
+  const blocked={getItem(){throw Error('denied');},setItem(){throw Error('denied');}};
+  assert.throws(()=>getFuelTrackSubmissionKey({...base,storage:blocked,createId:()=>secondKey}),/safely save/);
+  assert.equal(getFuelTrackSubmissionKey({...base,createId:()=>secondKey}).key,firstKey);
+  assert.throws(()=>getFuelTrackSubmissionKey({...base,storage:createFuelTrackMemoryStorage(),expectedKey:firstKey,createId:()=>secondKey}),/safely save/);
+  assert.equal(clearFuelTrackSubmissionKey({...base,storage:blocked,key:firstKey}),false);
+  assert.equal(clearFuelTrackSubmissionKey({...base,key:firstKey}),true);
+  assert.equal(getFuelTrackSubmissionKey({...base,createId:()=>secondKey}).key,secondKey);
 });
 
-test("FuelTrack only rotates idempotency keys for terminal request states",()=>{
-  assert.equal(isFuelTrackTerminalRequestState("completed"),true);
-  assert.equal(isFuelTrackTerminalRequestState("rejected"),true);
-  assert.equal(isFuelTrackTerminalRequestState("submitted"),false);
-  assert.equal(isFuelTrackTerminalRequestState("approved"),false);
-  assert.equal(isFuelTrackTerminalRequestState("refueling_done"),false);
+test("FuelTrack never silently discards unresolved keys or corrupt recovery data",()=>{
+  const storage=createFuelTrackMemoryStorage(), base={userId:"user-a",workspaceId,boardId:FUELTRACK_V3_ID,storage};
+  for(let i=0;i<100;i++)getFuelTrackSubmissionKey({...base,fingerprint:'trip '+i,createId:()=>`aaaaaaaa-aaaa-4aaa-8aaa-${String(i).padStart(12,'0')}`});
+  assert.throws(()=>getFuelTrackSubmissionKey({...base,fingerprint:'new trip',createId:()=>"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"}),/unresolved/);
+  assert.equal(getFuelTrackSubmissionKey({...base,fingerprint:'trip 0',createId:()=>"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"}).key,'aaaaaaaa-aaaa-4aaa-8aaa-000000000000');
+  storage.setItem('apsyntra:fueltrack:v3:pending-submissions:v1','invalid JSON');
+  assert.throws(()=>getFuelTrackSubmissionKey({...base,fingerprint:'new trip',createId:()=>"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"}),/safely save/);
+  assert.equal(storage.inspect('apsyntra:fueltrack:v3:pending-submissions:v1'),'invalid JSON');
 });

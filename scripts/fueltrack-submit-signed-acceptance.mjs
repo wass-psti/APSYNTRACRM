@@ -71,6 +71,45 @@ try{
  await openForm(page);await page.locator('label[for="ft3-mode-container"]').click();await page.locator('#ft3-quantity').selectOption('custom');await page.locator('#ft3-custom-count').fill('4');await page.locator('#ft3-responsible').selectOption(FUELTRACK_PERSON_OPTIONS[0]);await page.locator('#ft3-container-purpose').fill('Controlled container fuel request');
  const container=await submit(page);assert.notEqual(container.id,repeat.id);assert.equal(submits,3);
  const all=await db.query('select id,kind,state,details from public.fueltrack_v3_requests where requested_by=$1 order by created_at,id',[employee.id]);assert.equal(all.rowCount,3);assert.equal(all.rows.filter(r=>r.kind==='vehicle').length,2);assert.equal(all.rows.find(r=>r.id===container.id).details.containerCount,4);
+ // Isolate the retry case with a fresh genuine employee. Only the recovery-key
+ // storage slot is faulted; auth/session state and the actual signed RPC are untouched.
+ const recoveryActor=await actor('User'),recovery=await signIn(recoveryActor,390),rp=recovery.page;
+ const recoveryKey='apsyntra:fueltrack:v3:pending-submissions:v1';
+ await recovery.context.addInitScript(key=>{
+  const nativeGet=Storage.prototype.getItem,nativeSet=Storage.prototype.setItem;
+  Storage.prototype.getItem=function(name){if(name===key&&window.__ftRecoveryFault==='read')throw new DOMException('Storage denied','SecurityError');return nativeGet.call(this,name);};
+  Storage.prototype.setItem=function(name,value){if(name===key&&window.__ftRecoveryFault==='write')throw new DOMException('Storage denied','QuotaExceededError');return nativeSet.call(this,name,value);};
+ },recoveryKey);
+ await rp.reload({waitUntil:'domcontentloaded'});await openForm(rp);await fillVehicle(rp);
+ const count=async()=>Number((await db.query('select count(*) from public.fueltrack_v3_requests where requested_by=$1',[recoveryActor.id])).rows[0].count);
+ let recoveryCalls=[];rp.on('request',request=>{if(new URL(request.url()).pathname==='/rest/v1/rpc/fueltrack_v3_submit'&&request.method()==='POST')recoveryCalls.push(request.postDataJSON().p_client_key);});
+ await rp.evaluate(()=>{window.__ftRecoveryFault='write';});await rp.locator('.ftx-submit').click();
+ await rp.waitForFunction(()=>document.querySelector('#ft3-new-catalog-note')?.textContent.includes('safely save the submission recovery key'));
+ assert.equal(recoveryCalls.length,0);assert.equal(await count(),0);assert.equal(await rp.locator('#ft3-purpose').inputValue(),purpose);
+ await rp.evaluate(()=>{window.__ftRecoveryFault='';});
+ // Commit on the disposable DB then deliberately drop the response seen by the browser.
+ let lostReceipt;let resolveLost;const lost=new Promise(r=>resolveLost=r);
+ const submitPattern='**/rest/v1/rpc/fueltrack_v3_submit';
+ await rp.route(submitPattern,async route=>{try{const upstream=await route.fetch();assert.equal(upstream.status(),200);lostReceipt=await upstream.json();assert.equal(lostReceipt.idempotent,false);await route.abort('failed');resolveLost();}catch(e){resolveLost(e);}});
+ await rp.locator('.ftx-submit').click();const lostError=await lost;if(lostError)throw lostError;
+ await rp.locator('.ftx-submit').waitFor({state:'visible'});await rp.waitForFunction(()=>!document.querySelector('.ftx-submit')?.disabled);
+ await rp.unroute(submitPattern);assert.equal(await count(),1);assert.equal(recoveryCalls.length,1);
+ assert.equal(await rp.locator('#ft3-purpose').inputValue(),purpose);
+ const recoveryRejected=await rpc(manager,'fueltrack_v3_decide',{p_board_id:boardId,p_request_id:lostReceipt.id,p_expected_revision:lostReceipt.revision,p_decision:'rejected',p_reason:'Disposable lost-ack recovery test'});assert.equal(recoveryRejected.state,'rejected');
+ // A reload with temporarily inaccessible storage must not mint a replacement key.
+ await rp.reload({waitUntil:'domcontentloaded'});await openForm(rp);await fillVehicle(rp);
+ await rp.evaluate(()=>{window.__ftRecoveryFault='read';});await rp.locator('.ftx-submit').click();
+ await rp.waitForFunction(()=>document.querySelector('#ft3-new-catalog-note')?.textContent.includes('safely save the submission recovery key'));
+ assert.equal(recoveryCalls.length,1);assert.equal(await count(),1);assert.equal(await rp.locator('#ft3-purpose').inputValue(),purpose);
+ await rp.evaluate(()=>{window.__ftRecoveryFault='';});
+ const [replayResponse]=await Promise.all([rp.waitForResponse(r=>new URL(r.url()).pathname==='/rest/v1/rpc/fueltrack_v3_submit'),rp.locator('.ftx-submit').click()]);
+ assert.equal(replayResponse.status(),200);const replay=await replayResponse.json();assert.equal(replay.id,lostReceipt.id);assert.equal(replay.idempotent,true);assert.equal(replay.state,'rejected');
+ await rp.waitForURL(url=>url.hash==='#/fueltrack/requests');assert.equal(await count(),1);assert.deepEqual(recoveryCalls,[recoveryCalls[0],recoveryCalls[0]]);
+ // Fresh, deliberate repeat after the recovered receipt clears the durable marker.
+ await openForm(rp);await fillVehicle(rp);const deliberate=await submit(rp);assert.notEqual(deliberate.id,lostReceipt.id);assert.equal(await count(),2);assert.equal(recoveryCalls.length,3);assert.notEqual(recoveryCalls[2],recoveryCalls[0]);
+ const recoveryAudit=await db.query("select request_id,count(*)::int as n from public.fueltrack_v3_audit_events where request_id=any($1::uuid[]) and operation='submit' group by request_id",[[lostReceipt.id,deliberate.id]]);assert.equal(recoveryAudit.rowCount,2);assert.ok(recoveryAudit.rows.every(r=>r.n===1));
+ assert.deepEqual(recovery.errors,[]);
+ console.log('FUELTRACK_RECOVERY_SIGNED_PASS storage write/read denial zero RPCs; lost ACK persisted exactly once; terminal replay same key and row; deliberate new submission once');
  const desktop=await signIn(await actor('User'),1440);await openForm(desktop.page);await fillVehicle(desktop.page);await submit(desktop.page);assert.deepEqual(desktop.errors,[]);assert.deepEqual(mobile.errors,[]);
  console.log('FUELTRACK_REAL_SIGNED_SUBMIT_PASS mobile invalid feedback; valid vehicle; identical terminal repeat; container; desktop vehicle; 4 exact signed writes, no duplicates, persisted request data and unchanged role scope');
 }finally{await browser?.close();await db.end().catch(()=>{});if(server.listening)await new Promise(r=>server.close(r));}
