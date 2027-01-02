@@ -90,3 +90,56 @@ test('VAT requires explicit rate on create and preserves persisted rates on edit
  assert.equal(orderEditorDraft({...record,vat_rate:'0.0000'}).vatRate,'0.0000');
  assert.equal(orderEditorDraft({...record,vat_rate:'5.5000'}).vatRate,'5.5000');
 });
+
+test('persistent create state accepts a new route guard but never a detached invocation',async()=>{
+ let route='dashboard',scopeCurrent=true,writes=0;
+ const fromDashboard=()=>route==='dashboard',fromOrders=()=>route==='all-orders';
+ const save=createOrderEditorSave({client:{create:async()=>{writes++;return record;},detail:async()=>record},newId:()=> 'stable',isCurrent:()=>scopeCurrent});
+ route='all-orders';
+ await assert.rejects(save(draft,{isCurrent:fromDashboard}),/session changed/);
+ assert.equal(writes,0);
+ assert.equal(await save(draft,{isCurrent:fromOrders}),record);
+ assert.equal(writes,1);
+ scopeCurrent=false;
+ await assert.rejects(save({...draft,poNumber:'00002'},{isCurrent:fromOrders}),/session changed/);
+ assert.equal(writes,1);
+});
+test('lost create response locks original payload and key across editor navigation',async()=>{
+ let route='dashboard',writes=0,release,entered;
+ const started=new Promise(resolve=>{entered=resolve;});
+ const calls=[];
+ const client={create:async(order,id)=>{
+  calls.push({id,order});writes++;
+  if(writes===1){entered();await new Promise(resolve=>{release=resolve;});throw Object.assign(Error('timeout'),{status:0});}
+  return record;
+ },detail:async()=>record};
+ const save=createOrderEditorSave({client,newId:()=> 'stable'});
+ const first=save(draft,{isCurrent:()=>route==='dashboard'});
+ await started;
+ route='all-orders';
+ await assert.rejects(save(draft,{isCurrent:()=>route==='all-orders'}),/already in progress/);
+ release();
+ await assert.rejects(first,/timeout/);
+ assert.deepEqual(save.pendingDraft(),validateOrderDraft(draft).order);
+ await assert.rejects(save({...draft,notes:'different'},{isCurrent:()=>route==='all-orders'}),/uncertain/);
+ assert.equal(await save(save.pendingDraft(),{isCurrent:()=>route==='all-orders'}),record);
+ assert.deepEqual(calls,[{id:'stable',order:validateOrderDraft(draft).order},{id:'stable',order:validateOrderDraft(draft).order}]);
+ assert.equal(save.pendingDraft(),null);
+});
+test('acknowledged write whose readback completes after editor replacement stays recoverable',async()=>{
+ let active='first',writes=0,reads=0,release,entered;
+ const reading=new Promise(resolve=>{entered=resolve;});
+ const client={create:async()=>{writes++;return record;},detail:async()=>{
+  if(++reads===1){entered();await new Promise(resolve=>{release=resolve;});}
+  return record;
+ }};
+ const save=createOrderEditorSave({client,newId:()=> 'stable'});
+ const first=save(draft,{isCurrent:()=>active==='first'});
+ await reading;
+ active='second'; // Different mounted editor, even if the URL did not change.
+ release();
+ await assert.rejects(first,/Save may have completed/);
+ assert.deepEqual(save.pendingDraft(),validateOrderDraft(draft).order);
+ assert.equal(await save(save.pendingDraft(),{isCurrent:()=>active==='second'}),record);
+ assert.equal(writes,1);assert.equal(reads,2);assert.equal(save.pendingDraft(),null);
+});

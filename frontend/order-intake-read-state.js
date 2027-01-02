@@ -53,8 +53,9 @@ export function createOrderIntakeReadState({ clientFor, isCurrent, onChange, com
         } while (complete && hasMore);
         emit({ scope, rows, busy: false, refreshing: false, hasMore, error: '' });
       } catch (error) {
-        if (current(scope, run)) emit({ scope, rows: previous?.rows || [], busy: false, refreshing: false,
-          hasMore: previous?.hasMore ?? true, error: error?.message || 'Order retrieval failed' });
+        const accessDenied = [401, 403].includes(Number(error?.status)) || error?.code === '42501';
+        if (current(scope, run)) emit({ scope, rows: accessDenied ? [] : previous?.rows || [], busy: false, refreshing: false,
+          hasMore: accessDenied ? false : previous?.hasMore ?? true, error: error?.message || 'Order retrieval failed' });
       } finally {
         if (completeRun?.run === run) completeRun = null;
       }

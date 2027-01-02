@@ -47,6 +47,36 @@ const integrationFixture=fixture+
  const orderIntakeListRead={read:()=>null,clear:()=>{}};
  const currentOrderIntakeRead=()=>orderIntakeRead,completeOrderIntakeView=()=>true;
  let detailDelay=null,latestRevision=null;
+ const createRecords=new Map(),createAttempts=[],editAttempts=[],createReadbacks=[];
+ let heldCreate=null,heldReadback=null;
+ const createdOrder=id=>[...createRecords.values()].find(entry=>entry.row.id===id);
+ const nativeReceipt=(order,original)=>({...original,
+  po_number:order.poNumber,client_name:order.clientName,company:order.company,industry:order.industry,
+  po_date:order.poDate,date_received:order.dateReceived,delivery_date:order.deliveryDate,currency:order.currency,
+  po_amount:order.poAmount,vat_rate:order.vatRate,vat_classification:order.vatClassification||null,
+  procurement_expenses:order.procurementExpenses,status:order.status,account_manager:order.accountManager||'Unassigned',
+  buyer_in_charge:order.buyerInCharge,end_user_in_charge:order.endUserInCharge,notes:order.notes,
+  fiscal_year:Number(order.dateReceived.slice(0,4)),
+  vat_exclusive_amount:'100.00',vat_amount:'12.00',gross_profit:'95.00'});
+ window.integrationResetSaveFixture=()=>{
+  createRecords.clear();createAttempts.length=editAttempts.length=createReadbacks.length=0;
+  heldCreate=heldReadback=null;orderIntakeCreateSave=null;orderIntakeCreateScope=null;
+ };
+ window.integrationHoldCreate=lost=>{let release;const promise=new Promise(resolve=>{release=resolve;});heldCreate={promise,lost};window.integrationReleaseCreate=release;};
+ window.integrationHoldReadback=()=>{let release;const promise=new Promise(resolve=>{release=resolve;});heldReadback=promise;window.integrationReleaseReadback=release;};
+ window.integrationPendingDraft=()=>orderIntakeCreateSave?.pendingDraft()||null;
+ window.integrationSaveState=()=>({attempts:[...createAttempts],edits:[...editAttempts],readbacks:[...createReadbacks],records:[...createRecords.values()].map(entry=>entry.row)});
+ window.integrationFillNative=po=>{
+  const f=document.querySelector('#modal-form');
+  const fields={poNumber:po,clientName:'Synthetic client',poDate:'2026-11-24',dateReceived:'2026-11-24',
+   deliveryDate:'2026-12-01',company:'Fixture company',industry:'Water',accountManager:'Fixture manager',
+   buyerInCharge:'Fixture buyer',endUserInCharge:'Fixture end user',currency:'PHP',poAmount:'112.00',
+   vatRate:'12',procurementExpenses:'5.00',status:'Processed',notes:'Synthetic order'};
+  for(const [name,value] of Object.entries(fields))f.elements.namedItem(name).value=value;
+  f.elements.vatClassification.value='VATable';f.elements.vatClassification.dispatchEvent(new Event('change',{bubbles:true}));
+  f.elements.poAmount.dispatchEvent(new Event('input',{bubbles:true}));
+  return f.checkValidity();
+ };
  const documentStore=new Map();
  const fixtureEntry=(row,file,category)=>({id:file.id,workspace_id:row.workspace_id,order_id:row.id,record_kind:row.record_kind,order_revision:row.revision,category,filename:file.filename,stored:true,byte_count:file.byteCount});
  class OrderIntakeRegistryClient{
@@ -54,7 +84,29 @@ const integrationFixture=fixture+
   async documentTrace(row){return {rows:[...documentStore.values()].map(item=>item.entry).filter(item=>item.order_id===row.id),hasMore:false};}
   async saveClientPo(row,file){documentStore.set(file.id,{entry:fixtureEntry(row,file,'client_po'),file});}
   async readDocument(row,entry){const stored=documentStore.get(entry.id);if(stored.entry.order_id!==row.id)throw Error('Wrong order');return {blob:stored.file.blob,filename:stored.file.filename};}
-  async detail(id){if(detailDelay)await detailDelay;const value=rows.find(item=>item.id===id);return latestRevision===null?value:{...value,revision:latestRevision};}
+  async create(order,requestId){
+   createAttempts.push({requestId,order});
+   let entry=createRecords.get(requestId);
+   if(entry&&JSON.stringify(entry.order)!==JSON.stringify(order))throw Error('Fixture idempotency key conflict');
+   if(!entry){
+    // The synthetic response is known exact for the fixture's fixed amounts.
+    if(order.poAmount!=='112.00'||order.vatRate!=='12'||order.procurementExpenses!=='5.00')throw Error('Unexpected fixture financial input');
+    entry={order,row:nativeReceipt(order,{...row,id:crypto.randomUUID(),revision:1})};
+    createRecords.set(requestId,entry);
+   }
+   if(heldCreate){const hold=heldCreate;heldCreate=null;await hold.promise;if(hold.lost)throw Object.assign(Error('Fixture lost response'),{status:0});}
+   return entry.row;
+  }
+  async update(id,revision,order){
+   const entry=createdOrder(id);if(!entry||entry.row.revision!==revision)throw Error('Unexpected fixture revision');
+   editAttempts.push({id,revision,order});entry.row=nativeReceipt(order,{...entry.row,revision:revision+1});return entry.row;
+  }
+  async detail(id){
+   if(detailDelay)await detailDelay;
+   const entry=createdOrder(id);
+   if(entry){createReadbacks.push(id);if(heldReadback){const hold=heldReadback;heldReadback=null;await hold;}return entry.row;}
+   const value=rows.find(item=>item.id===id);return latestRevision===null?value:{...value,revision:latestRevision};
+  }
   async saveConfirmationDocument(doc,file){const {id,sha256}=file;documentStore.set(id,{entry:fixtureEntry(rows.find(row=>row.id===doc.orderId),file,'generated_confirmation'),file});window.integrationAudit={orderId:doc.orderId,total:doc.total,revision:doc.revision,currency:doc.currency,vatExclusiveAmount:doc.vatExclusiveAmount,vatAmount:doc.vatAmount,recordedCurrency:doc.recordedCurrency,currencyCorrectionVerified:doc.currencyCorrectionVerified,id,sha256};}
  }
  document.addEventListener('click',event=>{const link=event.target.closest('a[download]');if(link&&link.href.startsWith('blob:')){event.preventDefault();window.integrationDownload=link.download;}});
@@ -73,7 +125,7 @@ const integrationFixture=fixture+
  window.integrationView=(section='all-orders',id=null)=>{
   hideModal();orderIntakeActionRun++;orderIntakeRoute=parseOrderIntakeRoute(orderIntakeHref(section,{},id));
   history.replaceState(null,'',orderIntakeRoute.canonicalHash);
-  orderIntakeRecord=id?{row:rows.find(item=>item.id===id),activity:{rows:[]},documents:{rows:[...documentStore.values()].map(item=>item.entry).filter(item=>item.order_id===id),hasMore:false}}:null;
+  orderIntakeRecord=id?{row:createdOrder(id)?.row||rows.find(item=>item.id===id),activity:{rows:[]},documents:{rows:[...documentStore.values()].map(item=>item.entry).filter(item=>item.order_id===id),hasMore:false}}:null;
   window.integrationError=null;window.integrationAudit=null;window.integrationDownload=null;renderIntegration();
  };
  window.integrationReactView=async(section='all-orders',page=0,filters={})=>{
@@ -272,6 +324,82 @@ async function run(){
     const menu=await page.evaluate(`(()=>{const r=document.querySelector('.oi-row-menu-list').getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,viewport:innerWidth,height:innerHeight};})()`);
     assert.ok(menu.left>=-1&&menu.right<=menu.viewport+1&&menu.top>=-1&&menu.bottom<=menu.height+1,'row menu bounds '+JSON.stringify(menu));
     await page.evaluate('document.querySelector(".oi-row-menu").open=false');
+
+    // Real mounted New PO host and modal: cancellation, route change and save.
+    await page.evaluate("integrationResetSaveFixture();integrationView('dashboard')");
+    await clickVisible(page,'[data-oi-action=create]');
+    await until(()=>page.evaluate('!!document.querySelector("#modal-form [name=poNumber]")'),120);
+    await clickVisible(page,'.modal-actions [data-dismiss]');
+    assert.equal((await page.evaluate('integrationSaveState()')).attempts.length,0);
+    await page.evaluate("integrationView('all-orders')");
+    await clickVisible(page,'[data-oi-action=create]');
+    await until(()=>page.evaluate('!!document.querySelector("#modal-form [name=poNumber]")'),120);
+    assert.equal(await page.evaluate('integrationFillNative("ROUTE-CREATE")'),true);
+    await clickVisible(page,'.modal-actions [type=submit]');
+    await until(()=>page.evaluate('!document.querySelector(".modal-backdrop[data-oi-editor]")&&integrationSaveState().records.length===1'),120);
+    let saveReport=await page.evaluate('integrationSaveState()');
+    assert.equal(saveReport.attempts.length,1);assert.equal(saveReport.edits.length,0);assert.equal(saveReport.readbacks.length,1);
+    assert.equal(saveReport.records[0].po_number,'ROUTE-CREATE');assert.equal(saveReport.records[0].gross_profit,'95.00');assert.equal(saveReport.records[0].status,'Processed');
+    const createdId=saveReport.records[0].id;
+    assert.equal(await page.evaluate('location.hash'),'#/order-intake/all-orders/record/'+createdId);
+    assert.equal(await page.evaluate('window.integrationError'),null);
+    // Actual host native edit verifies authoritative revision and one changed write.
+    await page.evaluate("integrationView('all-orders',"+JSON.stringify(createdId)+")");
+    await clickVisible(page,'.oi-drawer [data-oi-action=edit]');
+    await until(()=>page.evaluate('!!document.querySelector("#modal-form [name=notes]")'),120);
+    await page.evaluate('document.querySelector("#modal-form").elements.notes.value="Updated synthetic note"');
+    await clickVisible(page,'.modal-actions [type=submit]');
+    await until(()=>page.evaluate('!document.querySelector(".modal-backdrop[data-oi-editor]")&&integrationSaveState().edits.length===1'),120);
+    saveReport=await page.evaluate('integrationSaveState()');
+    assert.equal(saveReport.attempts.length,1);assert.equal(saveReport.edits[0].revision,1);
+    assert.equal(saveReport.records[0].revision,2);assert.equal(saveReport.records[0].notes,'Updated synthetic note');
+    assert.equal(saveReport.records[0].vat_exclusive_amount,'100.00');
+    // Commit then drop the fixture response, navigate and reopen while in flight.
+    await page.evaluate("integrationView('dashboard')");
+    await clickVisible(page,'[data-oi-action=create]');
+    await until(()=>page.evaluate('!!document.querySelector("#modal-form [name=poNumber]")'),120);
+    assert.equal(await page.evaluate('integrationFillNative("LOST-CREATE");integrationHoldCreate(true);true'),true);
+    await clickVisible(page,'.modal-actions [type=submit]');
+    await until(()=>page.evaluate('integrationSaveState().attempts.length===2&&integrationSaveState().records.length===2'),120);
+    await page.evaluate("integrationView('workflow')");
+    await clickVisible(page,'[data-oi-action=create]');
+    await until(()=>page.evaluate('!!document.querySelector("#modal-form [name=poNumber]")'),120);
+    await page.evaluate('integrationReleaseCreate()');
+    await until(()=>page.evaluate('integrationPendingDraft()?.poNumber==="LOST-CREATE"'),120);
+    assert.equal(await page.evaluate('!!document.querySelector(".modal-backdrop[data-oi-editor]")&&window.integrationError===null'),true);
+    await clickVisible(page,'.modal-actions [data-dismiss]');
+    await clickVisible(page,'[data-oi-action=create]');
+    await until(()=>page.evaluate('document.querySelector("#modal-form [name=poNumber]")?.value==="LOST-CREATE"'),120);
+    await clickVisible(page,'.modal-actions [type=submit]');
+    await until(()=>page.evaluate('!document.querySelector(".modal-backdrop[data-oi-editor]")&&integrationSaveState().attempts.length===3'),120);
+    saveReport=await page.evaluate('integrationSaveState()');
+    assert.equal(saveReport.records.length,2);
+    assert.deepEqual(saveReport.attempts[1],saveReport.attempts[2],'retry preserves exact payload and idempotency key');
+    // Acknowledged write + readback finishing after replacement, even same route.
+    await page.evaluate("integrationView('dashboard')");
+    await clickVisible(page,'[data-oi-action=create]');
+    await until(()=>page.evaluate('!!document.querySelector("#modal-form [name=poNumber]")'),120);
+    assert.equal(await page.evaluate('integrationFillNative("ACK-CREATE");integrationHoldReadback();true'),true);
+    await clickVisible(page,'.modal-actions [type=submit]');
+    await until(()=>page.evaluate('integrationSaveState().attempts.length===4&&integrationSaveState().readbacks.length===4'),120);
+    // Close and reopen at the same hash: its new view must never revive the old submitted call.
+    await page.evaluate("integrationView('dashboard')");
+    await clickVisible(page,'[data-oi-action=create]');
+    await until(()=>page.evaluate('!!document.querySelector("#modal-form [name=poNumber]")'),120);
+    await page.evaluate('integrationReleaseReadback()');
+    await until(()=>page.evaluate('integrationPendingDraft()?.poNumber==="ACK-CREATE"'),120);
+    assert.equal(await page.evaluate('!!document.querySelector(".modal-backdrop[data-oi-editor]")&&window.integrationError===null'),true);
+    await clickVisible(page,'.modal-actions [data-dismiss]');
+    await page.evaluate("integrationView('all-orders')");
+    await clickVisible(page,'[data-oi-action=create]');
+    await until(()=>page.evaluate('document.querySelector("#modal-form [name=poNumber]")?.value==="ACK-CREATE"'),120);
+    await clickVisible(page,'.modal-actions [type=submit]');
+    await until(()=>page.evaluate('!document.querySelector(".modal-backdrop[data-oi-editor]")&&integrationSaveState().readbacks.length===5'),120);
+    saveReport=await page.evaluate('integrationSaveState()');
+    assert.equal(saveReport.attempts.length,4);assert.equal(saveReport.records.length,3);
+    assert.equal(saveReport.edits.length,1);assert.equal(saveReport.readbacks[3],saveReport.readbacks[4]);
+    assert.equal(await page.evaluate('integrationPendingDraft()'),null);
+    console.log('ORDER_INTAKE_CREATE_ROUTE_SAVE_PASS '+width+' '+theme+' '+JSON.stringify({creates:saveReport.records.length,attempts:saveReport.attempts.length,edits:saveReport.edits.length,readbacks:saveReport.readbacks.length}));
     // Real host row-action handlers and real modal lifecycle, with disposable record reads.
     for(const section of ['all-orders','search','dashboard']){
      await page.evaluate('integrationView('+JSON.stringify(section)+')');

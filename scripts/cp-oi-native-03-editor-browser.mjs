@@ -4,7 +4,7 @@ import {createServer as createVite} from 'vite';
 import {chromium} from 'playwright';
 
 // Real editor modules and signed disposable API, isolated from the CRM host.
-export async function verifyOrderEditorBrowser({auth,api,workspace}) {
+export async function verifyOrderEditorBrowser({auth,api,workspace,sql}) {
  const html=`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"><body><div id="app"><main id="host"></main></div><script type="module">
 import {OrderIntakeRegistryClient} from '/frontend/order-intake-registry-client.js';
 import {orderEditorDraft,orderEditorMarkup,updateOrderEditorPreview,createOrderEditorSave} from '/frontend/order-intake-editor.js';
@@ -36,19 +36,29 @@ open();
   browser=await chromium.launch({headless:true});
   const page=await browser.newPage({viewport:{width:390,height:844}});
   page.setDefaultTimeout(10000);
-  let writes=0,createdId;const errors=[];
+  let writes=0,createdId;const errors=[],createAttempts=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/rest/v1/**',async route=>{
    const url=new URL(route.request().url());
    try{
     const name=url.pathname.split('/').at(-1);
     const result=url.pathname.includes('/rpc/')?await api.rpc(name,route.request().postDataJSON()):await auth.authorized(url.pathname+url.search);
-    if(url.pathname.includes('/rpc/')){writes++;createdId=result.id;}
+    if(url.pathname.includes('/rpc/')){
+     writes++;
+     if(writes<=2){
+      createAttempts.push({name,body:route.request().postDataJSON(),id:result.id});
+      // The actual disposable signed write completed; deliberately lose only its response.
+      if(writes===1){createdId=result.id;await route.abort('failed');return;}
+     }
+    }
     await route.fulfill({json:result});
    }catch(error){await route.fulfill({status:error.status||500,json:{message:error.message}});}
   });
   await page.goto('http://127.0.0.1:'+server.address().port+'/__editor');
-  await page.getByLabel('PO number',{exact:true}).fill('CP03-BROWSER-'+Date.now());
+  const poNumber='CP03-BROWSER-'+Date.now();
+  const poCount=()=>sql("select count(*) from order_intake_registry where po_number='"+poNumber+"'");
+  assert.equal(poCount(),'0');
+  await page.getByLabel('PO number',{exact:true}).fill(poNumber);
   for(const [label,value] of [['Client name','Browser client'],['Company','Fixture'],['Industry','Water'],['PO date','2026-11-24'],['Date received','2026-11-24'],['Delivery date','2026-12-01'],['PO amount (VAT-inclusive)','112.00'],['Procurement expenses','5.00']])await page.getByLabel(label,{exact:true}).fill(value);
   await page.getByLabel('Currency',{exact:true}).selectOption('PHP');
   const vat=page.locator('[name="vatRate"]');
@@ -58,13 +68,21 @@ open();
   await page.getByText(/Gross profit: 95.00/).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
   await page.getByRole('button',{name:'Save',exact:true}).click();
+  await page.waitForFunction(()=>Boolean(document.querySelector('[data-oi-editor-error]')?.textContent));
+  assert.ok(createdId);
+  assert.equal(poCount(),'1');
+  await page.getByRole('button',{name:'Save',exact:true}).click();
   await page.getByText('Saved revision 1').waitFor();
+  assert.equal(createAttempts.length,2);
+  assert.deepEqual(createAttempts[1],createAttempts[0]);
+  assert.equal(poCount(),'1');
+  assert.equal(sql("select count(*) from order_intake_activity where order_id='"+createdId+"'"),'1');
   await page.getByRole('button',{name:'Edit',exact:true}).click();
   await page.getByLabel('PO amount (VAT-inclusive)',{exact:true}).fill('224.00');
   await page.getByText(/Gross profit: 195.00/).waitFor();
   await page.getByRole('button',{name:'Save',exact:true}).click();
   await page.getByText('Saved revision 2').waitFor();
-  assert.equal(writes,2);assert.ok(createdId);assert.deepEqual(errors,[]);
-  console.log('PASS: signed Chromium editor create and edit, live VAT preview, mobile containment, exactly two writes, zero page errors');
+  assert.equal(writes,3);assert.ok(createdId);assert.equal(poCount(),'1');assert.equal(sql("select count(*) from order_intake_activity where order_id='"+createdId+"'"),'2');assert.deepEqual(errors,[]);
+  console.log('PASS: signed Chromium editor create and edit, live VAT preview, mobile containment, two create attempts with identical key/body/ID after a lost response, exactly one created order and two activity rows after edit, zero page errors');
  }finally{await browser?.close();await vite.close();await new Promise(resolve=>server.close(resolve));}
 }
