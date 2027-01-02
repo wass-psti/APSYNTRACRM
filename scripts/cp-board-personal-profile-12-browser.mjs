@@ -277,14 +277,15 @@ try{
  assert.ok(geometry.prompt>=82&&geometry.prompt<=86);assert.equal(geometry.row,68);
  assert.ok(Math.abs(geometry.checkboxX+8-(geometry.headerX+79))<=2);
  await screenshot('notifications-reference-top');
- await action('notification-menu').click();await screenshot('notifications-reference-inapp-menu');await page.keyboard.press('Escape');
- await action('notification-email-menu').click();await screenshot('notifications-reference-email-menu');await page.keyboard.press('Escape');
+ await action('notification-menu').click();await action('notification-bulk').filter({hasText:'Select all'}).hover();await screenshot('notifications-reference-inapp-menu');await page.keyboard.press('Escape');
+ await action('notification-email-menu').click();await action('notification-email-bulk').filter({hasText:'Select all'}).hover();await screenshot('notifications-reference-email-menu');await page.keyboard.press('Escape');
  const hoverHelp=async target=>{await target.evaluate(el=>el.scrollIntoView({block:'center'}));await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));await page.mouse.move(4,4);await target.hover();await page.getByRole('tooltip').waitFor();};
  await hoverHelp(page.locator('[data-bp-event=reactions] .bp-n-disabled'));
  assert.match(await page.getByRole('tooltip').innerText(),/not available on Email/);
+ assert.equal(await page.locator('.bp-header').evaluate(el=>el.getBoundingClientRect().top),32,'Profile header must stay pinned while the body scrolls');
  await screenshot('notifications-reference-disabled-email');
  await page.locator('[data-bp-event=assigned]').evaluate(el=>el.scrollIntoView({block:'start'}));await screenshot('notifications-reference-middle');
- await page.locator('.bp-n-muted').evaluate(el=>el.scrollIntoView({block:'end'}));await screenshot('notifications-reference-bottom');
+ await page.locator('.bp-n-muted').evaluate(el=>el.scrollIntoView({block:'end'}));assert.equal(await page.locator('.bp-header').evaluate(el=>el.getBoundingClientRect().top),32);await screenshot('notifications-reference-bottom');
  await page.setViewportSize({width:1440,height:900});
  const ownedTip=page.locator('[data-bp-event=owned] .bp-n-info');
  await hoverHelp(ownedTip);
