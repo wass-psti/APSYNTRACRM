@@ -267,6 +267,7 @@ test('reviewed mutation and read RPC contracts remain disjoint',()=>{
  const reads=new Set(readNames);
  const writes=names('BOARD_MUTATION_RPC');
  assert.equal(readNames.length,reads.size);
+ assert.equal(readNames.length,217); // Native Doc import adds the existing stable identified-row receipt read.
  assert.ok(reads.has('frt_assignable_people'));
  assert.ok(reads.has('frt_request_assignment'));
  assert.ok(reads.has('frt_liquidation_snapshot'));
@@ -277,6 +278,7 @@ test('reviewed mutation and read RPC contracts remain disjoint',()=>{
  assert.ok(reads.has('wm_board_invite_bulk_preview'));
  assert.ok(writes.includes('wm_board_invite_bulk_commit'));
  assert.ok(reads.has('wm_spreadsheet_board_progress'));
+ assert.ok(reads.has('wm_spreadsheet_attachment_rows_v1')&&!writes.includes('wm_spreadsheet_attachment_rows_v1'));
  for(const name of ['wm_spreadsheet_board_create_once','wm_spreadsheet_formula_board_create_once','wm_spreadsheet_board_batch_once'])assert.ok(writes.includes(name)&&!reads.has(name));
  for(const name of ['wm_spreadsheet_hierarchy_digests_v1','wm_spreadsheet_hierarchy_progress_v1'])assert.ok(reads.has(name)&&!writes.includes(name));
  for(const name of ['wm_spreadsheet_hierarchy_create_once_v1','wm_spreadsheet_hierarchy_parent_batch_once_v1','wm_spreadsheet_hierarchy_subitems_once_v1'])assert.ok(writes.includes(name)&&!reads.has(name));
@@ -590,4 +592,24 @@ test('native Formula creation receipt uses ordinary commit-time Board mutation c
  assert.equal(api.boardReadGeneration,generation+1);
  assert.deepEqual(hints,[{boardId:null,revision:null}]);
  assert.deepEqual(calls,[['wm_spreadsheet_formula_board_create_once','mutation']]);
+});
+
+test('native Doc ordinal receipt reads stay fresh without invalidating Board caches',async()=>{
+ const calls=[],pending=[],hints=[];
+ const api=new DomainApi({userId:user,accessToken:'signed',authorized:(path,options)=>{
+  calls.push({path,options});return new Promise(resolve=>pending.push(resolve));
+ }});
+ api.onBoardMutation=hint=>hints.push(hint);
+ const generation=api.boardReadGeneration,contextGeneration=api.contextReadGeneration;
+ const args={p_workspace_id:workspace,p_request_id:boardId,p_board_id:boardId};
+ const first=api.rpc('wm_spreadsheet_attachment_rows_v1',args,{requestKind:'read',freshRead:true});
+ const second=api.rpc('wm_spreadsheet_attachment_rows_v1',args,{requestKind:'read',freshRead:true});
+ assert.equal(calls.length,2,'Fresh ordinal receipts must not share an in-flight read.');
+ assert.ok(calls.every(c=>c.options.requestKind==='read'&&c.options.preflightCacheEligible===true&&c.options.retryableRead===true));
+ pending[0]({rows:[]});pending[1]({rows:[{ordinal:0,itemId:boardId}]});
+ assert.deepEqual(await first,{rows:[]});
+ assert.deepEqual(await second,{rows:[{ordinal:0,itemId:boardId}]});
+ assert.equal(api.boardReadGeneration,generation);
+ assert.equal(api.contextReadGeneration,contextGeneration);
+ assert.deepEqual(hints,[]);
 });

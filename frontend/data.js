@@ -139,7 +139,7 @@ const BOARD_READ_RPC=new Set([
  'apsyntra_board_creator_presence_v1',
  'apsyntra_own_board_mention_preferences_v1','wm_board_update_inbox_v3',
  'wm_board_status_policy_indicators_v1','wm_board_column_access_indicators_v1','wm_board_column_access_read_v1','wm_board_status_policy_indicators_v2','wm_board_status_view_policy_read_v1','wm_board_status_settings_read_v1','wm_board_status_notifications_v1','wm_board_status_template_read_v1',
- 'wm_spreadsheet_board_progress','wm_spreadsheet_hierarchy_digests_v1','wm_spreadsheet_hierarchy_progress_v1',
+ 'wm_spreadsheet_board_progress','wm_spreadsheet_attachment_rows_v1','wm_spreadsheet_hierarchy_digests_v1','wm_spreadsheet_hierarchy_progress_v1',
  'wm_r142_item_updates_read_v1','wm_board_item_update_counts_v1','wm_board_mention_directory_v2','wm_board_discussion_read_v1','wm_board_discussion_thread_v1','wm_board_item_updates_page_v1','wm_board_item_updates_page_v2','wm_board_item_updates_page_v3','wm_board_item_updates_page_v4','wm_board_item_updates_page_v5','wm_board_item_updates_page_v6','wm_board_update_target_v1','wm_board_update_thread_page_v1','wm_board_update_thread_page_v2','wm_board_update_thread_page_v3','wm_board_update_mention_target_v2','wm_board_update_mention_directory_v1','wm_board_reply_mention_directory_v1','wm_board_update_mentions_inbox_v1','wm_board_update_mention_target_v1','wm_board_update_pending_files_v1','wm_board_subitems_read_v1','wm_group_destinations_v1','wm_board_column_descriptions_read','wm_board_assignable_people','wm_board_item_id_read',
  'wm_get_board_shell','wm_get_board_items_page',
  // CP-BOARD-VIEWS-12: STABLE table views, subitem tables, counts and updates.

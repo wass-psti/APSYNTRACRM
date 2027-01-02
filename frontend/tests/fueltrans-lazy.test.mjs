@@ -73,7 +73,7 @@ test('source integrates feature-only dynamic imports and preserves signed access
  assert.doesNotMatch(app,/from '\.\/fueltrans-native\.js'/);
  assert.doesNotMatch(app,/from '\.\/board-import-ui\.js'/);
  assert.doesNotMatch(app,/from '\.\/board-operational-qa\.js'/);
- assert.match(app,/const \{openBoardImportWizard\}=await import\('\.\/board\/import\/import-ui\.js\?v=cp-board-import-sync-01-20261115-cp-form-dismissal-01a-cp-board-import-parity-01c-cp-board-import-parity-01d1-cp-board-import-parity-01d2-cp-board-column-types-16-cp-board-import-parity-01d4-hierarchy-cp-board-import-hierarchy-default-01-cp-board-import-xls-01-cp-board-import-padded-identifiers-01-cp-board-import-native-formula-01'\)/);
+ assert.match(app,/const \{openBoardImportWizard\}=await import\('\.\/board\/import\/import-ui\.js\?v=cp-board-import-sync-01-20261115-cp-form-dismissal-01a-cp-board-import-parity-01c-cp-board-import-parity-01d1-cp-board-import-parity-01d2-cp-board-column-types-16-cp-board-import-parity-01d4-hierarchy-cp-board-import-hierarchy-default-01-cp-board-import-xls-01-cp-board-import-padded-identifiers-01-cp-board-import-native-formula-01-cp-board-import-native-doc-01'\)/);
  assert.match(app,/const \{runTwelveBoardQa\}=await import\('\.\/board\/acceptance\/operational-qa\.js'\)/);
  assert.match(app,/if\(state\.boardId!==selected\|\|routeBoard\(\)!==selected\|\|/);
  assert.match(app,/syncFuelTrans\(\{container:null\}\)/);
