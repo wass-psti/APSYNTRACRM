@@ -263,19 +263,23 @@ test('reviewed mutation and read RPC contracts remain disjoint',()=>{
   const block=source.match(new RegExp('const '+key+'=new Set\\(\\[([\\s\\S]*?)\\]\\);'))?.[1]||'';
   return [...block.matchAll(/'([^']+)'/g)].map(match=>match[1]);
  };
- const reads=new Set(names('BOARD_READ_RPC'));
+ const readNames=names('BOARD_READ_RPC');
+ const reads=new Set(readNames);
  const writes=names('BOARD_MUTATION_RPC');
+ assert.equal(readNames.length,reads.size);
  assert.ok(reads.has('frt_assignable_people'));
  assert.ok(reads.has('frt_request_assignment'));
  assert.ok(reads.has('frt_liquidation_snapshot'));
  assert.ok(reads.has('frt_list_saved_recipients'));
- assert.equal(writes.length,130); // CP-BOARD-COLUMN-TYPES-16 adds documents, connected boards and file versions; CP-BOARD-SHARING-13 adds board members set by owners; Six additional signed Status/column security operations; CP-WS-DELETE-01 adds delete and leave; CP-BOARD-ROWS-01 adds row actions and board lifecycle; CP-BOARD-UPDATES-11 adds starter boards and board type; CP-BOARD-VIEWS-12 adds complete subitems and row placement.
+ assert.equal(writes.length,133); // CP-BOARD-IMPORT-01D4C adds exactly three hierarchy writes; CP-BOARD-COLUMN-TYPES-16 adds documents, connected boards and file versions; CP-BOARD-SHARING-13 adds board members set by owners; Six additional signed Status/column security operations; CP-WS-DELETE-01 adds delete and leave; CP-BOARD-ROWS-01 adds row actions and board lifecycle; CP-BOARD-UPDATES-11 adds starter boards and board type; CP-BOARD-VIEWS-12 adds complete subitems and row placement.
  for(const name of ['wm_board_status_view_policy_set_v1','wm_board_column_access_set_v1','wm_board_column_duplicate_v1','wm_board_status_settings_v1','wm_board_status_template_save_v1','wm_board_status_column_operation_v1'])assert.ok(writes.includes(name)&&!reads.has(name));
  for(const name of ['wm_board_column_access_indicators_v1','wm_board_column_access_read_v1','wm_board_status_policy_indicators_v2','wm_board_status_view_policy_read_v1'])assert.ok(reads.has(name)&&!writes.includes(name));
  assert.ok(reads.has('wm_board_invite_bulk_preview'));
  assert.ok(writes.includes('wm_board_invite_bulk_commit'));
  assert.ok(reads.has('wm_spreadsheet_board_progress'));
  for(const name of ['wm_spreadsheet_board_create_once','wm_spreadsheet_board_batch_once'])assert.ok(writes.includes(name)&&!reads.has(name));
+ for(const name of ['wm_spreadsheet_hierarchy_digests_v1','wm_spreadsheet_hierarchy_progress_v1'])assert.ok(reads.has(name)&&!writes.includes(name));
+ for(const name of ['wm_spreadsheet_hierarchy_create_once_v1','wm_spreadsheet_hierarchy_parent_batch_once_v1','wm_spreadsheet_hierarchy_subitems_once_v1'])assert.ok(writes.includes(name)&&!reads.has(name));
  assert.ok(writes.includes('wm_set_board_member_owner'));
  assert.ok(writes.includes("wm_board_update_manage_v1"));
  assert.ok(writes.includes("wm_board_update_post_mentions_v1"));
@@ -305,6 +309,56 @@ test('reviewed mutation and read RPC contracts remain disjoint',()=>{
  assert.ok(reads.has('frt_edit_request_snapshot'));
  assert.ok(writes.includes('frt_edit_request_cas'));
  assert.ok(reads.has('frt_bank_execution_snapshot'));
+});
+test('hierarchy read RPCs preserve cache and signed writes invalidate only after commit',async()=>{
+ const calls=[],events=[];
+ let pending;
+ const auth={userId:user,accessToken:'token',isSignedIn:true,authorized:(path,options)=>{
+  calls.push({name:path.split('/').at(-1),kind:options.requestKind,cache:options.preflightCacheEligible,retry:options.retryableRead});
+  if(options.requestKind==='mutation')return new Promise((resolve,reject)=>{pending={resolve,reject};});
+  return Promise.resolve({ok:true});
+ }};
+ const api=new DomainApi(auth);
+ api.onBoardMutation=hint=>events.push(hint);
+ const cache=()=>{api.boardReadCache.set(boardId,{value:{board:{id:boardId}}});api.boardReadCache.set(other,{value:{board:{id:other}}});};
+ cache();
+ const contextGeneration=api.contextReadGeneration,readGeneration=api.boardReadGeneration;
+ for(const name of ['wm_spreadsheet_hierarchy_digests_v1','wm_spreadsheet_hierarchy_progress_v1']){
+  await api.rpc(name,{p_workspace_id:workspace,...(name.endsWith('progress_v1')?{p_board_id:boardId}:{})});
+  assert.deepEqual(calls.at(-1),{name,kind:'read',cache:true,retry:true});
+  assert.equal(api.boardReadGeneration,readGeneration);
+  assert.equal(api.contextReadGeneration,contextGeneration);
+  assert.ok(api.boardReadCache.has(boardId)&&api.boardReadCache.has(other));
+  assert.deepEqual(events,[]);
+ }
+ const writes=[
+  ['wm_spreadsheet_hierarchy_create_once_v1',{p_workspace_id:workspace},null],
+  ['wm_spreadsheet_hierarchy_parent_batch_once_v1',{p_workspace_id:workspace,p_board_id:boardId},boardId],
+  ['wm_spreadsheet_hierarchy_subitems_once_v1',{p_workspace_id:workspace,p_board_id:boardId},boardId]
+ ];
+ for(const [name,args,expectedBoard] of writes){
+  cache();
+  const generation=api.boardReadGeneration,prior=events.length;
+  const rejected=api.rpc(name,args);
+  assert.deepEqual(calls.at(-1),{name,kind:'mutation',cache:false,retry:false});
+  assert.equal(api.boardReadGeneration,generation);
+  assert.ok(api.boardReadCache.has(boardId)&&api.boardReadCache.has(other));
+  pending.reject(Error('Synthetic signed denial'));
+  await assert.rejects(rejected,/Synthetic signed denial/);
+  assert.equal(api.boardReadGeneration,generation);
+  assert.ok(api.boardReadCache.has(boardId)&&api.boardReadCache.has(other));
+  assert.equal(events.length,prior);
+  const committed=api.rpc(name,args);
+  assert.equal(api.boardReadGeneration,generation);
+  assert.equal(events.length,prior);
+  pending.resolve({ok:true});
+  assert.deepEqual(await committed,{ok:true});
+  assert.equal(api.boardReadGeneration,generation+1);
+  assert.equal(api.contextReadGeneration,contextGeneration);
+  assert.equal(api.boardReadCache.has(boardId),false);
+  assert.equal(api.boardReadCache.has(other),expectedBoard!==null);
+  assert.deepEqual(events.slice(prior),[{boardId:expectedBoard,revision:null}]);
+ }
 });
 test('real BroadcastChannel transports invalidation between independent signed clients',async t=>{
  if(typeof BroadcastChannel!=='function'){t.skip('BroadcastChannel is unavailable in this Node runtime');return;}
