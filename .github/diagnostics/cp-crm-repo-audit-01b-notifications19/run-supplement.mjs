@@ -19,6 +19,7 @@ function appendOnce(anchor,addition){
 }
 appendOnce("const dir=process.env.BOARD_IMPORT_DRAFT_DIR;",`
 const {verifyNotificationSourcesInstalled,verifyNotificationReplayStep,checkNotificationArm,verifyNotificationCatalog,notificationSnapshot}=await import(${JSON.stringify(new URL('./notification-acceptance.mjs',import.meta.url).href)});
+const {verifyEmailCatalog,checkEmailArm,emailSnapshot}=await import(${JSON.stringify(new URL('./email-compat.mjs',import.meta.url).href)});
 const notificationContext={first,sql,actor,rpc,expect,request,ws};
 `);
 
@@ -26,7 +27,7 @@ const notificationContext={first,sql,actor,rpc,expect,request,ws};
 // catalog and ACL snapshots. Use the longer unique anchor above, then splice.
 const catalogAnchor=" await verifyBoardStorageDependencyCatalog();\n\n\n const expectedTeam=";
 assert.equal(source.split(catalogAnchor).length,2,'Unique catalog install anchor required');
-source=source.replace(catalogAnchor," await verifyBoardStorageDependencyCatalog();\n await verifyNotificationSourcesInstalled(notificationContext);\n\n\n const expectedTeam=");
+source=source.replace(catalogAnchor," await verifyBoardStorageDependencyCatalog();\n await verifyNotificationSourcesInstalled(notificationContext);\n await verifyEmailCatalog(notificationContext);\n\n\n const expectedTeam=");
 const manifestAnchor=" const manifest=JSON.parse(await readFile(resolve(dir,'forward-replay-proposed.json'),'utf8'));";
 assert.equal(source.split(manifestAnchor).length,2,'Unique primary manifest read required');
 source=source.replace(manifestAnchor," const manifest=JSON.parse(await readFile(process.env.BOARD_IMPORT_TEMP_MANIFEST,'utf8'));");
@@ -35,26 +36,28 @@ assert.equal(source.split(replayAnchor).length,2,'Unique primary registered repl
 source=source.replace(replayAnchor,"  await verifyNotificationReplayStep(notificationContext,file,'before');\n"+replayAnchor+"\n  await verifyNotificationReplayStep(notificationContext,file,'after');");
 const candidateAnchor=" const candidate=await readFile(resolve(dir,'board-type-validator-acl.sql'));";
 assert.equal(source.split(candidateAnchor).length,2);
-source=source.replace(candidateAnchor," const baselineNotificationArm=await checkNotificationArm(notificationContext,'baseline');\n const beforeNotificationAcl=await notificationSnapshot(notificationContext);\n"+candidateAnchor);
-appendOnce("assert.deepEqual(await state(),beforeMigrationRows,'ACL-only candidate changed business records');","\n assert.deepEqual(await notificationSnapshot(notificationContext),beforeNotificationAcl,'ACL changed notification or hierarchy records');\n await verifyNotificationCatalog(notificationContext);");
+source=source.replace(candidateAnchor," const baselineNotificationArm=await checkNotificationArm(notificationContext,'baseline');\n const baselineEmailArm=await checkEmailArm(notificationContext,'baseline');\n const beforeEmailAcl=await emailSnapshot(notificationContext);\n const beforeNotificationAcl=await notificationSnapshot(notificationContext);\n"+candidateAnchor);
+appendOnce("assert.deepEqual(await state(),beforeMigrationRows,'ACL-only candidate changed business records');","\n assert.deepEqual(await notificationSnapshot(notificationContext),beforeNotificationAcl,'ACL changed notification or hierarchy records');\n assert.deepEqual(await emailSnapshot(notificationContext),beforeEmailAcl,'ACL changed queue or email prefs');\n await verifyEmailCatalog(notificationContext);\n await verifyNotificationCatalog(notificationContext);");
 const reapplyAnchor=" const beforeReapply=await state();";
 assert.equal(source.split(reapplyAnchor).length,2);
-source=source.replace(reapplyAnchor," const candidateNotificationArm=await checkNotificationArm(notificationContext,'candidate');\n assert.deepEqual(candidateNotificationArm,baselineNotificationArm);\n const beforeNotificationReapply=await notificationSnapshot(notificationContext);\n"+reapplyAnchor);
-appendOnce("assert.deepEqual(await state(),beforeReapply,'Idempotent ACL reapply changed records');","\n assert.deepEqual(await notificationSnapshot(notificationContext),beforeNotificationReapply);");
+source=source.replace(reapplyAnchor," const candidateNotificationArm=await checkNotificationArm(notificationContext,'candidate');\n assert.deepEqual(candidateNotificationArm,baselineNotificationArm);\n const candidateEmailArm=await checkEmailArm(notificationContext,'candidate');\n assert.deepEqual(candidateEmailArm,baselineEmailArm);\n const beforeEmailReapply=await emailSnapshot(notificationContext);\n const beforeNotificationReapply=await notificationSnapshot(notificationContext);\n"+reapplyAnchor);
+appendOnce("assert.deepEqual(await state(),beforeReapply,'Idempotent ACL reapply changed records');","\n assert.deepEqual(await notificationSnapshot(notificationContext),beforeNotificationReapply);\n assert.deepEqual(await emailSnapshot(notificationContext),beforeEmailReapply);");
 const rollbackAnchor=" const beforeRollbackRows=await state();";
 assert.equal(source.split(rollbackAnchor).length,2);
-source=source.replace(rollbackAnchor," const beforeNotificationRollback=await notificationSnapshot(notificationContext);\n"+rollbackAnchor);
-appendOnce("assert.deepEqual(await state(),beforeRollbackRows,'ACL rollback changed records');","\n assert.deepEqual(await notificationSnapshot(notificationContext),beforeNotificationRollback,'ACL rollback changed notification or hierarchy records');\n await verifyNotificationCatalog(notificationContext);");
-appendOnce("assert.deepEqual(await state(),beforeRollbackRows,'Read-only rollback raw checks changed records');","\n assert.deepEqual(await notificationSnapshot(notificationContext),beforeNotificationRollback);\n const restoredNotificationArm=await checkNotificationArm(notificationContext,'rollback');\n assert.deepEqual(restoredNotificationArm,baselineNotificationArm);\n console.log('NOTIFICATIONS19_GENUINE_SUPPLEMENT_PASS',JSON.stringify({baselineNotificationArm,candidateNotificationArm,restoredNotificationArm,sourceCount:4,primaryReplay:67,noNewAclRegression:true,legacySystemAssigneeKnownFailure:true}));");
+source=source.replace(rollbackAnchor," const beforeEmailRollback=await emailSnapshot(notificationContext);\n const beforeNotificationRollback=await notificationSnapshot(notificationContext);\n"+rollbackAnchor);
+appendOnce("assert.deepEqual(await state(),beforeRollbackRows,'ACL rollback changed records');","\n assert.deepEqual(await notificationSnapshot(notificationContext),beforeNotificationRollback,'ACL rollback changed notification or hierarchy records');\n assert.deepEqual(await emailSnapshot(notificationContext),beforeEmailRollback);\n await verifyEmailCatalog(notificationContext);\n await verifyNotificationCatalog(notificationContext);");
+appendOnce("assert.deepEqual(await state(),beforeRollbackRows,'Read-only rollback raw checks changed records');","\n assert.deepEqual(await notificationSnapshot(notificationContext),beforeNotificationRollback);\n assert.deepEqual(await emailSnapshot(notificationContext),beforeEmailRollback);\n const restoredNotificationArm=await checkNotificationArm(notificationContext,'rollback');\n const restoredEmailArm=await checkEmailArm(notificationContext,'rollback');\n assert.deepEqual(restoredEmailArm,baselineEmailArm);\n console.log('NOTIFICATIONS20_21_GENUINE_SUPPLEMENT_PASS',JSON.stringify({baselineEmailArm,candidateEmailArm,restoredEmailArm,registeredReplayCount:73,noDelivery:true}));\n assert.deepEqual(restoredNotificationArm,baselineNotificationArm);\n console.log('NOTIFICATIONS19_GENUINE_SUPPLEMENT_PASS',JSON.stringify({baselineNotificationArm,candidateNotificationArm,restoredNotificationArm,sourceCount:4,primaryReplay:67,noNewAclRegression:true,legacySystemAssigneeKnownFailure:true}));");
 const temp=await mkdtemp(join(tmpdir(),'notification-signed-'));
 try{
  const {mergeReplayManifest,verifySourceFiles}=await import('./notification-acceptance.mjs');
+ const {extendReplayManifest,verifyEmailSources}=await import('./email-compat.mjs');
  const manifestBytes=await readFile(resolve('.github/diagnostics/cp-crm-repo-audit-01b-16/forward-replay-proposed.json'));
  assert.equal(createHash('sha256').update(manifestBytes).digest('hex'),'ea114a79e403fcf78bfeb7d2b2298fba289bad61339e902332893a447f391ff8');
- const merged=mergeReplayManifest(JSON.parse(manifestBytes));
- const mergedPath=join(temp,'forward-replay71.json');
+ const merged=extendReplayManifest(mergeReplayManifest(JSON.parse(manifestBytes)));
+ await verifyEmailSources();
+ const mergedPath=join(temp,'forward-replay73.json');
  await writeFile(mergedPath,JSON.stringify(merged),{mode:0o600});
- console.log('EXACT_TEMPORARY_REPLAY_71_ORDER_PASS',Object.keys(merged).slice(-12));
+ console.log('EXACT_TEMPORARY_REPLAY_73_ORDER_PASS',Object.keys(merged).slice(-12));
  const file=join(temp,'primary-with-supplement.mjs');
  await writeFile(file,source,{mode:0o600});
  const syntax=spawnSync(process.execPath,['--check',file],{stdio:'inherit'});

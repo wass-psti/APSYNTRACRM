@@ -1,2 +1,5 @@
+3e434814714b6e104348fdb55cef40247721fd2d8a0c4a95a7ba884f0869696c  .github/diagnostics/cp-crm-repo-audit-01b-notifications19/email-compat.mjs
+0293019c2fc0e32a1b5e99727dd4849c038a6208a253931ecff1adbdb72db0d7  .github/diagnostics/cp-crm-repo-audit-01b-notifications19/run-supplement.mjs
 1a530fb17dfb1646c03bb0b3959630b6c6928674d2dec10cd83634ae1f2d7ad5  .github/diagnostics/cp-crm-repo-audit-01b-notifications19/notification-acceptance.mjs
-55c04f58f06a55065e415d905f2f0fe4e329d68d0425bf13768428132d46d7ed  .github/diagnostics/cp-crm-repo-audit-01b-notifications19/run-supplement.mjs
+1c56672f3edfe7fb03affd9747367ce13a3d2be65929fbf53e5d6d86065fae54  sql/cp-board-profile-notifications-20/apply.sql
+2ea4329a9869a4a5f14f25fd2f91321bd64d71bf5de65c793b737e53de9f84b7  sql/cp-board-profile-notifications-21/apply.sql

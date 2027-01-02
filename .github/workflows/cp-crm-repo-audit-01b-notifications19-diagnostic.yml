@@ -1,8 +1,8 @@
 # Diagnostic-only; never merge this workflow, SQL or fixtures to main.
-name: CP-CRM-REPO-AUDIT-01B Notifications19 supplemental signed diagnostic
+name: CP-CRM-REPO-AUDIT-01B Notifications20-21 supplemental signed queue diagnostic
 on:
   push:
-    branches: [kelly/cp-crm-repo-audit-01b-notifications19-diagnostic-r5]
+    branches: [kelly/cp-crm-repo-audit-01b-notifications19-diagnostic-r6]
     paths:
       - '.github/diagnostics/cp-crm-repo-audit-01b-notifications19/**'
       - '.github/workflows/cp-crm-repo-audit-01b-notifications19-diagnostic.yml'
@@ -13,13 +13,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   signed-validator:
-    if: github.repository == 'wass-psti/APSYNTRACRM' && github.event_name == 'push' && github.ref == 'refs/heads/kelly/cp-crm-repo-audit-01b-notifications19-diagnostic-r5'
+    if: github.repository == 'wass-psti/APSYNTRACRM' && github.event_name == 'push' && github.ref == 'refs/heads/kelly/cp-crm-repo-audit-01b-notifications19-diagnostic-r6'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
       BOARD_IMPORT_TEST_DEPS: /tmp/board-import-signed-deps
       BOARD_IMPORT_DRAFT_DIR: .github/diagnostics/cp-crm-repo-audit-01b-16
-      BOARD_IMPORT_DIAGNOSTIC_BASE: 8d5ba5e7abfea8e7fb6c32e836cfb4a9d1c79ed7
+      BOARD_IMPORT_DIAGNOSTIC_BASE: a10772adfb1f5e8d14c7018dd82758a71d1d0f9a
       BOARD_IMPORT_NOTIFICATION_DIR: .github/diagnostics/cp-crm-repo-audit-01b-notifications19
       SUPABASE_TELEMETRY_DISABLED: '1'
       TMPDIR: /tmp
@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          fetch-depth: 3
+          fetch-depth: 4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
@@ -37,11 +37,17 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git rev-parse HEAD^)" = "$BOARD_IMPORT_DIAGNOSTIC_BASE"
-          expected="$(printf '%s\n' .github/diagnostics/cp-crm-repo-audit-01b-notifications19/SHA256SUMS .github/diagnostics/cp-crm-repo-audit-01b-notifications19/notification-acceptance.mjs .github/diagnostics/cp-crm-repo-audit-01b-notifications19/run-supplement.mjs .github/workflows/cp-crm-repo-audit-01b-notifications19-diagnostic.yml | sort)"
+          expected="$(printf '%s\n' .github/diagnostics/cp-crm-repo-audit-01b-notifications19/SHA256SUMS .github/diagnostics/cp-crm-repo-audit-01b-notifications19/email-compat.mjs .github/diagnostics/cp-crm-repo-audit-01b-notifications19/run-supplement.mjs sql/cp-board-profile-notifications-20/apply.sql sql/cp-board-profile-notifications-21/apply.sql .github/workflows/cp-crm-repo-audit-01b-notifications19-diagnostic.yml | sort)"
           test "$(git diff --name-only "$BOARD_IMPORT_DIAGNOSTIC_BASE" HEAD | sort)" = "$expected"
           sha256sum -c "$BOARD_IMPORT_DRAFT_DIR/SHA256SUMS"
           sha256sum -c "$BOARD_IMPORT_NOTIFICATION_DIR/SHA256SUMS"
-          test "$(git rev-parse HEAD^^)" = e384d66e1eaf58cbf07e6baf867ed20c0ef33ecd
+          test "$(git rev-parse HEAD^^)" = 8d5ba5e7abfea8e7fb6c32e836cfb4a9d1c79ed7
+          test "$(git rev-parse HEAD^^^)" = e384d66e1eaf58cbf07e6baf867ed20c0ef33ecd
+          test "$(git rev-parse HEAD:sql/cp-board-profile-notifications-20/apply.sql)" = 0e6c4b45ae0f6c7f77b196daac70623d2402671b
+          test "$(git rev-parse HEAD:sql/cp-board-profile-notifications-21/apply.sql)" = 672db67ad0f20de350ed0038209c2d63722160a5
+          test ! -e sql/cp-board-profile-notifications-20/schedule.sql
+          test ! -e sql/cp-board-profile-notifications-20/worker_hardening.sql
+          node --check "$BOARD_IMPORT_NOTIFICATION_DIR/email-compat.mjs"
           node --check "$BOARD_IMPORT_NOTIFICATION_DIR/notification-acceptance.mjs"
           node "$BOARD_IMPORT_NOTIFICATION_DIR/run-supplement.mjs" --check-only --verify-sources
           node --check "$BOARD_IMPORT_DRAFT_DIR/signed-acceptance.mjs"
@@ -71,7 +77,7 @@ jobs:
           stacks=("$TMPDIR"/cp-tt-crm-02a8-*)
           test "${#stacks[@]}" = 0
           node scripts/run-stage-g-m45-migration-replay.mjs
-      - name: Set up exact forward source and verify genuine signed validator ACL and ordinary/import writes
+      - name: Set up exact forward source and verify signed validator ACL, ordinary/import writes and synthetic email queue only
         shell: bash
         run: |
           set -euo pipefail
