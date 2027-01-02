@@ -8,7 +8,7 @@ type Props={
  workspaceLabel:string;folderLabel?:string;workspaceId:string;
  parse:(file:File)=>Promise<any>;headers:(sheet:any)=>{row:number;headers:string[]}[];
  selectHeader:(sheet:any,row:number)=>any;suggest:(sheet:any,index:number)=>string[];
- loadPeople?:()=>Promise<any>;review:(data:any)=>any;commit:(review:any,progress:(p:any)=>void)=>Promise<any>;
+ stagedFormulaReview?:boolean;loadPeople?:()=>Promise<any>;review:(data:any)=>any;commit:(review:any,progress:(p:any)=>void)=>Promise<any>;
  hierarchyActorId?:string;hierarchyExtendedReferences?:boolean;commitHierarchy?:(plan:any,progress:(p:any)=>void,signal:AbortSignal)=>Promise<any>;
  onClose:()=>void;onComplete:(result:any)=>Promise<void>;
 };
@@ -33,6 +33,7 @@ export function SpreadsheetBoardWizard(props:Props){
  const [approvedPeople,setApprovedPeople]=useState(""),[peoplePage,setPeoplePage]=useState(0);
  const [name,setName]=useState(""),[description,setDescription]=useState("");
  const [step,setStep]=useState(1),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [formulaExpressions,setFormulaExpressions]=useState<Record<number,string>>({}),[formulaResultsConfirmed,setFormulaResultsConfirmed]=useState(false);
  const [formula,setFormula]=useState(false),[locked,setLocked]=useState(false),[progress,setProgress]=useState<any>(null);
  const [review,setReview]=useState<any>(null);
  const ref=useRef<HTMLInputElement>(null),dialog=useRef<HTMLDivElement>(null);
@@ -58,7 +59,7 @@ export function SpreadsheetBoardWizard(props:Props){
  const rawEntries=raw?.entries||[];
  const visibleEntries=rawEntries.slice(rowPage*20,rowPage*20+20);
  const previewColumns=Math.min(100,visibleEntries.reduce((n:number,entry:any)=>Math.max(n,entry.values.length),0));
- const pickItem=(i:number)=>{setItem(i);setTypes(props.suggest(sheet,i));setDateModes({});setDropdownLimits({});setPeopleLimits({});setApprovedPeople("");setError("");};
+ const pickItem=(i:number)=>{setItem(i);setTypes(props.suggest(sheet,i));setDateModes({});setDropdownLimits({});setPeopleLimits({});setApprovedPeople("");setFormulaExpressions({});setFormulaResultsConfirmed(false);setError("");};
  const sheet=useMemo(()=>{if(!raw||!header)return null;try{return props.selectHeader(raw,header);}catch{return null;}},[raw,header]);
  const hasPeople=types.includes("people");
  const loadDirectory=async()=>{
@@ -85,7 +86,7 @@ export function SpreadsheetBoardWizard(props:Props){
  const identityKey=JSON.stringify(pendingIdentities.map(x=>[x.token,x.person?.id]));
  useEffect(()=>{setPeoplePage(0);},[identityKey]);
  const pickHeader=(source:any,row:number)=>{
-  setHeader(row);setItem(0);setTypes([]);setDateModes({});setDropdownLimits({});setPeopleLimits({});setApprovedPeople("");setFormula(false);setError("");
+  setHeader(row);setItem(0);setTypes([]);setDateModes({});setDropdownLimits({});setPeopleLimits({});setApprovedPeople("");setFormula(false);setFormulaExpressions({});setFormulaResultsConfirmed(false);setError("");
   if(!row){setError("No valid header rows in this worksheet. Choose another worksheet.");return;}
   try{
    const selected=props.selectHeader(source,row);
@@ -119,10 +120,11 @@ export function SpreadsheetBoardWizard(props:Props){
    if(step>=2&&!flatAllowed)throw Error("Use Preserve Monday hierarchy or choose a corrected worksheet before continuing.");
    if(step===2){if(!sheet)throw Error("Select a valid header row.");setStep(3);return;}
    if(step===3){setStep(4);setError("");return;}
-   if(step===4){if(hasPeople&&(!directory||invalidIdentities.length||pendingIdentities.length&&approvedPeople!==identityKey))throw Error("Resolve and approve the People identities before reviewing.");const peopleMappings=new Map(pendingIdentities.map(x=>[x.token,x.person!.id]));const verified=props.review({sheet,types,name,description,workspaceId:props.workspaceId,formulaConfirmed:formula,dateModes,peopleDirectory:directory,peopleMappings,dropdownLimits,peopleLimits});setReview(verified);setStep(5);setError("");}
+   if(step===4){if(hasPeople&&(!directory||invalidIdentities.length||pendingIdentities.length&&approvedPeople!==identityKey))throw Error("Resolve and approve the People identities before reviewing.");const peopleMappings=new Map(pendingIdentities.map(x=>[x.token,x.person!.id]));const verified=props.review({sheet,types,name,description,workspaceId:props.workspaceId,formulaConfirmed:formula,dateModes,peopleDirectory:directory,peopleMappings,dropdownLimits,peopleLimits,formulaExpressions:new Map(types.flatMap((type,i)=>type==="formula"?[[i,formulaExpressions[i]??""] as [number,string]]:[])),formulaResultsConfirmed});setReview(verified);setStep(5);setError("");}
   }catch(e:any){setError(e.message);}
  };
  const commit=async()=>{
+  if(review?.formulaSetupPending){setError("Formula setup is not yet certified. No Board was created.");return;}
   setBusy(true);setLocked(true);setError("");
   try{const result=await props.commit(review,setProgress);await props.onComplete(result);}
   catch(e:any){
@@ -174,7 +176,12 @@ export function SpreadsheetBoardWizard(props:Props){
    <label>Description (optional)<textarea value={description} maxLength={1200} onChange={e=>setDescription(e.target.value)}/></label>
    <p>Review the suggested types, change them or exclude unneeded columns. Date and time stores the supplied wall-clock minute (no timezone conversion); seconds, fractions and offset timestamps need Text or source repair. Timeline uses start..end.</p>
    <p>Spreadsheet formulas are not recalculated; available saved results are imported. Choose Text for numbers that cannot be preserved without rounding.</p>
-   <div className="spreadsheet-table-wrap spreadsheet-grid" tabIndex={0} aria-label="Column type preview"><table><thead><tr><th scope="col">Row</th>{sheet.headers.map((h:string,i:number)=><th key={i} scope="col" data-selected={i===item}>{columnLetter(i)} · {h}</th>)}</tr><tr><th scope="row">Type</th>{sheet.headers.map((h:string,i:number)=><td key={i} data-selected={i===item}>{i===item?<strong>Item name</strong>:<><select aria-label={"Type for "+h} value={types[i]} onChange={e=>{setTypes(types.map((t,j)=>j===i?e.target.value:t));setDateModes(prev=>{const next={...prev};delete next[i];return next;});}}>{options.map(([value,label])=><option value={value} key={value}>{label}</option>)}</select>{types[i]==="date"&&<select aria-label={"Date format for "+h} value={dateModes[i]??(sheet.rows.some((r:any[])=>/\d{2}:\d{2}/.test(String(r[i]??"")))?"":"date-only")} onChange={e=>setDateModes(prev=>({...prev,[i]:e.target.value}))}><option value="" disabled>Choose date format</option><option value="date-only">Date only (discard time)</option><option value="date-time">Date and time (minute)</option></select>}{types[i]==="dropdown"&&<label><input type="checkbox" checked={dropdownLimits[i]===true} onChange={e=>setDropdownLimits(prev=>({...prev,[i]:e.target.checked}))}/> Single selection</label>}{types[i]==="people"&&<select aria-label={"People limit for "+h} value={peopleLimits[i]??""} onChange={e=>setPeopleLimits(prev=>({...prev,[i]:e.target.value?Number(e.target.value):null}))}><option value="">Default limit</option>{Array.from({length:50},(_,n)=><option key={n} value={n+1}>{n+1} people</option>)}</select>}</>}</td>)}</tr></thead><tbody>{sheet.rows.slice(0,8).map((row:any[],i:number)=><tr key={i}><th scope="row">{sheet.rowNumbers[i]}</th>{row.map((v,j)=><td key={j} data-selected={j===item} data-excluded={types[j]==="skip"}>{previewCell(v)}</td>)}</tr>)}</tbody></table></div>
+   <div className="spreadsheet-table-wrap spreadsheet-grid" tabIndex={0} aria-label="Column type preview"><table><thead><tr><th scope="col">Row</th>{sheet.headers.map((h:string,i:number)=><th key={i} scope="col" data-selected={i===item}>{columnLetter(i)} · {h}</th>)}</tr><tr><th scope="row">Type</th>{sheet.headers.map((h:string,i:number)=><td key={i} data-selected={i===item}>{i===item?<strong>Item name</strong>:<><select aria-label={"Type for "+h} value={types[i]} onChange={e=>{setTypes(types.map((t,j)=>j===i?e.target.value:t));setFormulaResultsConfirmed(false);setFormulaExpressions(prev=>{const next={...prev};delete next[i];return next;});setDateModes(prev=>{const next={...prev};delete next[i];return next;});}}>{(props.stagedFormulaReview?[...options.slice(0,-1),["formula","Formula"],options.at(-1)!]:options).map(([value,label])=><option value={value} key={value}>{label}</option>)}</select>{types[i]==="date"&&<select aria-label={"Date format for "+h} value={dateModes[i]??(sheet.rows.some((r:any[])=>/\d{2}:\d{2}/.test(String(r[i]??"")))?"":"date-only")} onChange={e=>setDateModes(prev=>({...prev,[i]:e.target.value}))}><option value="" disabled>Choose date format</option><option value="date-only">Date only (discard time)</option><option value="date-time">Date and time (minute)</option></select>}{types[i]==="dropdown"&&<label><input type="checkbox" checked={dropdownLimits[i]===true} onChange={e=>setDropdownLimits(prev=>({...prev,[i]:e.target.checked}))}/> Single selection</label>}{types[i]==="people"&&<select aria-label={"People limit for "+h} value={peopleLimits[i]??""} onChange={e=>setPeopleLimits(prev=>({...prev,[i]:e.target.value?Number(e.target.value):null}))}><option value="">Default limit</option>{Array.from({length:50},(_,n)=><option key={n} value={n+1}>{n+1} people</option>)}</select>}</>}</td>)}</tr></thead><tbody>{sheet.rows.slice(0,8).map((row:any[],i:number)=><tr key={i}><th scope="row">{sheet.rowNumbers[i]}</th>{row.map((v,j)=><td key={j} data-selected={j===item} data-excluded={types[j]==="skip"}>{previewCell(v)}</td>)}</tr>)}</tbody></table></div>
+   {props.stagedFormulaReview&&types.includes("formula")&&<section aria-label="Review Formula expressions">
+    <h3>Configure Formula columns</h3><p>Enter native Board expressions explicitly. Use column names in braces. Saved spreadsheet results are not imported into calculated columns.</p>
+    {sheet.headers.map((h:string,i:number)=>types[i]==="formula"?<label key={i}>Formula for {h}<textarea value={formulaExpressions[i]??""} maxLength={4000} onChange={e=>{setFormulaResultsConfirmed(false);setFormulaExpressions(prev=>({...prev,[i]:e.target.value}));}}/></label>:null)}
+    <label><input type="checkbox" checked={formulaResultsConfirmed} onChange={e=>setFormulaResultsConfirmed(e.target.checked)}/> Use these native expressions instead of saved spreadsheet results</label>
+   </section>}
    {hasPeople&&<section aria-label="Review People identities">
     <h3>Review People identities</h3><p>Each cell is one literal person identity. Names or email addresses require approval of their unique exact match. Commas and semicolons are not separators.</p>
     {directoryBusy&&<p role="status">Loading signed workspace People directory…</p>}
@@ -190,9 +197,10 @@ export function SpreadsheetBoardWizard(props:Props){
   </section>}
   {step===5&&review&&<section className="aps-import-config">
    <h2>Review before creating the Board</h2><p>Board: <strong>{review.name}</strong></p>
-   <p>{review.preview.newItems} items · {review.columns.length} columns · {review.types.filter((t:string)=>t==="skip").length} excluded columns</p>
+   <p>{review.preview.newItems} items · {review.columns.length+(review.formulaReview?.formulas.length??0)} columns · {review.types.filter((t:string)=>t==="skip").length} excluded columns</p>
    <p>Item names from {review.primaryLabel}. No Board is created until you confirm.</p>
    {review.columns.map((c:any)=><p key={c.name}>{c.name} — {c.data_type}{c.data_type==="status"?" ("+c.config.labels.length+" labels)":c.data_type==="date"?(c.config.include_time?" (wall-clock minute)":" (calendar date only)"):c.data_type==="dropdown"?" ("+c.config.options.length+" options)":c.data_type==="people"?" (reviewed identity mapping)": ""}</p>)}
+   {review.formulaReview&&<section aria-label="Reviewed Formula columns">{review.formulaReview.formulas.map((f:any)=><p key={f.position}>{review.formulaReview.columns.find((c:any)=>c.position===f.position)?.name} — Formula: {f.expression}</p>)}<p role="status">Formula setup is not yet certified. This review cannot create a Board.</p></section>}
    {progress&&<div role="status"><progress max={progress.rows} value={progress.completed}/>{progress.completed} / {progress.rows} verified</div>}
    {locked&&!busy&&<p role="status">Resume uses the same reviewed creation request. Existing verified rows are checked before remaining ones are imported.</p>}
   </section>}
@@ -202,7 +210,7 @@ export function SpreadsheetBoardWizard(props:Props){
    {step===2&&activeHierarchy&&!locked&&<button className="secondary" disabled={busy} onClick={()=>{setStep(1);setError("");}}>Choose another file</button>}
    {step>1&&!locked&&!activeHierarchy&&<button className="secondary" disabled={busy} onClick={()=>{setStep(step-1);setError("");}}><ChevronLeft size={16}/> Back</button>}
    {step>1&&step<5&&!activeHierarchy&&<button className="primary" disabled={busy||!flatAllowed||(step===2&&!sheet)} onClick={next}>Next <ChevronRight size={16}/></button>}
-   {step===5&&<button className="primary" disabled={busy} onClick={()=>void commit()}>{busy?"Importing…":locked?"Resume import":"Create Board"}</button>}
+   {step===5&&<button className="primary" disabled={busy||review?.formulaSetupPending===true} onClick={()=>void commit()}>{busy?"Importing…":locked?"Resume import":"Create Board"}</button>}
   </footer>
  </div>;
 }

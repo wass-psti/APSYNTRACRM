@@ -40,3 +40,16 @@ test('unsupported typed dependency and duplicate source labels refuse review',()
  assert.throws(()=>reviewSpreadsheetFormulas(['Name','Doc','Formula'],['item','doc','formula'],new Map([[2,'{Doc}']])),/unsupported/);
  assert.throws(()=>reviewSpreadsheetFormulas(['Name','name'],['item','formula'],new Map([[1,'1']])),/unique/);
 });
+
+import {reviewSpreadsheetBoardWithFormulas,createSpreadsheetBoard} from '../board/import/spreadsheet-board.js';
+test('staged wizard review omits cached Formula cells and legacy commit stops before any API call',async()=>{
+ const data={sheet:{headers:['Name','Qty','Total'],rows:[['One','21','999']],rowNumbers:[2],formulaWarnings:[]},
+  types:['item','number','formula'],name:'Formula QA',workspaceId:id(20),formulaExpressions:new Map([[2,'{Qty}*2']])};
+ assert.throws(()=>reviewSpreadsheetBoardWithFormulas(data),/Confirm/);
+ const result=reviewSpreadsheetBoardWithFormulas({...data,formulaResultsConfirmed:true});
+ assert.equal(result.preview.newItems,1);
+ assert.deepEqual(result.columns.map(c=>c.data_type),['number']);
+ assert.equal(result.formulaReview.formulas[0].position,2);
+ assert.equal(result.formulaSetupPending,true);
+ await assert.rejects(createSpreadsheetBoard({review:result}),/No Board was created/);
+});

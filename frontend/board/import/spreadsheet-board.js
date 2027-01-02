@@ -5,6 +5,7 @@ import {executeBoardImportBatched} from './import-batches.js?v=cp-board-import-p
 import {importDigest} from './import-durable.js?v=cp-board-import-parity-01d2';
 import {validUuid} from '../../data.js';
 import {createImportDropdownConfig,buildImportPeopleIndex,resolveImportPeople,verifyImportPeopleDirectory} from './import-native-identities.js?v=cp-board-import-parity-01d2';
+import {reviewSpreadsheetFormulas} from './spreadsheet-formula-review.js';
 import {detectMondayCheckboxMarkers} from '../../monday-import-compat.js';
 
 export const spreadsheetBoardTypes=['text','long_text','number','status','email','date','checkbox','url','timeline','dropdown','people'];
@@ -141,6 +142,17 @@ export function reviewSpreadsheetBoard({sheet,types,name,description='',workspac
   primaryLabel:sheet.headers[types.indexOf('item')],extendedReferences,preview:draft.plan.preview,
   ...(nativeIdentityImport?{identityReview:{source:sheet.rows,columns,actorId:types.includes('people')?peopleDirectory.actorId:null}}:{})};
 }
+/** Staged review only: keep native Formula values out of the scalar row writer.
+ * Never reuse this as a legacy create request; the typed setup receipt is pending.
+ */
+export function reviewSpreadsheetBoardWithFormulas(data){
+ const {sheet,types,formulaExpressions,formulaResultsConfirmed}=data;
+ if(!types.includes('formula'))return reviewSpreadsheetBoard(data);
+ if(formulaResultsConfirmed!==true)fail('Confirm that Formula columns use the reviewed native expressions, not saved spreadsheet results.');
+ const formulaReview=reviewSpreadsheetFormulas(sheet.headers,types,formulaExpressions);
+ const scalar=reviewSpreadsheetBoard({...data,types:types.map(type=>type==='formula'?'skip':type)});
+ return {...scalar,types:[...types],formulaReview,formulaSetupPending:true};
+}
 function same(a,b){
  if(Object.is(a,b))return true;
  if(!a||!b||typeof a!=='object'||typeof b!=='object')return false;
@@ -204,6 +216,7 @@ async function retryExact(rpc,name,args,onUncertain=()=>{}){
 }
 export async function createSpreadsheetBoard({api,auth,review,folderId=null,storage=globalThis.localStorage,
   crypto=globalThis.crypto,locks=globalThis.navigator?.locks,onProgress=()=>{}}){
+ if(review.formulaSetupPending||review.types?.includes('formula'))fail('Formula import requires the certified typed configuration lifecycle. No Board was created.');
  const actor=await auth.getVerifiedUser(),ctx=await api.context();
  if(!validUuid(actor?.id)||auth.userId!==actor.id||ctx.user_id!==actor.id||
    ctx.workspace_id!==review.workspaceId||ctx.profile?.status!=='active')fail('Signed workspace changed. Review again.');

@@ -2,11 +2,11 @@ import {verifyImportPeopleDirectory} from './import-native-identities.js?v=cp-bo
 import {executeHierarchyImport} from './monday-hierarchy-execution.js?v=cp-board-import-parity-01d4-hierarchy';
 import {parseImportFile} from './import-parse.js?v=cp-board-import-parity-01b';
 import {spreadsheetHeaderChoices,selectSpreadsheetHeader,suggestSpreadsheetTypes,
- reviewSpreadsheetBoard,createSpreadsheetBoard} from './spreadsheet-board.js?v=cp-board-import-parity-01b-cp-board-import-parity-01d2-cp-board-import-parity-01d4-hierarchy';
+ reviewSpreadsheetBoard,reviewSpreadsheetBoardWithFormulas,createSpreadsheetBoard} from './spreadsheet-board.js?v=cp-board-import-parity-01b-cp-board-import-parity-01d2-cp-board-import-parity-01d4-hierarchy';
 
 let wizardActive=false;
 
-export async function openSpreadsheetBoardWizard({api,auth,workspaceId,workspaceLabel,folderId=null,folderLabel='',onComplete}){
+export async function openSpreadsheetBoardWizard({api,auth,workspaceId,workspaceLabel,folderId=null,folderLabel='',onComplete,stagedFormulaReview=false}){
  // Protect the entire entry path, including its asynchronous signed context check.
  if(wizardActive)return;
  wizardActive=true;
@@ -26,7 +26,7 @@ export async function openSpreadsheetBoardWizard({api,auth,workspaceId,workspace
  document.body.append(overlay);
  const close=()=>{try{dispose?.();}finally{overlay.remove();wizardActive=false;}};
   dispose=mountSpreadsheetBoardReact(overlay,{
-   workspaceId,workspaceLabel,folderLabel,
+   workspaceId,workspaceLabel,folderLabel,stagedFormulaReview,
    hierarchyActorId:signed.id,hierarchyExtendedReferences:api.extendedRefsSupported===true,
    commitHierarchy:(plan,onProgress,signal)=>executeHierarchyImport({api,auth,plan,folderId,onProgress,signal,enabled:true}),
    parse:file=>parseImportFile(file,{rawRows:true,includeRowNumbers:true}),
@@ -39,7 +39,7 @@ export async function openSpreadsheetBoardWizard({api,auth,workspaceId,workspace
     if(auth.userId!==signed.id)throw Error('Signed People directory could not be verified.');
     return verifyImportPeopleDirectory(raw,{actorId:signed.id,workspaceId});
    },
-   review:data=>reviewSpreadsheetBoard({...data,extendedReferences:api.extendedRefsSupported===true}),
+   review:data=>(stagedFormulaReview?reviewSpreadsheetBoardWithFormulas:reviewSpreadsheetBoard)({...data,extendedReferences:api.extendedRefsSupported===true}),
    commit:(review,onProgress)=>createSpreadsheetBoard({api,auth,review,folderId,onProgress}),
    onClose:close,onComplete:async result=>{close();await onComplete(result);}
   });
