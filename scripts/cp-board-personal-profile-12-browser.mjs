@@ -89,7 +89,7 @@ try{
  const action=(a)=>page.locator('[data-bp-action="'+a+'"]');
  const field=(a)=>page.locator('[data-bp-action="edit-detail"][data-value="'+a+'"]');
  const visible=async locator=>{await locator.waitFor({state:'visible'});assert.equal(await locator.isVisible(),true);};
- const screenshot=async name=>{if(process.env.PROFILE_ARTIFACT_DIR){await mkdir(process.env.PROFILE_ARTIFACT_DIR,{recursive:true});await page.screenshot({path:join(process.env.PROFILE_ARTIFACT_DIR,name+'.png')});}};
+ const screenshot=async (name,clip)=>{if(process.env.PROFILE_ARTIFACT_DIR){await mkdir(process.env.PROFILE_ARTIFACT_DIR,{recursive:true});await page.screenshot({path:join(process.env.PROFILE_ARTIFACT_DIR,name+'.png'),...(clip?{clip}:{})});}};
  await visible(field('birthday'));
  assert.equal(await page.locator('.bp-role').innerText(),'CRM Employee');
  assert.equal(await page.locator('.bp-status-badge').count(),0);
@@ -261,13 +261,12 @@ try{
  assert.equal(await page.locator('.bp-n-delivery,.bp-n-filter').count(),0);
  assert.equal(await page.locator('.bp-n-grid').getAttribute('aria-colcount'),'4');
  assert.equal(await page.locator('.bp-n-system-heading h4').innerText(),'System Notifications');
- assert.deepEqual(await page.locator('.bp-n-group-title').allTextContents(),['Communication','Collaboration','Requests','Automations','Sign-ups','Security','Agents','Reminders']);
+ assert.deepEqual(await page.locator('.bp-n-group-title').allTextContents(),['Communication','Collaboration','Requests','Automations','Sign-ups','Security','Reminders']);
  assert.equal(await page.locator('[data-bp-event=campaign] input:disabled').count(),2);
  assert.equal(await page.locator('[data-bp-event=reminder] input:disabled').count(),1);
- await action('notification-feedback').click();
- await page.locator('#bp-n-feedback-text').fill('Fixture feedback');
- await action('notification-feedback-close').click();
- assert.equal(await page.locator('#bp-n-feedback-text').count(),0);
+ assert.equal(await page.getByRole('button',{name:'Give feedback'}).count(),0);
+ assert.equal(await action('notification-feedback').count(),0);
+ assert.equal(await page.locator('[data-bp-event=agent]').count(),0);
  await page.setViewportSize({width:1920,height:917});
  await tab('personal').click();await tab('notifications').click();await visible(mentionToggle);
  await page.evaluate(async()=>{await import('/frontend/brand-fonts.js');await document.fonts.ready;});
@@ -341,13 +340,42 @@ try{
  assert.equal(await page.locator('.bp-n-count').innerText(),'1');
  await action('notification-muted').locator('.bp-n-muted-description').click();await page.getByText('Fixture muted board',{exact:true}).waitFor();
  assert.equal(await action('notification-muted').getAttribute('aria-expanded'),'true');
+ assert.equal(await page.locator('.bp-n-empty-art').count(),0);
  await screenshot('notifications-muted-populated');
  await action('notification-unmute').click();await page.getByText('No muted boards yet',{exact:true}).waitFor();
  assert.equal(await page.locator('.bp-n-count').innerText(),'0');
  await screenshot('notifications-muted-empty');
+ // Three independent visual states of the same real controls, with a desktop
+ // viewport wide enough to expose the complete cards without viewport scaling.
+ await page.setViewportSize({width:1920,height:917});
+ const captureNotificationCards=async(name,expanded,enabled)=>{
+  await page.mouse.move(4,4);
+  await page.evaluate(()=>{document.activeElement?.blur();const body=document.querySelector('.bp-body');const desktop=document.querySelector('.bp-n-desktop');body.scrollTop+=desktop.getBoundingClientRect().top-body.getBoundingClientRect().top-10;});
+  await page.waitForFunction(expected=>{const track=document.querySelector('.bp-n-switch-track').getBoundingClientRect();const thumb=document.querySelector('.bp-n-switch-track>span').getBoundingClientRect();return Math.abs(thumb.x-track.x-(expected?20:3))<1;},enabled);
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  const g=await page.evaluate(()=>{const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom};};return {desktop:rect('.bp-n-desktop'),muted:rect('.bp-n-muted'),track:rect('.bp-n-switch-track'),thumb:rect('.bp-n-switch-track>span'),empty:rect('.bp-n-empty'),art:rect('.bp-n-empty-art')};});
+  assert.equal(g.desktop.width,1200);assert.equal(g.muted.width,g.desktop.width);assert.equal(g.muted.x,g.desktop.x);
+  assert.ok(Math.abs(g.desktop.height-84)<=1,JSON.stringify(g));
+  assert.ok(Math.abs(g.muted.y-g.desktop.bottom-16)<=1,JSON.stringify(g));
+  assert.ok(Math.abs(g.muted.height-(expanded?393:112))<=2,JSON.stringify(g));
+  assert.equal(g.track.width,41);assert.equal(g.track.height,24);assert.equal(g.thumb.width,18);assert.equal(g.thumb.height,18);
+  assert.equal(await page.getByRole('switch',{name:'Desktop notifications'}).getAttribute('aria-checked'),String(enabled));
+  assert.equal(await action('notification-muted').getAttribute('aria-expanded'),String(expanded));
+  assert.equal(await page.locator('#bp-n-muted-list').isVisible(),expanded);
+  if(expanded){
+   assert.ok(Math.abs(g.empty.height-280)<=1,JSON.stringify(g));assert.equal(g.art.width,120);assert.equal(g.art.height,88);
+   assert.equal(await page.locator('.bp-n-empty-art').getAttribute('aria-hidden'),'true');
+   assert.deepEqual(await page.locator('.bp-n-empty p>span').allTextContents(),["You can mute any board from the board's menu.","Once you mute a board, it will show up here."]);
+  }
+  await screenshot(name,{x:Math.floor(g.desktop.x-12),y:Math.floor(g.desktop.y-8),width:g.desktop.width+24,height:Math.ceil(g.muted.bottom-g.desktop.y+16)});
+ };
  await action('notification-muted').press('Enter');assert.equal(await page.locator('#bp-n-muted-list').isVisible(),false);
- await action('notification-muted').press('Space');await page.getByText('No muted boards yet',{exact:true}).waitFor();
+ await captureNotificationCards('notification-cards-01-off-collapsed',false,false);
  await page.getByRole('switch',{name:'Desktop notifications'}).click();await page.getByText('Enabled on this browser',{exact:false}).waitFor();
+ await captureNotificationCards('notification-cards-02-on-collapsed',false,true);
+ await action('notification-muted').press('Space');await page.getByText('No muted boards yet',{exact:true}).waitFor();
+ await captureNotificationCards('notification-cards-03-on-expanded',true,true);
+ await page.setViewportSize({width:1440,height:900});
  await action('close').click();await page.evaluate(()=>window.openProfile());await tab('notifications').click();await visible(mentionToggle);
  assert.equal(await mentionToggle.isChecked(),true);assert.equal(await page.locator('[data-bp-notification=reactions]').isChecked(),false);await page.getByText('Enabled on this browser',{exact:false}).waitFor();await action('notification-muted').click();await page.getByText('No muted boards yet',{exact:true}).waitFor();
  await page.setViewportSize({width:390,height:844});await screenshot('notifications-mobile');assert.equal(await page.locator('.bp-body').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);await page.setViewportSize({width:1440,height:900});

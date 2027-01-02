@@ -429,7 +429,6 @@ html[data-aps-monday-theme="dark"] .aps-board-profile-overlay .bp-primary{color:
 .aps-board-profile-overlay .bp-n-muted-list{margin:0;padding:0 20px;border-top:1px solid var(--bp-line)}
 .aps-board-profile-overlay .bp-n-muted-list[hidden]{display:none}
 .aps-board-profile-overlay .bp-n-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:225px;text-align:center;padding:28px 16px 32px}
-.aps-board-profile-overlay .bp-n-empty-icon{width:70px;height:70px;border-radius:50%;display:grid;place-items:center;background:var(--bp-selected);color:var(--bp-accent);border:1px solid color-mix(in srgb,var(--bp-accent) 16%,var(--bp-bg))}
 .aps-board-profile-overlay .bp-n-empty strong{font-size:18px;font-weight:650}
 .aps-board-profile-overlay .bp-n-empty p{max-width:340px;margin:0!important;color:var(--bp-ink);opacity:.78}
 .aps-board-profile-overlay .bp-n-muted-row{padding:10px 0}
@@ -460,6 +459,7 @@ html[data-aps-monday-theme="dark"] .aps-board-profile-overlay .bp-primary{color:
  .aps-board-profile-overlay .bp-n-muted-description,.aps-board-profile-overlay .bp-n-muted-secondary{font-size:12px}
  .aps-board-profile-overlay .bp-n-connect{font-size:12px;padding:4px 6px}
  .aps-board-profile-overlay .bp-n-desktop .bp-n-actions{margin-left:0}
+ .aps-board-profile-overlay .bp-n-empty{padding:32px 8px;min-height:250px}
 }
 
 /* CP-BOARD-PROFILE-NOTIFICATIONS-22: connection forms use the existing profile theme. */
@@ -497,10 +497,6 @@ html[data-aps-monday-theme="dark"] .aps-board-profile-overlay .bp-primary{color:
 .aps-board-profile-overlay .bp-n-subtitle{font-size:16px;margin:4px 0 0;line-height:1.5;opacity:1}
 .aps-board-profile-overlay .bp-n-info{display:inline-flex;vertical-align:middle;align-items:center;opacity:1;margin-left:3px;color:var(--bp-n-muted);cursor:help}
 .aps-board-profile-overlay .bp-n-heading .bp-n-info{color:var(--bp-ink);margin:0}
-.aps-board-profile-overlay .bp-n-feedback{display:inline-flex;align-items:center;gap:8px;margin-top:47px;padding:5px 12px;font-size:15px;min-height:32px;border-radius:4px}
-.aps-board-profile-overlay .bp-n-feedback-panel{padding:16px;display:grid;gap:8px}
-.aps-board-profile-overlay .bp-n-feedback-panel p{margin:0;font-size:14px}
-.aps-board-profile-overlay .bp-n-feedback-panel textarea{max-width:100%;resize:vertical;min-height:70px;border:1px solid var(--bp-n-border);border-radius:4px;background:var(--bp-bg);color:inherit;padding:8px}
 .aps-board-profile-overlay .bp-n-prompt{min-height:82px;padding:15px 24px;gap:10px;border:0;border-radius:8px;background:var(--bp-soft);margin-bottom:16px;position:relative;align-items:flex-start}
 .aps-board-profile-overlay .bp-n-prompt>svg{margin-top:4px;color:var(--bp-n-muted)}
 .aps-board-profile-overlay .bp-n-prompt strong{font-size:16px;font-weight:600;line-height:1.35}
@@ -564,16 +560,30 @@ html[data-aps-monday-theme="dark"] .aps-board-profile-overlay .bp-primary{color:
 .aps-board-profile-overlay .bp-n-desktop-state{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .aps-board-profile-overlay .bp-n-switch{gap:8px;min-height:32px;padding:0}
 .aps-board-profile-overlay .bp-n-switch-label{font-size:14px;opacity:1;font-weight:400}
-.aps-board-profile-overlay .bp-n-switch-track{width:42px;height:24px;border:0;background:color-mix(in srgb,var(--bp-ink) 25%,var(--bp-bg));padding:3px}
+.aps-board-profile-overlay .bp-n-switch-track{width:41px;height:24px;border:0;background:color-mix(in srgb,#a9adbc 66%,var(--bp-bg));padding:3px}
 .aps-board-profile-overlay .bp-n-switch[aria-checked=true] .bp-n-switch-track{background:var(--bp-n-blue)}
-.aps-board-profile-overlay .bp-n-muted-trigger{min-height:110px;padding:16px;gap:12px}
+.aps-board-profile-overlay .bp-n-switch[aria-checked=true] .bp-n-switch-track>span{transform:translateX(17px)}
+.aps-board-profile-overlay .bp-n-switch-track>span{box-shadow:none;flex:none}
+.aps-board-profile-overlay .bp-n-switch:hover:not(:disabled){background:transparent}
+.aps-board-profile-overlay .bp-n-muted-trigger{min-height:110px;padding:16px;gap:12px;border:0;border-radius:7px}
+.aps-board-profile-overlay .bp-n-muted-trigger[aria-expanded=true]{border-radius:7px 7px 0 0}
 .aps-board-profile-overlay .bp-n-muted-trigger>.bp-n-muted-copy{gap:8px}
-.aps-board-profile-overlay .bp-n-muted-title{gap:8px;font-size:16px}
+.aps-board-profile-overlay .bp-n-muted-title{gap:8px;font-size:16px;line-height:22px}
+.aps-board-profile-overlay .bp-n-muted-board-icon{position:relative;display:inline-grid;place-items:center;width:18px;height:18px;flex:none;color:var(--bp-ink)}
+.aps-board-profile-overlay .bp-n-muted-board-icon>span{display:grid;place-items:center;position:absolute;right:-2px;bottom:-2px;background:var(--bp-bg);border-radius:50%;width:12px;height:12px}
+.aps-board-profile-overlay .bp-n-muted-trigger:hover:not(:disabled) .bp-n-muted-board-icon>span{background:var(--bp-soft)}
 .aps-board-profile-overlay .bp-n-muted-title strong{font-weight:400;font-size:16px}
 .aps-board-profile-overlay .bp-n-count{font:inherit;display:inline;background:none;border:none;padding:0;color:inherit}
-.aps-board-profile-overlay .bp-n-muted-description,.aps-board-profile-overlay .bp-n-muted-secondary{font-size:14px;line-height:1.4}
+.aps-board-profile-overlay .bp-n-muted-description,.aps-board-profile-overlay .bp-n-muted-secondary{font-size:14px;line-height:20px}
 .aps-board-profile-overlay .bp-n-muted-secondary{color:var(--bp-n-muted);opacity:1}
-.aps-board-profile-overlay .bp-n-empty{min-height:190px}
+/* CP26: reference-sized muted-board empty state. Keep the illustration decorative
+   and the real count/list/expanded state on the signed notification controls. */
+.aps-board-profile-overlay .bp-n-muted-list{border-top-color:var(--bp-n-border)}
+.aps-board-profile-overlay .bp-n-empty{min-height:280px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:0;padding:44px 16px 40px;text-align:center}
+.aps-board-profile-overlay .bp-n-empty-art{display:block;width:120px;height:88px;max-width:100%;flex:none}
+.aps-board-profile-overlay .bp-n-empty .bp-n-empty-title{font-size:18px;font-weight:700;line-height:24px;margin:28px 0 14px;color:var(--bp-ink)}
+.aps-board-profile-overlay .bp-n-empty p{font-size:14px;line-height:20px;max-width:100%;color:var(--bp-ink);opacity:1;margin:0!important}
+.aps-board-profile-overlay .bp-n-empty p>span{display:block}
 .aps-board-profile-overlay .bp-notifications [data-bp-tip]:is(:hover,:focus-visible)::after,.aps-board-profile-overlay .bp-notifications [data-bp-tip]:is(:hover,:focus-visible)::before{content:none;display:none}
 .aps-board-profile-overlay .bp-n-floating-tip{position:fixed;z-index:30;width:max-content;max-width:240px;padding:10px 16px;border:0;border-radius:4px;color:#fff;background:#323338;box-shadow:0 5px 20px #0003;font:400 14px/1.4 var(--aps-font-body,system-ui,sans-serif);white-space:normal;overflow-wrap:anywhere;pointer-events:none}
 .aps-board-profile-overlay .bp-n-floating-tip:after{content:"";position:absolute;width:0;height:0;border:8px solid transparent}
@@ -606,7 +616,6 @@ html[data-aps-monday-theme="dark"] .aps-board-profile-overlay .bp-primary{color:
  .aps-board-profile-overlay .bp-n-heading{min-height:0;flex-wrap:wrap;gap:4px}
  .aps-board-profile-overlay .bp-n-heading h3{font-size:24px;gap:8px}
  .aps-board-profile-overlay .bp-n-subtitle{font-size:14px}
- .aps-board-profile-overlay .bp-n-feedback{margin:0;padding:4px 6px;font-size:13px}
  .aps-board-profile-overlay .bp-n-prompt{padding:12px;gap:8px;margin-bottom:0}
  .aps-board-profile-overlay .bp-n-prompt .bp-n-actions{margin-left:0;gap:6px;justify-content:flex-start}
  .aps-board-profile-overlay .bp-n-matrix{--bp-n-grid:minmax(0,1fr) 88px 64px;padding:8px}
@@ -627,6 +636,7 @@ html[data-aps-monday-theme="dark"] .aps-board-profile-overlay .bp-primary{color:
  .aps-board-profile-overlay .bp-n-group>.bp-n-row{min-height:68px;padding:7px 0}
  .aps-board-profile-overlay .bp-n-desktop,.aps-board-profile-overlay .bp-n-muted-trigger{padding:12px}
  .aps-board-profile-overlay .bp-n-desktop .bp-n-actions{margin-left:0}
+ .aps-board-profile-overlay .bp-n-empty{padding:32px 8px;min-height:250px}
 }
 .aps-board-profile-overlay .bp-n-prompt strong{display:flex;align-items:center;gap:10px}
 .aps-board-profile-overlay .bp-n-prompt strong>svg{flex:none;color:var(--bp-n-muted)}
