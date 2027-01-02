@@ -1,0 +1,60 @@
+name: CP Board Import Formula and Doc authoring review diagnostic
+on:
+  push:
+    branches: [diagnostic/cp-board-import-01d5-formula-doc-review]
+permissions:
+  contents: read
+jobs:
+  positive-authoring-review:
+    if: github.repository == 'wass-psti/APSYNTRACRM' && github.event_name == 'push' && github.ref == 'refs/heads/diagnostic/cp-board-import-01d5-formula-doc-review'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Verify exact isolated source and ancestry
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "4e1a934f812e37bd0081b35ef5305412cb382cba"
+          test "$(git rev-parse HEAD~2)" = "9e3ba3b78600ea4907bb394570c9f45e649ba0aa"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/cp-board-import-01d5-formula-doc-review-diagnostic.yml"
+          expected="$(printf '%s\n' 'frontend/board/import/import-formula-review.js' 'frontend/board/import/ui/SpreadsheetFormulaAuthoring.tsx' 'frontend/tests/board-import-formula-review.test.mjs' 'frontend/tests/board-import-formula-authoring.test.mjs' 'frontend/board/import/spreadsheet-doc-review.ts' 'frontend/tests/board-import-doc-review.test.mjs' | sort)"
+          actual="$(git diff --name-only HEAD~2 HEAD^ | sort)"
+          test "$actual" = "$expected"
+          test "$(git rev-parse HEAD:frontend/board/import/import-formula-review.js)" = "810a73ea8c63aeda0ec23d294be7f2aec39f5701"
+          test "$(git rev-parse HEAD:frontend/board/import/ui/SpreadsheetFormulaAuthoring.tsx)" = "4b052d387aef0edbdff1a9010c7caf449ee1fcdb"
+          test "$(git rev-parse HEAD:frontend/tests/board-import-formula-review.test.mjs)" = "0f89b6a6351891d9000c96e2fee15951854e1ad7"
+          test "$(git rev-parse HEAD:frontend/tests/board-import-formula-authoring.test.mjs)" = "72f936a6bc2dc431cdf39c1e70170c6bfe655679"
+          test "$(git rev-parse HEAD:frontend/board/import/spreadsheet-doc-review.ts)" = "ebb7bcc565f3c4d919be0977dbf54a91910def86"
+          test "$(git rev-parse HEAD:frontend/tests/board-import-doc-review.test.mjs)" = "41c5c196bfa52e42aaeb738cfcb97b283b97817e"
+          test "$(git rev-parse HEAD:frontend/board/columns/formula.js)" = "c625a757e3710730b806e686e5dc8b68e8ce9c78"
+          test "$(git rev-parse HEAD:frontend/board/columns/derived-values.js)" = "523d1a397e8d0afdb345b3a2d28c52d1b8844976"
+          test "$(git rev-parse HEAD:frontend/board/collaboration/ui/board-update-document.ts)" = "6ff2ed5ae694e9d1ba9f04453f0273301d88b143"
+          test "$(git rev-parse HEAD:package-lock.json)" = "$(git rev-parse HEAD~2:package-lock.json)"
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 22
+          node --version
+      - name: Install locked frontend dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Exact 26 authoring and review test groups
+        run: |
+          node --experimental-strip-types --test \
+            frontend/tests/board-import-formula-review.test.mjs \
+            frontend/tests/board-import-formula-authoring.test.mjs \
+            frontend/tests/board-import-doc-review.test.mjs
+      - name: Existing full frontend typecheck
+        run: npm run typecheck
+      - name: Strict standalone Doc review typecheck
+        run: |
+          ./node_modules/.bin/tsc --noEmit --strict --target ES2022 --lib ES2022,DOM,DOM.Iterable \
+            --module ESNext --moduleResolution Bundler --jsx react-jsx \
+            --allowJs --checkJs false --skipLibCheck --forceConsistentCasingInFileNames \
+            --verbatimModuleSyntax --allowImportingTsExtensions \
+            frontend/board/import/spreadsheet-doc-review.ts
