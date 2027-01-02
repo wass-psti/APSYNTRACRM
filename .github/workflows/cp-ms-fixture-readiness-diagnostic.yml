@@ -1,0 +1,38 @@
+name: CP-MS-CRM-03 fixture render-readiness diagnostic
+on:
+  push:
+    branches:
+      - diagnostic/cp-ms-fixture-readiness-01
+permissions:
+  contents: read
+jobs:
+  native-route-geometry:
+    if: github.repository == 'wass-psti/APSYNTRACRM' && github.event_name == 'push' && github.ref == 'refs/heads/diagnostic/cp-ms-fixture-readiness-01'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 3
+      - name: Verify exact candidate ancestry and diagnostic scope
+        run: |
+          test "$(git rev-parse HEAD^)" = e4d32f9d81d45e4444115280e6a959b72441e7d8
+          test "$(git rev-parse HEAD^^)" = 638a60f0080e8eefef5cce90e32f3032df380026
+          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/cp-ms-fixture-readiness-diagnostic.yml
+          printf '%s\n' .github/workflows/cp-ms-fixture-readiness-diagnostic.yml scripts/material-sourcing-native-route-browser.mjs | LC_ALL=C sort > "$RUNNER_TEMP/ms-ready-expected-paths"
+          git diff --name-only HEAD^^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/ms-ready-observed-paths"
+          diff -u "$RUNNER_TEMP/ms-ready-expected-paths" "$RUNNER_TEMP/ms-ready-observed-paths"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Build the exact existing CRM synthetic fixture
+        run: |
+          npm ci --no-audit --no-fund
+          node --check scripts/material-sourcing-native-route-browser.mjs
+          npm run build
+      - name: Run original route and geometry assertions in Chromium
+        run: |
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER"
+          env -i PATH="$PATH" HOME="$HOME" CHROME_BIN="$BROWSER" node scripts/material-sourcing-native-route-browser.mjs
