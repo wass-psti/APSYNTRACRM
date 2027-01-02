@@ -1,0 +1,26 @@
+name: Isolated PR 2015 bundle regeneration
+on:
+  push:
+    branches: [ci/pr-2015-bundle-rebuild-20270102]
+permissions:
+  contents: read
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node scripts/build-board-inline-react-host.mjs
+      - name: Return the regenerated repository bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          file=frontend/board/inline/ui/generated/board-inline-react-host.js
+          sha256sum "$file"
+          gzip -n -c "$file" | base64 -w 4000 | sed 's/^/BUNDLE:/'
