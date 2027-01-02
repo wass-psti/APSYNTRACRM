@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as X from '../board/import/vendor/sheetjs/xlsx.mjs';
@@ -35,4 +36,12 @@ test('Monday hierarchy retains exact parent and child IDs',async()=>{
  assert.equal(result.children.length,1);
  assert.equal(result.children[0].parentSourceId,'99999999999999999999');
  assert.equal(result.children[0].sourceId,'00123');
+});
+
+test('independent xlwt BIFF8 fixture preserves values and warns about empty formula cache',async()=>{
+ const bytes=readFileSync(new URL('./fixtures/board-import-xls/independent.xls',import.meta.url));
+ const raw=await parseImportFile(new File([bytes],'independent.xls'),{rawRows:true});
+ assert.deepEqual(raw.sheets[0].entries[1].values,['José','42','00123']);
+ assert.equal(raw.sheets[0].entries[2].number,4);
+ assert.deepEqual(raw.sheets[0].formulaWarnings,[{row:4,cell:'B4',column:''}]);
 });

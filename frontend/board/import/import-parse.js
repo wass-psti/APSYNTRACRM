@@ -549,7 +549,8 @@ async function parseLegacyWorkbook(buffer,rawRows){
     let value=cell.v??'';
     if(cell.t==='e'||cell.f?.includes('['))
      throw contextualError(name,r+1,address,'',value,'Spreadsheet error or external formula is not supported.');
-    if(cell.f&&cell.v==null)formulaWarnings.push({row:r+1,cell:address,column:''});
+    // BIFF8 decoders may represent an unavailable formula cache as an empty string.
+    if(cell.f&&(cell.v==null||cell.v===''))formulaWarnings.push({row:r+1,cell:address,column:''});
     if(cell.t==='n'&&cell.z&&excelDateFormat(cell.z)&&value!=='')
      value=normalizeExcelCellDate(value,{date1904:!!workbook.Workbook?.WBProps?.date1904,format:excelDateFormat(cell.z)});
     value=String(value);
