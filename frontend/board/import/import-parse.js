@@ -520,15 +520,60 @@ async function parseWorkbook(buffer,rawRows=false){
  if(!sheets.length)invalid('Workbook contains no populated worksheets to import.');
  return sheets;
 }
+// Decode only genuine OLE binary Excel workbooks; never evaluate formulas.
+async function parseLegacyWorkbook(buffer,rawRows){
+ const bytes=new Uint8Array(buffer);
+ if(![208,207,17,224,161,177,26,225].every((v,i)=>bytes[i]===v))
+  invalid('Choose a genuine binary XLS workbook.');
+ const {read,utils,set_cptable}=await import('./vendor/sheetjs/xlsx.mjs');
+ const codepages=await import('./vendor/sheetjs/cpexcel.full.mjs');
+ set_cptable(codepages);
+ const workbook=read(bytes,{type:'array',cellNF:true,cellText:false,cellHTML:false,
+  cellFormula:true,cellDates:false,bookVBA:false,sheetRows:MAX_ROWS+71});
+ if(!workbook.SheetNames.length||workbook.SheetNames.length>20)
+  invalid('Workbook must contain 1–20 worksheets.');
+ const sheets=[];
+ let totalCharacters=0;
+ for(const name of workbook.SheetNames){
+  const sheet=workbook.Sheets[name];
+  if(!sheet?.['!ref'])continue;
+  const range=utils.decode_range(sheet['!fullref']||sheet['!ref']);
+  if(range.e.r>=MAX_ROWS+70||range.e.c>=MAX_COLUMNS)
+   invalid('Worksheet "'+name+'" exceeds source row or column limits.');
+  const entries=[],formulaWarnings=[];
+  for(let r=range.s.r;r<=range.e.r;r++){
+   const values=[];
+   for(let c=range.s.c;c<=range.e.c;c++){
+    const address=utils.encode_cell({r,c}),cell=sheet[address];
+    if(!cell)continue;
+    let value=cell.v??'';
+    if(cell.t==='e'||cell.f?.includes('['))
+     throw contextualError(name,r+1,address,'',value,'Spreadsheet error or external formula is not supported.');
+    if(cell.f&&cell.v==null)formulaWarnings.push({row:r+1,cell:address,column:''});
+    if(cell.t==='n'&&cell.z&&excelDateFormat(cell.z)&&value!=='')
+     value=normalizeExcelCellDate(value,{date1904:!!workbook.Workbook?.WBProps?.date1904,format:excelDateFormat(cell.z)});
+    value=String(value);
+    totalCharacters+=value.length;
+    if(value.length>MAX_SOURCE_CELL_LENGTH||totalCharacters>MAX_UNCOMPRESSED_BYTES)
+     invalid('Workbook exceeds source cell or decoded content limits.');
+    values[c]=value;
+   }
+   if(values.some(v=>String(v??'').trim()))entries.push({number:r+1,values});
+  }
+  sheets.push(...(rawRows?(entries.length?[{name,worksheet:name,entries,formulaWarnings}]:[]):splitWorksheetSections(entries,name,formulaWarnings)));
+ }
+ if(!sheets.length)invalid('Workbook contains no populated worksheets to import.');
+ return sheets;
+}
 export async function parseImportFile(file,{includeRowNumbers=false,rawRows=false}={}){
  if(!file||typeof file.name!=='string'||!Number.isFinite(file.size)||
     file.size<=0||file.size>MAX_BYTES)invalid('Choose a nonempty file no larger than 8 MB.');
  const extension=file.name.toLowerCase().split('.').pop();
- if(!['csv','xlsx'].includes(extension))invalid('Only CSV and XLSX files are supported.');
+ if(!['csv','xlsx','xls'].includes(extension))invalid('Only CSV, XLSX and XLS files are supported.');
  const buffer=await file.arrayBuffer();
  const sheets=extension==='csv'?
   [{name:'CSV',...parseDelimited(decodedText(buffer),undefined,{includeRowNumbers,rawRows})}]:
-  await parseWorkbook(buffer,rawRows);
+  extension==='xls'?await parseLegacyWorkbook(buffer,rawRows):await parseWorkbook(buffer,rawRows);
  return {name:file.name,type:extension,sheets};
 }
 

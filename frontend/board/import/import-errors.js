@@ -15,7 +15,7 @@ export function normalizeImportFailure(error,phase='preflight'){
    error?.schemaOutcomeUncertain===true,code:''
  };
  if(phase==='file-read')return {
-  message:'The selected workbook could not be decoded. No board changes were made. Save or export the file again as a standard .xlsx or .csv workbook, then retry. Details: '+message,
+  message:'The selected workbook could not be decoded. No board changes were made. Save or export the file again as a standard .xlsx, .xls or .csv workbook, then retry. Details: '+message,
   uncertain:false,code:'BIMP_FILE_DECODE'
  };
  if(phase==='schema-write')return {

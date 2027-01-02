@@ -34718,7 +34718,7 @@ function mC({ busy: e, batchSize: t, recovery: n }) {
 				/* @__PURE__ */ (0, q.jsx)("input", {
 					type: "file",
 					id: "aps-import-file-input",
-					accept: ".csv,.xlsx",
+					accept: ".csv,.xlsx,.xls",
 					hidden: !0,
 					disabled: e
 				}),
@@ -34730,7 +34730,7 @@ function mC({ busy: e, batchSize: t, recovery: n }) {
 					children: e ? "Reading file…" : "Browse"
 				}),
 				/* @__PURE__ */ (0, q.jsx)("h2", { children: "or drag and drop your file" }),
-				/* @__PURE__ */ (0, q.jsx)("p", { children: "CSV and XLSX · Maximum 8 MB · 20,000 source rows" }),
+				/* @__PURE__ */ (0, q.jsx)("p", { children: "CSV, XLSX and XLS · Maximum 8 MB · 20,000 source rows" }),
 				/* @__PURE__ */ (0, q.jsxs)("p", { children: [
 					"Verified batches of up to ",
 					t,
@@ -38682,7 +38682,7 @@ function lE(e) {
 									ref: G,
 									hidden: !0,
 									type: "file",
-									accept: ".csv,.xlsx",
+									accept: ".csv,.xlsx,.xls",
 									onChange: (e) => e.target.files?.[0] && void ze(e.target.files[0])
 								}),
 								/* @__PURE__ */ (0, q.jsx)("button", {
@@ -38692,7 +38692,7 @@ function lE(e) {
 									children: H ? "Reading file…" : "Browse"
 								}),
 								/* @__PURE__ */ (0, q.jsx)("h2", { children: "or drag and drop your spreadsheet" }),
-								/* @__PURE__ */ (0, q.jsx)("p", { children: "CSV and XLSX · Up to 8 MB · Up to 8,000 data rows · 30 destination columns" })
+								/* @__PURE__ */ (0, q.jsx)("p", { children: "CSV, XLSX and XLS · Up to 8 MB · Up to 8,000 data rows · 30 destination columns" })
 							]
 						})
 					}),

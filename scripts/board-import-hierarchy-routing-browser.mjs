@@ -5,6 +5,7 @@ import {resolve,extname} from 'node:path';
 import {createServer} from 'node:http';
 import {execFileSync} from 'node:child_process';
 import {chromium} from 'playwright';
+import * as XLS from '../frontend/board/import/vendor/sheetjs/xlsx.mjs';
 
 const root=resolve(import.meta.dirname,'..');
 const server=createServer(async(req,res)=>{
@@ -14,10 +15,10 @@ const server=createServer(async(req,res)=>{
   res.setHeader('Content-Type','text/html');
   return res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/frontend/board-import.css"></head><body><button id="open">Import</button></body></html>');
  }
- if(!/^\/frontend\/[\w/.-]+\.(?:js|css)$/.test(pathname))return res.writeHead(404).end();
+ if(!/^\/frontend\/[\w/.-]+\.(?:m?js|css)$/.test(pathname))return res.writeHead(404).end();
  const file=resolve(root,'.'+pathname);
  if(!file.startsWith(resolve(root,'frontend')+'/'))return res.writeHead(403).end();
- res.setHeader('Content-Type',extname(file)==='.js'?'text/javascript':'text/css');
+ res.setHeader('Content-Type',extname(file)!=='.css'?'text/javascript':'text/css');
  try{res.end(await readFile(file));}catch{res.writeHead(404).end();}
 });
 const header=['Name','Subitems','Note','Item ID (auto generated)'];
@@ -45,7 +46,14 @@ with zipfile.ZipFile(out,'w') as z:
   z.writestr(f'xl/worksheets/sheet{i}.xml',f'<worksheet xmlns="{ns}"><sheetData>'+''.join(body)+'</sheetData></worksheet>')
 sys.stdout.buffer.write(out.getvalue())
 `],{input:JSON.stringify(rows)});
-const file={name:'Synthetic.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:xlsx};
+const legacy=process.argv.includes('--xls');
+const workbook=XLS.utils.book_new();
+for(const [name,entries] of rows){
+ const matrix=[];
+ for(const [row,values] of entries)matrix[row-1]=values;
+ XLS.utils.book_append_sheet(workbook,XLS.utils.aoa_to_sheet(matrix),name);
+}
+const file=legacy?{name:'Synthetic.xls',mimeType:'application/vnd.ms-excel',buffer:Buffer.from(XLS.write(workbook,{bookType:'biff8',type:'array'}))}:{name:'Synthetic.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:xlsx};
 let browser;
 try{
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok));

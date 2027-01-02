@@ -9,6 +9,7 @@ import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {resolve,extname} from 'node:path';
 import {chromium} from 'playwright';
+import * as XLS from '../frontend/board/import/vendor/sheetjs/xlsx.mjs';
 
 const base=new URL(process.env.API_URL),db=new URL(process.env.DB_URL);
 assert.equal(base.origin,'http://127.0.0.1:54321');
@@ -78,10 +79,10 @@ const root=resolve(import.meta.dirname,'..');
 const server=createServer(async(req,res)=>{
  const path=new URL(req.url,'http://localhost').pathname;
  if(path==='/fixture'){res.setHeader('Content-Type','text/html');return res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/frontend/board-import.css"></head><body><main>Disposable signed import</main></body></html>');}
- if(!/^\/frontend\/[\w/.-]+\.(?:js|css)$/.test(path))return res.writeHead(404).end();
+ if(!/^\/frontend\/[\w/.-]+\.(?:m?js|css)$/.test(path))return res.writeHead(404).end();
  const file=resolve(root,'.'+path);
  if(!file.startsWith(resolve(root,'frontend')+'/'))return res.writeHead(403).end();
- res.setHeader('Content-Type',extname(file)==='.js'?'text/javascript':'text/css');
+ res.setHeader('Content-Type',extname(file)!=='.css'?'text/javascript':'text/css');
  try{res.end(await readFile(file));}catch{res.writeHead(404).end();}
 });
 await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
@@ -132,6 +133,11 @@ try{
   assert.equal(result,'opened');
   try{
    const file={name:'signed-parity.csv',mimeType:'text/csv',buffer:Buffer.from('Name,Legacy Ref,Amount,Status\nUpdated '+index+','+sourceRef+',<NULL>,\nCreated '+index+','+sourceRef+'-NEW,5,Open\n')};
+   if((process.argv.includes('--xls') || (process.argv.includes('--mixed') && index===2))){
+    const workbook=XLS.utils.book_new();
+    XLS.utils.book_append_sheet(workbook,XLS.utils.aoa_to_sheet([['Name','Legacy Ref','Amount','Status'],['Updated '+index,sourceRef,'<NULL>',''],['Created '+index,sourceRef+'-NEW',5,'Open']]),'Import');
+    Object.assign(file,{name:'signed-parity.xls',mimeType:'application/vnd.ms-excel',buffer:Buffer.from(XLS.write(workbook,{bookType:'biff8',type:'array'}))});
+   }
    const upload=async()=>{
     await page.locator('#aps-import-file-input').setInputFiles(file);
     assert.equal(await page.locator('[data-imp-primary]').inputValue(),'0');
