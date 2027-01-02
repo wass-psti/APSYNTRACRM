@@ -2,7 +2,7 @@
 // All actors ephemeral. The opt-in Formula candidate runs only after the existing signed acceptance on this disposable stack.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {randomUUID,randomBytes} from 'node:crypto';
+import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {resolve,extname} from 'node:path';
 import {createServer} from 'node:http';
@@ -188,7 +188,12 @@ try{
  }finally{await f.context.close();}
  if(process.env.CP_FORMULA_CANDIDATE==='1'){
   // This file is already guarded to the GitHub-hosted loopback replay stack.
-  await db.query(await readFile(resolve(root,'supabase/migrations/20270102065358_cp_board_import_formula_01d2.sql'),'utf8'));
+  // The pinned replay may already include this registered forward migration.
+  // Never apply the same CREATE FUNCTION twice or silently override its owner.
+  const registeredFormula=await readFile(resolve(root,'supabase/migrations/20270102065358_cp_board_import_formula_01d2.sql'));
+  assert.equal(createHash('sha256').update(registeredFormula).digest('hex'),'f54bf196e1baa04f083fed2c06d4b92a6dea1173d99a42b15d8c498bb86c9c0d');
+  const alreadyInstalled=(await one("select to_regprocedure('public.wm_spreadsheet_formula_board_create_once(uuid,uuid,uuid,text,text,text,jsonb,text,jsonb)') is not null ok")).ok;
+  if(!alreadyInstalled)await db.query(registeredFormula.toString('utf8'));
   await db.query("NOTIFY pgrst, 'reload schema'");
   const formulaRpc='wm_spreadsheet_formula_board_create_once';
   // PostgREST reloads its local schema cache asynchronously.
