@@ -397,6 +397,7 @@ function validateSource() {
       '20270101135046', // Exact installed CP-BOARD-MATCH-POSITION-01; dedicated current-source signed regression outside frozen historical replay.
       '20270102011712', // Exact installed CP-CRM-REPO-AUDIT-01B validator ACL; dedicated signed regression outside frozen historical replay.
       '20270102012029', // Exact installed CP-BOARD-IMPORT-01D3 row receipt core; dedicated current-source signed regression outside frozen historical replay.
+      '20270102044617', // Exact installed CP-BOARD-IMPORT-01D4C hierarchy receipts; dedicated current-source signed product wizard regression outside frozen historical replay.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))

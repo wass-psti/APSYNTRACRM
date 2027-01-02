@@ -1,5 +1,7 @@
 import React,{useMemo,useState,useRef,useEffect} from "react";
 import {Check,ChevronLeft,ChevronRight,FileUp,FileSpreadsheet,X} from "lucide-react";
+import {MondayHierarchyWizard} from "./MondayHierarchyWizard";
+import {detectMondayHierarchy} from "../monday-export-hierarchy.js";
 import {buildImportPeopleIndex,importPeopleCandidates} from "../import-native-identities.js";
 
 type Props={
@@ -7,6 +9,7 @@ type Props={
  parse:(file:File)=>Promise<any>;headers:(sheet:any)=>{row:number;headers:string[]}[];
  selectHeader:(sheet:any,row:number)=>any;suggest:(sheet:any,index:number)=>string[];
  loadPeople?:()=>Promise<any>;review:(data:any)=>any;commit:(review:any,progress:(p:any)=>void)=>Promise<any>;
+ hierarchyActorId?:string;hierarchyExtendedReferences?:boolean;commitHierarchy?:(plan:any,progress:(p:any)=>void,signal:AbortSignal)=>Promise<any>;
  onClose:()=>void;onComplete:(result:any)=>Promise<void>;
 };
 const options=[["text","Text"],["long_text","Long Text"],["number","Number"],["status","Status"],["email","Email"],["date","Date"],["checkbox","Checkbox"],["url","Link"],["timeline","Timeline"],["dropdown","Dropdown"],["people","People"],["skip","Don't import"]];
@@ -18,6 +21,7 @@ function columnLetter(index:number){
 const previewCell=(value:any)=>String(value??"").slice(0,150);
 
 export function SpreadsheetBoardWizard(props:Props){
+ const [sourceFile,setSourceFile]=useState<File|null>(null),[hierarchyMode,setHierarchyMode]=useState(false),[hierarchyOpened,setHierarchyOpened]=useState(false);
  const [file,setFile]=useState<any>(null),[sheetIndex,setSheetIndex]=useState(0);
  const [rowPage,setRowPage]=useState(0);
  const [header,setHeader]=useState(0),[item,setItem]=useState(0),[types,setTypes]=useState<string[]>([]);
@@ -42,6 +46,8 @@ export function SpreadsheetBoardWizard(props:Props){
  },[step]);
  useEffect(()=>{dialog.current?.focus();return()=>{(focusBefore.current as HTMLElement)?.focus?.();};},[]);
  const raw=file?.sheets[sheetIndex];
+ const detectedHierarchy=useMemo(()=>!!props.hierarchyActorId&&raw&&!!detectMondayHierarchy(raw),[raw,props.hierarchyActorId]);
+ const activeHierarchy=step===2&&hierarchyMode&&detectedHierarchy&&!!sourceFile;
  const choices=useMemo(()=>raw?props.headers(raw):[],[raw]);
  const validRows=useMemo(()=>new Set(choices.map(c=>c.row)),[choices]);
  const rawEntries=raw?.entries||[];
@@ -84,14 +90,14 @@ export function SpreadsheetBoardWizard(props:Props){
   }catch(e:any){setError(e.message||"Select a valid header row.");}
  };
  const selectSheet=(index:number)=>{
-  const source=file.sheets[index];setSheetIndex(index);setRowPage(0);
+  const source=file.sheets[index];setHierarchyMode(false);setHierarchyOpened(false);setSheetIndex(index);setRowPage(0);
   pickHeader(source,props.headers(source)[0]?.row||0);
  };
  const read=async(next:File)=>{
   if(busy||locked)return;
   setBusy(true);setError("");
   try{const parsed=await props.parse(next);const raw=parsed.sheets[0];const rows=props.headers(raw);
-   setFile(parsed);setSheetIndex(0);setRowPage(0);
+   setFile(parsed);setSourceFile(next);setHierarchyMode(false);setHierarchyOpened(false);setSheetIndex(0);setRowPage(0);
    pickHeader(raw,rows[0]?.row||0);
    setName(next.name.replace(/\.[^.]+$/,"").slice(0,120));
    setStep(2);
@@ -116,7 +122,7 @@ export function SpreadsheetBoardWizard(props:Props){
  };
  return <div className="aps-import-dialog spreadsheet-board-dialog" ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Create board from spreadsheet" onKeyDown={e=>{
   if(e.key==='Escape'&&!busy){e.preventDefault();props.onClose();}
-  if(e.key==='Tab'){const nodes=Array.from(dialog.current?.querySelectorAll<HTMLElement>("button:not([disabled]),input:not([disabled]):not([hidden]),select:not([disabled]),textarea:not([disabled])")||[]); const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}
+  if(e.key==='Tab'){const nodes=Array.from(dialog.current?.querySelectorAll<HTMLElement>("button:not([disabled]),input:not([disabled]):not([hidden]),select:not([disabled]),textarea:not([disabled])")||[]).filter(node=>node.getClientRects().length>0&&!node.closest("[inert]")); const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}
  }}>
   <header className="aps-import-head"><strong><FileSpreadsheet size={18}/> Import a new Board</strong>
    <nav ref={stepper} className="aps-import-steps" aria-label="Import progress">{["Upload","Header row","Item names","Column types","Review"].map((label,i)=><span key={label} className={step===i+1?"active":step>i+1?"done":""} aria-current={step===i+1?"step":undefined}><b>{i+1}</b>{label}</span>)}</nav>
@@ -128,7 +134,14 @@ export function SpreadsheetBoardWizard(props:Props){
    <FileUp size={34}/><input data-spreadsheet-file ref={ref} hidden type="file" accept=".csv,.xlsx" onChange={e=>e.target.files?.[0]&&void read(e.target.files[0])}/>
    <button className="primary" disabled={busy} onClick={()=>ref.current?.click()}>{busy?"Reading file…":"Browse"}</button>
    <h2>or drag and drop your spreadsheet</h2><p>CSV and XLSX · Up to 8 MB · Up to 8,000 data rows · 30 destination columns</p></div></div>}
-  {step===2&&<section className="aps-import-config">
+  {step===2&&detectedHierarchy&&<div className="mh-mode" aria-label="Import mode">
+   <button className="secondary" type="button" aria-pressed={!activeHierarchy} disabled={busy||locked} onClick={()=>setHierarchyMode(false)}>Flat spreadsheet</button>
+   <button className="secondary" type="button" aria-pressed={activeHierarchy} disabled={busy||locked} onClick={()=>{setHierarchyMode(true);setHierarchyOpened(true);}}>Preserve Monday hierarchy</button>
+  </div>}
+  {step===2&&detectedHierarchy&&hierarchyOpened&&sourceFile&&<div hidden={!activeHierarchy} inert={!activeHierarchy}><MondayHierarchyWizard raw={raw} source={sourceFile!} workspaceId={props.workspaceId} actorId={props.hierarchyActorId!}
+   extendedReferences={props.hierarchyExtendedReferences===true} loadPeople={props.loadPeople} commitHierarchy={props.commitHierarchy}
+   onBusy={setBusy} onLocked={setLocked} onComplete={props.onComplete}/></div>}
+  {step===2&&<section className="aps-import-config" hidden={activeHierarchy} inert={activeHierarchy}>
    <h2>Select the header row</h2><p>Choose the numbered row containing your column names.</p>
    <label>Worksheet<select value={sheetIndex} onChange={e=>selectSheet(Number(e.target.value))}>{file.sheets.map((x:any,i:number)=><option value={i} key={i}>{x.name}</option>)}</select></label>
    <label>Jump to header row<select value={header} disabled={!choices.length} onChange={e=>{const row=Number(e.target.value);setRowPage(Math.floor(rawEntries.findIndex((entry:any)=>entry.number===row)/20));pickHeader(raw,row);}}>{!choices.length&&<option value={0}>No valid headers</option>}{choices.map(c=><option value={c.row} key={c.row}>Row {c.row}: {c.headers.join(" · ").slice(0,240)}</option>)}</select></label>
@@ -171,8 +184,8 @@ export function SpreadsheetBoardWizard(props:Props){
   </main>
   <footer className="aps-import-footer">
    <button type="button" className="secondary" disabled={busy} onClick={props.onClose}>{locked?"Close":"Cancel"}</button>
-   {step>1&&!locked&&<button className="secondary" disabled={busy} onClick={()=>{setStep(step-1);setError("");}}><ChevronLeft size={16}/> Back</button>}
-   {step>1&&step<5&&<button className="primary" disabled={busy||(step===2&&!sheet)} onClick={next}>Next <ChevronRight size={16}/></button>}
+   {step>1&&!locked&&!activeHierarchy&&<button className="secondary" disabled={busy} onClick={()=>{setStep(step-1);setError("");}}><ChevronLeft size={16}/> Back</button>}
+   {step>1&&step<5&&!activeHierarchy&&<button className="primary" disabled={busy||(step===2&&!sheet)} onClick={next}>Next <ChevronRight size={16}/></button>}
    {step===5&&<button className="primary" disabled={busy} onClick={()=>void commit()}>{busy?"Importing…":locked?"Resume import":"Create Board"}</button>}
   </footer>
  </div>;
