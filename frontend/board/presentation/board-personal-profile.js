@@ -3,6 +3,19 @@ import {avatarImageMarkup,mountAvatarImages,prepareAvatarImage} from '../../prof
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icon=(name,size=16)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${lucideMarkup(name)}</svg>`;
+const mutedBoardsIllustration=()=>`<svg class="bp-n-empty-art" xmlns="http://www.w3.org/2000/svg" width="120" height="88" viewBox="0 0 120 88" aria-hidden="true" focusable="false">
+ <rect x="12" y="17" width="104" height="68" rx="4" fill="#cbdafa"/>
+ <path d="M16 21h8v62h-8z" fill="#dbe5fb"/>
+ <path d="M28 45h79v33H28z" fill="#e9efff"/>
+ <path d="M28 56h79M28 67h79M78 45v33" stroke="#cad9fa" stroke-width="1.5"/>
+ <path d="M33 50h24M33 61h31M33 72h24" stroke="#d6e2fb" stroke-width="2" stroke-linecap="round"/>
+ <path d="M27 45v33" stroke="#fff" stroke-opacity=".55" stroke-width="2"/>
+ <path d="M52 32q6.5 8 13 0m11 0q6.5 8 13 0" stroke="#172749" stroke-width="1.9" fill="none" stroke-linecap="round"/>
+ <path d="M22 5c7.3 0 13 5.8 13 13v7.5c0 3.2 1.2 5.1 3.3 7.6 1 1.1.2 3-1.4 3H7.1c-1.5 0-2.4-1.9-1.4-3C7.9 30.6 9 28.7 9 25.5V18C9 10.8 14.7 5 22 5z" fill="#6960f5"/>
+ <circle cx="22" cy="4" r="3" fill="#6960f5"/>
+ <path d="M16.5 35.5a5.5 5.5 0 0 0 11 0" fill="#6960f5"/>
+ <path d="M5 41 39 7" stroke="#292d3e" stroke-width="1.9" stroke-linecap="round"/>
+</svg>`;
 export const statuses=[
  ['in_office','Clear status','check','Remove your visible working status'],
  ['working_from_home','Working from home','house','Indicate to others you are working from home'],
@@ -91,7 +104,7 @@ function ensureProfileStyles(){
  if(profileStylesReady)return profileStylesReady;
  const link=document.createElement('link');
  link.rel='stylesheet';
- link.href=new URL('./board-personal-profile.css?v=25',import.meta.url).href;
+ link.href=new URL('./board-personal-profile.css?v=27',import.meta.url).href;
  link.dataset.bpStyles='true';
  profileStylesReady=new Promise((resolve,reject)=>{
   link.addEventListener('load',()=>resolve(),{once:true});
@@ -110,7 +123,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  let editing='',editingWeek=false, photo=profile.avatarPath||null,detailError='',availabilityError='',notice='',error=false;
  let displayName=profile.name,loaded=false,pointerOutside=false,calendar=null;
  let recoveryMessage='',region=null,regionError='',regionSaved='',sessions=null,sessionsError='',sessionRead=0,combo='',comboIndex=-1,zoneOptions=null;
- let teamChoices=[],channelChoices=[],selectedTeam='',feedbackOpen=false,feedbackDraft='';
+ let teamChoices=[],channelChoices=[],selectedTeam='';
  let notifications=null,notificationError='',notificationRead=0,notificationBusy=false,notificationMenu='',channelSetup=tab==='notifications'?initialChannel:'',mutedOpen=false,mutedRows=[],mutedMore=false,renderedTab='',desktopDismissed=false;
  const dismissKey='apsyntra:board-desktop-prompt:'+actor+':'+workspace;
  try{desktopDismissed=localStorage.getItem(dismissKey)==='1';}catch{}
@@ -134,7 +147,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   notificationTip?.remove();notificationTip=tipAnchor=tipOldDescription=null;
  }
  function showNotificationTip(anchor){
-  if(!current()||!anchor?.closest('.bp-notifications')||!anchor.dataset.bpTip)return;
+  if(!current()||!anchor?.closest('.bp-notifications,.bp-sessions')||!anchor.dataset.bpTip)return;
   if(tipAnchor===anchor)return;
   hideNotificationTip();tipAnchor=anchor;tipOldDescription=anchor.getAttribute('aria-describedby');
   const tip=document.createElement('div');tip.className='bp-n-floating-tip';tip.id='bp-n-floating-tip';tip.setAttribute('role','tooltip');tip.textContent=anchor.dataset.bpTip;
@@ -153,11 +166,10 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   tip.style.setProperty('--bp-n-tip-arrow',Math.max(10,Math.min(w-10,(r.left+r.right)/2-x))+'px');
   tip.style.setProperty('--bp-n-tip-arrow-y',Math.max(10,Math.min(h-10,(r.top+r.bottom)/2-y))+'px');
  }
- on('input',e=>{if(e.target.id==='bp-n-feedback-text')feedbackDraft=e.target.value.slice(0,2000);});
- on('pointerover',e=>{const anchor=e.target.closest?.('.bp-notifications [data-bp-tip]');if(anchor&&!anchor.contains(e.relatedTarget))showNotificationTip(anchor);});
- on('pointermove',e=>{if(tipAnchor)return;const anchor=e.target.closest?.('.bp-notifications [data-bp-tip]');if(anchor)showNotificationTip(anchor);});
+ on('pointerover',e=>{const anchor=e.target.closest?.('.bp-notifications [data-bp-tip],.bp-sessions [data-bp-tip]');if(anchor&&!anchor.contains(e.relatedTarget))showNotificationTip(anchor);});
+ on('pointermove',e=>{if(tipAnchor)return;const anchor=e.target.closest?.('.bp-notifications [data-bp-tip],.bp-sessions [data-bp-tip]');if(anchor)showNotificationTip(anchor);});
  on('pointerout',e=>{if(tipAnchor&&tipAnchor.contains(e.target)&&!tipAnchor.contains(e.relatedTarget))hideNotificationTip();});
- on('focusin',e=>{const anchor=e.target.closest?.('.bp-notifications [data-bp-tip]');if(anchor?.matches(':focus-visible'))showNotificationTip(anchor);});
+ on('focusin',e=>{const anchor=e.target.closest?.('.bp-notifications [data-bp-tip],.bp-sessions [data-bp-tip]');if(anchor?.matches(':focus-visible'))showNotificationTip(anchor);});
  on('focusout',e=>{if(tipAnchor&&tipAnchor.contains(e.target)&&!tipAnchor.contains(e.relatedTarget))hideNotificationTip();});
  host.addEventListener('scroll',hideNotificationTip,{capture:true,signal:events.signal});
  window.addEventListener('resize',hideNotificationTip,{signal:events.signal});
@@ -289,9 +301,20 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   return `<section class="bp-preferences-panel"><h3>Password</h3><p class="bp-muted">Update your account password securely, or request a recovery email.</p><form class="bp-password-form" data-bp-form="password"><label class="bp-field"><span>Current password</span><input name="current" type="password" required maxlength="72" autocomplete="current-password"></label><div class="bp-password-recovery"><span>Forgot your password?</span>${button('Reset password via email','password-recovery','class="bp-link"')}</div><label class="bp-field"><span>New password</span><input name="newPassword" type="password" required minlength="12" maxlength="72" autocomplete="new-password" aria-describedby="bp-password-rules"></label><small id="bp-password-rules">12–72 characters, including a letter and a number.</small><label class="bp-field"><span>Confirm new password</span><input name="confirmation" type="password" required maxlength="72" autocomplete="new-password"></label><div class="bp-password-validation" role="status"></div><button type="submit" class="bp-primary" disabled>Save password</button></form></section>`;
  }
  function sessionPanel(){
-  if(!sessions)return `<h3>Session history</h3><p class="bp-muted">${esc(sessionsError||'Loading your sessions…')}</p>${sessionsError?button('Retry','sessions-refresh','class="bp-secondary"'):''}`;
-  const p=formatting();return `<section class="bp-sessions"><h3>Session history</h3><div class="bp-session-heading"><div><strong>${sessions.total} ${sessions.total===1?'session':'sessions'}</strong>${sessions.total>sessions.sessions.length?' · Latest '+sessions.sessions.length:''}</div>${button(icon('refresh-cw',15)+' Refresh','sessions-refresh','class="bp-secondary"')}</div><p class="bp-muted">These are retained sign-in sessions. Last usage reflects the last recorded authentication activity; locations are not recorded by the authentication service.</p><div class="bp-session-scroll" tabindex="0" aria-label="Your signed sessions"><table><thead><tr><th scope="col">Device</th><th scope="col">Location</th><th scope="col">IP address</th><th scope="col">Last usage</th><th scope="col">Time</th><th scope="col">Action</th></tr></thead><tbody>${sessions.sessions.map(row=>{const device=sessionDevice(row.userAgent),tip=row.current?'Sign out this browser and return to the login screen.':'End this device’s refresh session; it will need to sign in again. Issued access tokens may remain valid until expiry.';return `<tr><td><span class="bp-device" title="${esc(device.label)}">${icon(device.mobile?'smartphone':'monitor',17)}<span>${esc(device.label)}</span></span>${row.current?'<span class="bp-current-device">This device</span>':''}</td><td>Unavailable</td><td><span title="${esc(row.ip||'Unavailable')}">${esc(row.ip||'Unavailable')}</span></td><td>${row.lastUsage?esc(regionDate(row.lastUsage,p,p.timezone)): 'Unavailable'}</td><td>${esc(relativeUsage(row.lastUsage,p))}</td><td>${button('Log out','session-revoke',`class="bp-secondary bp-session-logout" data-value="${row.id}" title="${esc(tip)}" aria-label="Log out ${esc(device.label)}${row.current?' (this device)':''}" aria-description="${esc(tip)}"`)}</td></tr>`;}).join('')}</tbody></table></div></section>`;
+  if(!sessions)return `<section class="bp-sessions"><h3>Session history</h3><p class="bp-muted" role="status">${esc(sessionsError||'Loading your sessions…')}</p>${sessionsError?button('Retry','sessions-refresh','class="bp-secondary"'):''}</section>`;
+  const p=formatting(),locationHelp='The authentication service does not record the geographic location of sessions.';
+  const usageHelp='Last recorded authentication activity, not necessarily the last time you used the CRM.';
+  const cellTip=(value,tip=value,extra='')=>`<span class="bp-session-value" tabindex="0" data-bp-tip="${esc(tip)}" ${extra}>${esc(value)}</span>`;
+  const headerTip=(label,tip)=>`<span class="bp-session-column-label">${label}<span class="bp-session-info" tabindex="0" data-bp-tip="${esc(tip)}" aria-label="${esc(tip)}">${icon('info',13)}</span></span>`;
+  return `<section class="bp-sessions"><h3>Session history</h3>
+   <div class="bp-session-heading"><span class="bp-session-count" role="status">${sessions.total} ${sessions.total===1?'Session':'Sessions'}${sessions.total>sessions.sessions.length?' · Latest '+sessions.sessions.length:''}</span>${button(icon('refresh-cw',14)+' Refresh','sessions-refresh','class="bp-session-refresh" aria-label="Refresh sessions" data-bp-tip="Reload your signed sessions"')}</div>
+   <div class="bp-session-scroll" tabindex="0" role="region" aria-label="Your signed sessions"><table aria-label="Session history"><colgroup><col class="bp-session-device-col"><col class="bp-session-location-col"><col class="bp-session-ip-col"><col class="bp-session-date-col"><col class="bp-session-time-col"><col class="bp-session-action-col"></colgroup><thead><tr><th scope="col">Device</th><th scope="col">${headerTip('Location',locationHelp)}</th><th scope="col">IP</th><th scope="col">${headerTip('Last usage',usageHelp)}</th><th scope="col">Time</th><th scope="col"><span class="bp-sr">Actions</span></th></tr></thead><tbody>${sessions.sessions.map(row=>{
+    const device=sessionDevice(row.userAgent),ip=row.ip||'Unavailable';
+    const tip=row.current?'Sign out this browser and return to the login screen.':'End this '+device.label+' refresh session. You will need to sign in again on that device. Issued access tokens may remain valid until expiry.';
+    return `<tr><td><span class="bp-device" tabindex="0" data-bp-tip="${esc(device.label)}">${icon(device.mobile?'smartphone':'monitor',20)}<span class="bp-device-label">${esc(device.label)}</span></span>${row.current?'<span class="bp-current-device">This device</span>':''}</td><td>${cellTip('Unavailable',locationHelp,'aria-description="'+esc(locationHelp)+'"')}</td><td>${cellTip(ip)}</td><td>${row.lastUsage?esc(regionDate(row.lastUsage,p,p.timezone)):'Unavailable'}</td><td>${esc(relativeUsage(row.lastUsage,p))}</td><td>${button('Log out','session-revoke',`class="bp-secondary bp-session-logout" data-value="${row.id}" data-bp-tip="${esc(tip)}" aria-label="Log out ${esc(device.label)}${row.current?' (this device)':''}" aria-description="${esc(tip)}"`)}</td></tr>`;
+   }).join('')}</tbody></table></div></section>`;
  }
+
  async function readRegion(){
   try{if(!api.region?.read)throw Error();const r=checkRegion(await api.region.read());if(current()){region=r;regionError='';zoneOptions=null;}}
   catch{if(current())regionError='Regional preferences could not be loaded from the signed service.';}
@@ -351,8 +374,6 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
    ['violation','Violation summaries','for breaching DLP policies','triangle-alert','unavailable'],
    ['file_deleted','File has been deleted','for breaching data policies','triangle-alert','unavailable'],
    ['redacted','Update has been deleted or redacted','for breaching data policies','message-circle','unavailable']]],
-  ['Agents',[
-   ['agent','Agent gains or loses access','to boards, docs and other content you own','panel-left','unavailable']]],
   ['Reminders',[
    ['reminder','Scheduled update reminders','Reminders you explicitly set on an update','calendar','required','Scheduled reminders are delivered because you requested them. Cancel the reminder in the update to stop it.']]]
  ];
@@ -520,8 +541,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   finally{notificationBusy=false;if(current()&&tab==='notifications')render('[data-bp-action="notification-more"]');}
  }
  function notificationPanel(){
-  const header='<div class="bp-n-heading"><div><h3>Notifications '+infoTip('We may still send you important notifications about your account and content outside of your preferred notification settings')+'</h3><p class="bp-n-subtitle">Manage your notification preferences</p></div>'+button(icon('message-circle',18)+' Give feedback','notification-feedback','class="bp-n-feedback" aria-expanded="'+feedbackOpen+'"')+'</div>'+
-   (feedbackOpen?'<div class="bp-n-feedback-panel bp-n-card" role="region" aria-label="Notification feedback"><label for="bp-n-feedback-text">Give feedback</label><p>Describe your feedback and copy it to share with your CRM administrator. It is not submitted automatically.</p><textarea id="bp-n-feedback-text" rows="3" maxlength="2000" placeholder="Tell us about your experience">'+esc(feedbackDraft)+'</textarea><div class="bp-n-actions">'+button('Cancel','notification-feedback-close')+button('Copy feedback','notification-feedback-copy','class="bp-primary"')+'</div></div>':'');
+  const header='<div class="bp-n-heading"><div><h3>Notifications '+infoTip('We may still send you important notifications about your account and content outside of your preferred notification settings')+'</h3><p class="bp-n-subtitle">Manage your notification preferences</p></div></div>';
   if(notificationError)return '<section class="bp-notifications">'+header+'<div role="alert" class="bp-card">'+esc(notificationError)+' '+button('Retry','notification-retry','class="bp-secondary"')+'</div></section>';
   if(!notifications)return '<section class="bp-notifications">'+header+'<p role="status">Loading signed notification preferences…</p></section>';
   const {mention,desktop,email,channels}=notifications,permission=browserPermission(),blocked=permission==='denied'||permission==='unsupported';
@@ -572,8 +592,8 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
     '</div>'+button(icon('x',16),'notification-connect-close','aria-label="Close connection information" class="bp-n-detail-close" '+disabled)+'</div>';
   })();
   const mutedCount=Object.hasOwn(mention,'mutedTotal')?mention.mutedTotal:mutedRows.length+(mutedMore?'+':'');
-  const mutedHeader='<span class="bp-n-muted-copy"><span class="bp-n-muted-title">'+icon('bell-off',18)+' <strong>Muted Boards / <span class="bp-n-count">'+mutedCount+'</span></strong></span><span class="bp-n-muted-description">These are boards you muted for yourself</span><span class="bp-n-muted-secondary">Boards you muted for members and boards muted by their owners won’t appear here</span></span>'+icon(mutedOpen?'chevron-up':'chevron-down',18);
-  const emptyMuted='<div class="bp-n-empty"><span class="bp-n-empty-icon" aria-hidden="true">'+icon('bell-off',32)+'</span><strong>No muted boards yet</strong><p>Mute alerts from a board’s menu. Return here to restore them.</p></div>';
+  const mutedHeader='<span class="bp-n-muted-copy"><span class="bp-n-muted-title"><span class="bp-n-muted-board-icon" aria-hidden="true">'+icon('panel-left',18)+'<span>'+icon('bell-off',11)+'</span></span><strong>Muted Boards / <span class="bp-n-count">'+mutedCount+'</span></strong></span><span class="bp-n-muted-description">These are boards you muted for yourself</span><span class="bp-n-muted-secondary">Boards you muted for members and boards muted by their owners won&#39;t appear here</span></span>'+icon(mutedOpen?'chevron-up':'chevron-down',18);
+  const emptyMuted='<div class="bp-n-empty">'+mutedBoardsIllustration()+'<h4 class="bp-n-empty-title">No muted boards yet</h4><p><span>You can mute any board from the board&#39;s menu.</span><span>Once you mute a board, it will show up here.</span></p></div>';
   return '<section class="bp-notifications">'+header+prompt+
    '<div class="bp-n-card bp-n-matrix"><div class="bp-n-grid" role="table" aria-label="System notification preferences" aria-colcount="4"><div class="bp-n-row bp-n-columns bp-n-matrix-header" role="row"><div role="columnheader" class="bp-n-system-heading"><h4>System Notifications</h4>'+button(icon('refresh-cw',14),'notification-retry','class="bp-n-refresh" aria-label="Refresh notification preferences" data-bp-tip="Reload saved preferences" '+disabled)+'</div><div role="columnheader" class="bp-n-channel">'+inAppHeader+'</div><div role="columnheader" class="bp-n-channel">'+emailHeader+'</div><div role="columnheader" class="bp-n-integrations" aria-label="Messaging integrations">'+providerButton('teams','users')+providerButton('slack','hash')+'</div></div>'+
    (providerPanel?'<div class="bp-n-connection-row" role="row"><div role="cell" aria-colspan="4">'+providerPanel+'</div></div>':'')+
@@ -594,6 +614,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   const previousBody=shell.querySelector('.bp-body'),scroll=tab===renderedTab&&tab==='notifications'?previousBody?.scrollTop:0;
   renderedTab=tab;
   shell.classList.toggle('bp-notifications-view',tab==='notifications');
+  shell.classList.toggle('bp-sessions-view',tab==='sessions');
   host.classList.toggle('bp-notification-overlay',tab==='notifications');
   shell.innerHTML=`<header class="bp-header"><h2 id="bp-title">Profile</h2>${button(icon('x',20),'close','class="bp-close" aria-label="Close" data-bp-tip="Close"')}</header>
   <div class="bp-layout ${own?'':'bp-readonly'}">${own?`<nav class="bp-tabs" aria-label="Profile sections">${tabs.map(([key,label,symbol])=>button(icon(symbol)+label,'tab',`data-value="${key}" aria-current="${tab===key?'page':'false'}"`)).join('')}
@@ -717,11 +738,8 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
    if(!Object.hasOwn(personalFields,v)||!canEdit(v))return;
    editing=v;menu=nested='';note('');render('#bp-edit-'+v);
   }
-  else if(a==='tab'){if(notificationBusy||!['personal','schedule','working','notifications','region','password','sessions'].includes(v))return;closeCombo();editingWeek=false;editing='';calendar=null;tab=v;menu=nested=notificationMenu=channelSetup='';feedbackOpen=false;feedbackDraft='';note('');render(`[data-bp-action="tab"][data-value="${v}"]`);if(v==='sessions')void readSessions();if(v==='notifications')void readNotifications();}
+  else if(a==='tab'){if(notificationBusy||!['personal','schedule','working','notifications','region','password','sessions'].includes(v))return;closeCombo();editingWeek=false;editing='';calendar=null;tab=v;menu=nested=notificationMenu=channelSetup='';note('');render(`[data-bp-action="tab"][data-value="${v}"]`);if(v==='sessions')void readSessions();if(v==='notifications')void readNotifications();}
   else if(a==='notification-retry'){channelSetup='';void readNotifications();}
-  else if(a==='notification-feedback'){feedbackOpen=!feedbackOpen;if(!feedbackOpen)feedbackDraft='';render(feedbackOpen?'#bp-n-feedback-text':'[data-bp-action="notification-feedback"]');}
-  else if(a==='notification-feedback-close'){feedbackOpen=false;feedbackDraft='';render('[data-bp-action="notification-feedback"]');}
-  else if(a==='notification-feedback-copy'){const value=shell.querySelector('#bp-n-feedback-text')?.value.trim();if(!value){note('Enter your feedback first.',true);return;}if(!navigator.clipboard?.writeText){note('Clipboard unavailable. Copy the feedback text manually.',true);return;}void navigator.clipboard.writeText(value).then(()=>{if(current()){feedbackOpen=false;feedbackDraft='';note('Feedback copied. Share it with your CRM administrator.');render('[data-bp-action="notification-feedback"]');}}).catch(()=>{if(current())note('Clipboard unavailable. Copy the feedback text manually.',true);});}
 
   else if(a==='notification-menu'){channelSetup='';notificationMenu=notificationMenu==='inapp'?'':'inapp';render('[data-bp-action="notification-menu"]');}
   else if(a==='notification-bulk')setAllNotifications(v==='all');
@@ -824,7 +842,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  });
  on('focusin',e=>{if(calendar&&e.target.matches('.bp-day'))paintRange(e.target.dataset.value);});
  on('keydown',e=>{
-  if(e.key==='Escape'&&tipAnchor&&!tipAnchor.closest('[data-bp-action]')){hideNotificationTip();e.preventDefault();e.stopPropagation();return;}
+  if(e.key==='Escape'&&tipAnchor&&(tab==='sessions'||!tipAnchor.closest('[data-bp-action]'))){hideNotificationTip();e.preventDefault();e.stopPropagation();return;}
   if(e.key==='Escape')hideNotificationTip();
   if(tab==='notifications'&&!notificationBusy&&['ArrowDown','ArrowUp'].includes(e.key)&&e.target.closest('.bp-n-channel')){
    const menu=e.target.closest('.bp-n-channel').querySelector('.bp-n-menu');
@@ -840,7 +858,6 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
 
   if(!busy&&e.target.matches('.bp-working [role=radio]')&&['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].includes(e.key)){e.preventDefault();const i=statuses.findIndex(s=>s[0]===e.target.dataset.value);const v=statuses[(i+(e.key==='ArrowRight'||e.key==='ArrowDown'?1:7))%8][0];saveStatus({status:v,statusStart:null,statusEnd:null});return;}
   if(e.key==='Enter'&&editing&&e.target.closest('[data-bp-form="detail"]')&&e.target.type!=='date'){e.preventDefault();void commitEdit(null,'#bp-edit-'+editing);return;}
-  if(e.key==='Escape'&&feedbackOpen){e.preventDefault();e.stopPropagation();feedbackOpen=false;feedbackDraft='';render('[data-bp-action="notification-feedback"]');return;}
   if(e.key==='Escape'&&channelSetup){if(notificationBusy)return;e.preventDefault();e.stopPropagation();const provider=channelSetup;channelSetup='';render('[data-bp-action="notification-connect"][data-value="'+provider+'"]');return;}
   if(e.key==='Escape'&&notificationMenu){e.preventDefault();e.stopPropagation();const focus=notificationMenu==='email'?'notification-email-menu':'notification-menu';notificationMenu='';render('[data-bp-action='+focus+']');return;}
   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(busy||notificationBusy)return;if(calendar){calendar=null;render('[data-bp-action="range-toggle"]');}else if(editing){const key=editing;editing='';note('');render('#bp-edit-'+key);}else if(editingWeek){editingWeek=false;note('');render('[data-bp-action=edit-week]');}else if(nested){nested='';redrawMenu();}else if(menu==='avatar'||menu==='status'){const trigger=menu==='status'?'status-badge':'avatar';menu=nested='';redrawMenu(true,trigger);}else if(menu){menu='';render(tab==='schedule'?'[data-bp-action="pto"]':'[data-bp-action="avatar"]');}else close();}
