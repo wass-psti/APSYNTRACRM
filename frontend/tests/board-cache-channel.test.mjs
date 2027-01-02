@@ -271,13 +271,13 @@ test('reviewed mutation and read RPC contracts remain disjoint',()=>{
  assert.ok(reads.has('frt_request_assignment'));
  assert.ok(reads.has('frt_liquidation_snapshot'));
  assert.ok(reads.has('frt_list_saved_recipients'));
- assert.equal(writes.length,133); // CP-BOARD-IMPORT-01D4C adds exactly three hierarchy writes; CP-BOARD-COLUMN-TYPES-16 adds documents, connected boards and file versions; CP-BOARD-SHARING-13 adds board members set by owners; Six additional signed Status/column security operations; CP-WS-DELETE-01 adds delete and leave; CP-BOARD-ROWS-01 adds row actions and board lifecycle; CP-BOARD-UPDATES-11 adds starter boards and board type; CP-BOARD-VIEWS-12 adds complete subitems and row placement.
+ assert.equal(writes.length,134); // CP-BOARD-IMPORT-01D.2 adds exactly one signed Formula creation write; CP-BOARD-IMPORT-01D4C adds exactly three hierarchy writes; CP-BOARD-COLUMN-TYPES-16 adds documents, connected boards and file versions; CP-BOARD-SHARING-13 adds board members set by owners; Six additional signed Status/column security operations; CP-WS-DELETE-01 adds delete and leave; CP-BOARD-ROWS-01 adds row actions and board lifecycle; CP-BOARD-UPDATES-11 adds starter boards and board type; CP-BOARD-VIEWS-12 adds complete subitems and row placement.
  for(const name of ['wm_board_status_view_policy_set_v1','wm_board_column_access_set_v1','wm_board_column_duplicate_v1','wm_board_status_settings_v1','wm_board_status_template_save_v1','wm_board_status_column_operation_v1'])assert.ok(writes.includes(name)&&!reads.has(name));
  for(const name of ['wm_board_column_access_indicators_v1','wm_board_column_access_read_v1','wm_board_status_policy_indicators_v2','wm_board_status_view_policy_read_v1'])assert.ok(reads.has(name)&&!writes.includes(name));
  assert.ok(reads.has('wm_board_invite_bulk_preview'));
  assert.ok(writes.includes('wm_board_invite_bulk_commit'));
  assert.ok(reads.has('wm_spreadsheet_board_progress'));
- for(const name of ['wm_spreadsheet_board_create_once','wm_spreadsheet_board_batch_once'])assert.ok(writes.includes(name)&&!reads.has(name));
+ for(const name of ['wm_spreadsheet_board_create_once','wm_spreadsheet_formula_board_create_once','wm_spreadsheet_board_batch_once'])assert.ok(writes.includes(name)&&!reads.has(name));
  for(const name of ['wm_spreadsheet_hierarchy_digests_v1','wm_spreadsheet_hierarchy_progress_v1'])assert.ok(reads.has(name)&&!writes.includes(name));
  for(const name of ['wm_spreadsheet_hierarchy_create_once_v1','wm_spreadsheet_hierarchy_parent_batch_once_v1','wm_spreadsheet_hierarchy_subitems_once_v1'])assert.ok(writes.includes(name)&&!reads.has(name));
  assert.ok(writes.includes('wm_set_board_member_owner'));
