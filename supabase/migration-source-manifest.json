@@ -4529,6 +4529,13 @@
       "file": "20270102012029_cp_board_import_identified_row_receipt_core_01d3.sql",
       "bytes": 56660,
       "sha256": "b946b5f955789db3fe47f989d1473fd442816406eb3689a0fab0f9ae0004a226"
+    },
+    {
+      "version": "20270102044617",
+      "name": "cp_board_import_hierarchy_receipts_01d4c",
+      "file": "20270102044617_cp_board_import_hierarchy_receipts_01d4c.sql",
+      "bytes": 53231,
+      "sha256": "32a6a6c0c7c964327c079cb66e6bcff1afd85b847953b481742835463ee4e306"
     }
   ],
   "applied_only": [
