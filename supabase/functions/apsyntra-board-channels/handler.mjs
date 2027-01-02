@@ -1,3 +1,4 @@
+import {sendGraph} from '../_shared/board-channel-oauth.mjs';
 /** Provider webhook delivery; only a private leased queue entry can cause a send.
  * URLs are bearer credentials. Never log URLs, requests, response bodies or exceptions.
  * An HTTP acceptance is not a guarantee of message arrival in the destination. */
@@ -60,7 +61,7 @@ export function createBoardChannelWorker({rpc,fetchImpl=fetch,clock=Date.now}={}
    for(let i=0;i<12&&clock()<deadline;i++){
     const row=await rpc('claim',{p_token:token});if(row===null)break;
     if(!row||!UUID.test(row.id)||!UUID.test(row.lease))return response(503,'invalid_claim');
-    const outcome=await sendChannel(row,fetchImpl);
+    const outcome=row.transport==='teams_graph'&&Object.hasOwn(labels,row.kind)?await sendGraph({row,rpc,token,fetchImpl,text:'APSYNTRA Boards — '+labels[row.kind]+'\n'+APP}):await sendChannel(row,fetchImpl);
     if(await rpc('finish',{p_token:token,p_id:row.id,p_lease:row.lease,p_outcome:outcome})!==true)return response(503,'lease_unavailable');
    }
    return response(200,'processed');

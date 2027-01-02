@@ -91,7 +91,7 @@ function ensureProfileStyles(){
  if(profileStylesReady)return profileStylesReady;
  const link=document.createElement('link');
  link.rel='stylesheet';
- link.href=new URL('./board-personal-profile.css?v=22',import.meta.url).href;
+ link.href=new URL('./board-personal-profile.css?v=23',import.meta.url).href;
  link.dataset.bpStyles='true';
  profileStylesReady=new Promise((resolve,reject)=>{
   link.addEventListener('load',()=>resolve(),{once:true});
@@ -104,13 +104,14 @@ function ensureProfileStyles(){
  return profileStylesReady;
 }
 
-export function mountBoardPersonalProfile(host,{profile,actor,workspace,authorized,api,avatarClient,avatarSaved,avatarBusy=()=>{},exploreTeams,close}){
+export function mountBoardPersonalProfile(host,{profile,actor,workspace,authorized,api,avatarClient,avatarSaved,avatarBusy=()=>{},exploreTeams,close,initialChannel=null}){
  const own=profile.self===true&&profile.id===actor;
- let details=null,availability=null,presence=null,year=new Date().getFullYear(),tab='personal',busy=false,disposed=false,menu='',nested='',requestId=null;
+ let details=null,availability=null,presence=null,year=new Date().getFullYear(),tab=own&&['teams','slack'].includes(initialChannel)?'notifications':'personal',busy=false,disposed=false,menu='',nested='',requestId=null;
  let editing='',editingWeek=false, photo=profile.avatarPath||null,detailError='',availabilityError='',notice='',error=false;
  let displayName=profile.name,loaded=false,pointerOutside=false,calendar=null;
  let recoveryMessage='',region=null,regionError='',regionSaved='',sessions=null,sessionsError='',sessionRead=0,combo='',comboIndex=-1,zoneOptions=null;
- let notifications=null,notificationError='',notificationRead=0,notificationBusy=false,notificationMenu='',channelSetup='',mutedOpen=false,mutedRows=[],mutedMore=false,renderedTab='',desktopDismissed=false;
+ let teamChoices=[],channelChoices=[],selectedTeam='';
+ let notifications=null,notificationError='',notificationRead=0,notificationBusy=false,notificationMenu='',channelSetup=tab==='notifications'?initialChannel:'',mutedOpen=false,mutedRows=[],mutedMore=false,renderedTab='',desktopDismissed=false;
  const dismissKey='apsyntra:board-desktop-prompt:'+actor+':'+workspace;
  try{desktopDismissed=localStorage.getItem(dismissKey)==='1';}catch{}
  const formatting=()=>region||regionDefaults;
@@ -342,7 +343,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  }
  function verifyChannels(r){
   if(r?.contract!=='apsyntra-own-board-channels-v1'||r.actorId!==actor||r.workspaceId!==workspace||typeof r.deliveryReady!=='boolean'||!r.providers||
-   !['teams','slack'].every(p=>{const c=r.providers[p];return c&&['disconnected','pending','connected','error'].includes(c.status)&&Number.isSafeInteger(c.revision)&&c.revision>=0&&c.events&&Object.keys(c.events).length===emailKeys.length&&emailKeys.every(k=>typeof c.events[k]==='boolean');}))throw Error('Signed channel preferences could not be verified.');
+   !['teams','slack'].every(p=>{const c=r.providers[p];return c&&['disconnected','authorized','pending','connected','error'].includes(c.status)&&typeof c.oauthReady==='boolean'&&['webhook','slack_oauth','teams_graph'].includes(c.transport)&&(c.destination===null||typeof c.destination==='string')&&Number.isSafeInteger(c.revision)&&c.revision>=0&&c.events&&Object.keys(c.events).length===emailKeys.length&&emailKeys.every(k=>typeof c.events[k]==='boolean');}))throw Error('Signed channel preferences could not be verified.');
   return r;
  }
  async function channelAction(provider,action,webhook=null,events=null){
@@ -353,8 +354,37 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   try{
    const result=verifyChannels(await (action==='refresh'?api.notifications.channels.read():api.notifications.channels.save(provider,revision,action,webhook,events)));
    if(current()&&notifications){notifications.channels=result;note(action==='connect'?'Test message queued. Check your destination and refresh the connection status.':action==='disconnect'?'Connection disconnected.':action==='preferences'?'Channel preferences saved.':'Connection status refreshed.');}
-  }catch{if(current())note('The connection request could not be completed. Check the webhook, authorization and current status, then refresh before retrying.',true);}
+  }catch{if(current())note('The connection request could not be completed. Check your authorization and current status, then refresh before retrying.',true);}
   finally{notificationBusy=false;if(current()&&tab==='notifications')render(focus);}
+ }
+ async function channelConnect(provider){
+  if(!current()||!own||notificationBusy||busy)return;
+  channelSetup=provider;notificationMenu='';
+  const c=notifications?.channels?.providers[provider],focus='[data-bp-action="notification-connect"][data-value="'+provider+'"]';
+  if(!c?.oauthReady||!notifications.channels.deliveryReady){render(focus);return;}
+  notificationBusy=true;note('Opening secure provider authorization…');render(focus);
+  try{
+   const r=await api.notifications.channels.begin(provider,c.revision);
+   const u=new URL(r.authorizeUrl);
+   const expected=provider==='teams'?'https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize':'https://slack.com/oauth/v2/authorize';
+   if(r.contract!=='apsyntra-board-channel-oauth-begin-v1'||r.provider!==provider||u.origin+u.pathname!==expected||u.username||u.password||u.hash||!/^[a-f0-9]{64}$/.test(u.searchParams.get('state')||'')||!current())throw Error('Invalid authorization URL');
+   api.notifications.channels.navigate(u.href);
+  }catch{if(current())note('Could not open provider authorization. Refresh the connection and try again.',true);}
+  finally{notificationBusy=false;if(current()&&tab==='notifications')render(focus);}
+ }
+ async function channelTarget(action,teamId=null,channelId=null){
+  if(!current()||!own||notificationBusy||busy||notifications?.channels?.providers.teams.status!=='authorized')return;
+  notificationBusy=true;note(action==='select'?'Saving destination…':'Loading Microsoft Teams…');render();
+  try{
+   const result=await api.notifications.channels.target(notifications.channels.providers.teams.revision,action,teamId,channelId);
+   if(result?.contract!=='apsyntra-board-channel-target-v1'||result.selected!==(action==='select')||!Array.isArray(result.items)||result.items.length>1000||!result.items.every(x=>typeof x.id==='string'&&x.id.length<=300&&typeof x.label==='string'))throw Error('Invalid destination response');
+   if(!current())return;
+   notifications.channels=verifyChannels(await api.notifications.channels.read());
+   if(action==='select'){teamChoices=[];channelChoices=[];selectedTeam='';note('Test message queued. Refresh the connection status after it arrives.');}
+   else if(teamId){selectedTeam=teamId;channelChoices=result.items;note(channelChoices.length?'Select a channel.':'No eligible standard channels found.');}
+   else{teamChoices=result.items;selectedTeam='';channelChoices=[];note(teamChoices.length?'Choose a team.':'No joined teams found.');}
+  }catch{if(current())note('The Teams destination could not be loaded or saved. Refresh or reconnect and try again.',true);}
+  finally{notificationBusy=false;if(current()&&tab==='notifications')render();}
  }
  const browserPermission=()=>typeof globalThis.Notification==='function'&&globalThis.isSecureContext?Notification.permission:'unsupported';
  async function readNotifications(){
@@ -478,25 +508,29 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   const providerNames={teams:'Microsoft Teams',slack:'Slack'};
   const providerButton=(provider,glyph)=>{
    const c=channels?.providers[provider],status=c?.status||'unavailable';
-   const label=(status==='connected'?'Manage ':'Set up ')+providerNames[provider];
-   const hint={disconnected:'Not connected',pending:'Test pending',connected:'Connected',error:'Connection needs attention',unavailable:'Service unavailable'}[status];
+   const label=(['connected','authorized','pending','error'].includes(status)?'Manage ':'Connect ')+providerNames[provider];
+   const hint={disconnected:'Not connected',authorized:'Choose a channel',pending:'Test pending',connected:'Connected',error:'Connection needs attention',unavailable:'Service unavailable'}[status];
    return button(icon(status==='connected'?'check':'plus',14)+icon(glyph,17)+' <span>'+providerNames[provider]+'</span>','notification-connect','data-value="'+provider+'" class="bp-n-connect" aria-label="'+label+'" aria-expanded="'+(channelSetup===provider)+'" data-bp-tip="'+label+' — '+hint+'" '+disabled);
   };
   const providerPanel=(()=>{
    if(!channelSetup)return '';
    const name=providerNames[channelSetup],c=channels?.providers[channelSetup],status=c?.status||'unavailable';
-   const title=name+({connected:' is connected',pending:' test is pending',disconnected:' is not connected',error:' needs attention',unavailable:' settings are unavailable'}[status]);
+   const title=name+({connected:' is connected',authorized:' authorization completed',pending:' test is pending',disconnected:' is not connected',error:' needs attention',unavailable:' settings are unavailable'}[status]);
    const eventOptions=c?notificationGroups.flatMap(([,rows])=>rows).filter(([key])=>emailKeys.includes(key)).map(([key,label])=>'<label><input type="checkbox" name="'+key+'" '+(c.events[key]?'checked ':'')+disabled+'> '+esc(label)+'</label>').join(''):'';
-   const setupHelp=channelSetup==='teams'?'In Teams, create a Workflows webhook that posts to the destination you choose. Use the webhook trigger with Anyone authentication only if permitted by your organization. Copy its current Power Automate callback URL.':'In Slack, enable Incoming Webhooks for an authorized app, add a webhook to the destination channel, and copy the webhook URL.';
-   const docs=channelSetup==='teams'?'https://support.microsoft.com/en-us/office/create-incoming-webhooks-with-workflows-for-microsoft-teams-8ae491c7-0394-4861-ba59-055e33f75498':'https://api.slack.com/messaging/webhooks';
-   const setup=status==='disconnected'||status==='error';
-   const form=c&&(setup||status==='connected')?'<form class="bp-n-provider-form" data-bp-form="channel" data-provider="'+channelSetup+'" data-mode="'+(setup?'connect':'preferences')+'" autocomplete="off">'+
-    (setup?'<p>'+esc(setupHelp)+' <a href="'+docs+'" target="_blank" rel="noopener noreferrer">Setup guide</a></p><label class="bp-n-webhook"><span>Webhook URL</span><input name="webhook" aria-label="'+name+' webhook URL" type="password" autocomplete="new-password" maxlength="2048" required placeholder="Paste the authorized webhook URL" '+disabled+'></label><label class="bp-n-consent"><input type="checkbox" name="consent" required '+disabled+'> I am authorized to send notifications to this destination.</label>':'')+
+   const reconnect=(status==='disconnected'||status==='error'||status==='authorized')&&c?.oauthReady&&channels.deliveryReady?button(status==='disconnected'?'Continue to '+name:'Reconnect '+name,'notification-start-oauth','class="bp-primary" '+disabled):'';
+   const opts=rows=>rows.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.label)+'</option>').join('');
+   const targets=status==='authorized'&&channelSetup==='teams'?'<div class="bp-n-provider-form"><p>Choose a standard channel you are authorized to post to. Messages are sent as your Microsoft account.</p>'+
+    button('Load teams','notification-teams-load','class="bp-secondary" '+disabled)+
+    (teamChoices.length?'<form data-bp-form="channel-team"><label>Team <select name="teamId" required '+disabled+'><option value="">Select team</option>'+teamChoices.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===selectedTeam?'selected':'')+'>'+esc(x.label)+'</option>').join('')+'</select></label> <button type="submit" '+disabled+'>Load channels</button></form>':'')+
+    (selectedTeam&&channelChoices.length?'<form data-bp-form="channel-target"><label>Channel <select name="channelId" required '+disabled+'><option value="">Select channel</option>'+opts(channelChoices)+'</select></label> <button type="submit" class="bp-primary" '+disabled+'>Connect and send test</button></form>':'')+'</div>':'';
+   const form=status==='connected'?'<form class="bp-n-provider-form" data-bp-form="channel" data-provider="'+channelSetup+'">'+
+    (c.destination?'<p>Destination: <strong>'+esc(c.destination)+'</strong></p>':'')+
     '<fieldset class="bp-n-provider-events"><legend>Send these events to '+name+'</legend>'+eventOptions+'</fieldset><p>Only generic event alerts and a link to APSYNTRA are sent. Board content is not included. Personal board mutes apply except to explicit reminders.</p>'+
-    '<div class="bp-n-provider-actions"><button type="submit" class="bp-primary" '+(setup&&!channels.deliveryReady?'disabled':disabled)+'>'+(setup?'Connect and send test':'Save preferences')+'</button></div></form>':'';
-   return '<div class="bp-n-connection-detail" id="bp-n-connection-detail" role="region" aria-label="'+name+' setup"><div class="bp-n-provider-content"><header>'+icon(status==='connected'?'check-circle':'info',19)+'<div><strong>'+title+'</strong><p>'+({connected:'The provider accepted the test request. Confirm the test arrived in your destination.',pending:'A test request is queued. Refresh in about a minute; no activity alerts are sent until the test is accepted.',disconnected:'Connect a destination to receive selected Boards events.',error:'The previous test or delivery could not be verified. Disconnect or enter a new authorized webhook.',unavailable:'The signed connection service could not be loaded. Reload notification preferences to retry.'}[status])+'</p></div></header>'+
-    (channels&&!channels.deliveryReady?'<p role="status">The channel delivery worker is temporarily unavailable. New alerts are not backfilled.</p>':'')+form+
-    (c?'<div class="bp-n-provider-actions">'+button('Refresh status','notification-channel-refresh','class="bp-secondary" '+disabled)+(status!=='disconnected'?button('Disconnect','notification-channel-disconnect','class="bp-secondary" '+disabled):'')+'</div>':'')+
+    '<div class="bp-n-provider-actions"><button type="submit" class="bp-primary" '+disabled+'>Save preferences</button></div></form>':'';
+   return '<div class="bp-n-connection-detail" id="bp-n-connection-detail" role="region" aria-label="'+name+' connection"><div class="bp-n-provider-content"><header>'+icon(status==='connected'?'check-circle':'info',19)+'<div><strong>'+title+'</strong><p>'+({connected:'The provider accepted the test request. Choose which Boards events to receive.',authorized:'Your Microsoft account is authorized. Select where notifications should be sent.',pending:'A test request is queued. Refresh in about a minute; no activity alerts are sent until the test is accepted.',disconnected:'Authorize your account on '+name+' to receive selected Boards events.',error:'The previous test or delivery could not be verified. Reconnect or disconnect.',unavailable:'The signed connection service could not be loaded. Reload notification preferences to retry.'}[status])+'</p></div></header>'+
+    (c&&!c.oauthReady&&status!=='connected'?'<p role="status">The '+name+' OAuth application is not configured. Your CRM administrator must register the application before account authorization is available.</p>':'')+
+    (channels&&!channels.deliveryReady?'<p role="status">The channel delivery worker is temporarily unavailable. New alerts are not backfilled.</p>':'')+targets+form+
+    (c?'<div class="bp-n-provider-actions">'+reconnect+button('Refresh status','notification-channel-refresh','class="bp-secondary" '+disabled)+(status!=='disconnected'?button('Disconnect','notification-channel-disconnect','class="bp-secondary" '+disabled):'')+'</div>':'')+
     '</div>'+button(icon('x',16),'notification-connect-close','aria-label="Close connection information" class="bp-n-detail-close" '+disabled)+'</div>';
   })();
   const mutedCount=Object.hasOwn(mention,'mutedTotal')?mention.mutedTotal:mutedRows.length+(mutedMore?'+':'');
@@ -648,7 +682,9 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   else if(a==='notification-bulk')setAllNotifications(v==='all');
   else if(a==='notification-email-menu'){channelSetup='';notificationMenu=notificationMenu==='email'?'':'email';render('[data-bp-action="notification-email-menu"]');}
   else if(a==='notification-email-bulk')setAllEmail(v==='all');
-  else if(a==='notification-connect'&&['teams','slack'].includes(v)){notificationMenu='';channelSetup=channelSetup===v?'':v;render('[data-bp-action="notification-connect"][data-value="'+v+'"]');}
+  else if(a==='notification-connect'&&['teams','slack'].includes(v)){notificationMenu='';const c=notifications?.channels?.providers[v];if(channelSetup!==v&&c?.status==='disconnected'&&c.oauthReady&&notifications.channels.deliveryReady){void channelConnect(v);return;}channelSetup=channelSetup===v?'':v;teamChoices=[];channelChoices=[];selectedTeam='';render('[data-bp-action="notification-connect"][data-value="'+v+'"]');}
+  else if(a==='notification-start-oauth'&&channelSetup){void channelConnect(channelSetup);}
+  else if(a==='notification-teams-load'&&channelSetup==='teams'){void channelTarget('list');}
   else if(a==='notification-channel-refresh'&&channelSetup){void channelAction(channelSetup,'refresh');}
   else if(a==='notification-channel-disconnect'&&channelSetup){void channelAction(channelSetup,'disconnect');}
   else if(a==='notification-connect-close'){const provider=channelSetup;channelSetup='';render('[data-bp-action="notification-connect"][data-value="'+provider+'"]');}
@@ -724,14 +760,13 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   const f=e.target;if(!f.matches('[data-bp-form]'))return;e.preventDefault();if(!current()||!own||busy)return;
   const form=new FormData(f);
   if(f.dataset.bpForm==='channel'){
-   const provider=f.dataset.provider,mode=f.dataset.mode;
-   if(notificationBusy||!['teams','slack'].includes(provider)||channelSetup!==provider||!['connect','preferences'].includes(mode))return;
-   const webhook=mode==='connect'?String(form.get('webhook')||'').trim():null;
-   if(mode==='connect'&&(!webhook||!form.has('consent')))return;
+   const provider=f.dataset.provider;
+   if(notificationBusy||!['teams','slack'].includes(provider)||channelSetup!==provider||notifications?.channels?.providers[provider]?.status!=='connected')return;
    const events=Object.fromEntries(emailKeys.map(k=>[k,form.has(k)]));
-   if(f.elements.webhook)f.elements.webhook.value='';
-   void channelAction(provider,mode,webhook,events);return;
+   void channelAction(provider,'preferences',null,events);return;
   }
+  if(f.dataset.bpForm==='channel-team'&&channelSetup==='teams'){const id=String(form.get('teamId')||'');if(teamChoices.some(x=>x.id===id))void channelTarget('list',id);return;}
+  if(f.dataset.bpForm==='channel-target'&&channelSetup==='teams'){const id=String(form.get('channelId')||'');if(selectedTeam&&channelChoices.some(x=>x.id===id))void channelTarget('select',selectedTeam,id);return;}
   if(f.dataset.bpForm==='password'){
    if(!passwordValid(f))return;
    const previous=f.elements.current.value,next=f.elements.newPassword.value;f.reset();
@@ -763,7 +798,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  // signed profile read until the scoped CSS has actually loaded.
  void ensureProfileStyles().then(()=>{
   if(!current())return;
-  render('[data-bp-action="close"]');void load();
+  render('[data-bp-action="close"]');void load();if(tab==='notifications')void readNotifications();
  },()=>{
   if(!current())return;
   // A failed CSS request must leave a usable close control and allow retry
