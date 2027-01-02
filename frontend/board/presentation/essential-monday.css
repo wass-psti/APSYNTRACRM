@@ -1582,3 +1582,7 @@ body > .ct-dialog.is-wide { width: min(820px, calc(100vw - 32px)); }
   .ct-dialog .ct-field, .ct-dialog .ct-result { margin-inline: 16px; }
 }
 html[data-aps-monday-theme="dark"] #app .ct-tick { border-color: #797e93; }
+
+/* A named status on a light grey: dark text, because white can't be read there. */
+#app .mb144-popup .mb144-status-choice:is([data-mb140-paint="#c4c4c4"], [data-mb140-paint="#a1b1c3"]) { color: #323338; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .board-table-custom .board-configured-status:is([data-mb107-paint="#c4c4c4"], [data-mb107-paint="#a1b1c3"]) { color: #323338 !important; }

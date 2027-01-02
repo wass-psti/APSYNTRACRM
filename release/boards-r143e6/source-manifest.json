@@ -496,7 +496,7 @@
       "source": "frontend/board/presentation/status-picker.js",
       "sha256": "c32b6603a8991fbe2b8de67e9acaa2c99feaab4e6f2946af5cf2daaf3f06e1b1",
       "status": "imported candidate module; current runtime updated by CP-BOARD-STATUS-LABELS-MONDAY (labels save without Apply)",
-      "runtimeSha256": "72755a31b2166daa980e96b9b819d5ccfad266c611c1338dd9232c4850ae8bb9"
+      "runtimeSha256": "f9272650b676fccad69e5c73aba22f93279c7ca61d61ee9b22684863e09787af"
     },
     {
       "path": "frontend/board/presentation/subitems.js",
