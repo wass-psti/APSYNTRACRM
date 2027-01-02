@@ -58,7 +58,7 @@ export async function verifySpreadsheetDocRows(api,params,detail,count){
  if(receipt?.contract!=='wm-spreadsheet-attachment-rows-v1'||receipt.boardId!==params.p_board_id||
   receipt.requestId!==params.p_request_id||!Array.isArray(rows)||rows.length!==count||items.length!==count||
   new Set(rows.map(r=>r.itemId)).size!==count||rows.some((r,i)=>r.ordinal!==i||!validUuid(r.itemId)||r.itemId!==items[i].id||items[i].position!==i))
-  fail('The identified import row receipt differs from the actual Board. No documents were submitted.');
+  fail('The identified import row receipt differs from the actual Board. Stop and inspect it before resuming.');
  return rows.map(r=>r.itemId);
 }
 
