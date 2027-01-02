@@ -328,22 +328,12 @@ function OverviewPageBanner() {
       "data-tt-banner": "overview",
     },
     h("img", {
-      className: "tt-page-banner-waves",
-      src: artPath + "waves.svg",
-      alt: "",
-      "aria-hidden": true,
-      width: 1000,
-      height: 140,
-      decoding: "async",
-      draggable: false,
-    }),
-    h("img", {
       className: "tt-page-banner-icon",
       src: artPath + "overview.svg",
       alt: "",
       "aria-hidden": true,
-      width: 120,
-      height: 100,
+      width: 56,
+      height: 56,
       decoding: "async",
       draggable: false,
     }),
@@ -1262,7 +1252,7 @@ function ReferenceTable({ headers, rows }) {
                 "tr",
                 { key: row.key || index },
                 row.cells.map((cell, cellIndex) =>
-                  h("td", { key: cellIndex }, cell),
+                  h("td", { key: cellIndex, "data-label": headers[cellIndex] }, cell),
                 ),
               ),
             )

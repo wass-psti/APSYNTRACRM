@@ -30,8 +30,10 @@ const header=(title,desc,actions='')=>'<header class="ttr-head"><div><h2>'+esc(t
 const metric=(label,value,detail='',tone='')=>'<article class="ttr-metric '+(tone?'ttr-metric-'+tone:'')+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(detail)+'</small></article>';
 const metrics=items=>'<div class="ttr-metrics">'+items.map(x=>metric(...x)).join('')+'</div>';
 const panel=(title,html,extra='')=>'<section class="ttr-panel"><header><h3>'+esc(title)+'</h3>'+extra+'</header>'+html+'</section>';
-// A header is text, or {html,ariaSort} for a cell with its own controls (already escaped).
-const table=(headers,rows,footer='')=>'<div class="ttr-table-scroll"><table class="ttr-table"><thead><tr>'+headers.map(h=>h&&typeof h==='object'?'<th scope="col"'+(h.ariaSort?' aria-sort="'+esc(h.ariaSort)+'"':'')+'>'+h.html+'</th>':'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+headers.length+'">No authorized records.</td></tr>')+'</tbody>'+footer+'</table></div>';
+const headerText=h=>h&&typeof h==='object'?h.label||'':h||'';
+// Each cell repeats its header's text in data-label: phones show a row as a small card.
+// A header is text, or {html,ariaSort,label} for a cell with its own controls (already escaped).
+const table=(headers,rows,footer='')=>'<div class="ttr-table-scroll"><table class="ttr-table"><thead><tr>'+headers.map(h=>h&&typeof h==='object'?'<th scope="col"'+(h.ariaSort?' aria-sort="'+esc(h.ariaSort)+'"':'')+'>'+h.html+'</th>':'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.map(r=>'<tr>'+r.map((c,i)=>'<td data-label="'+esc(headerText(headers[i]))+'">'+c+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+headers.length+'">No authorized records.</td></tr>')+'</tbody>'+footer+'</table></div>';
 const bars=(items,unit='')=>{
  const max=Math.max(1,...items.map(i=>i.value));
  return '<svg class="ttr-bars" viewBox="0 0 560 155" role="img" aria-label="Bar chart">'+items.map((x,i)=>{
@@ -129,7 +131,7 @@ export function renderReferenceOverview(snapshot,now,filters={}){
 /** CP-TT-SORT-PREF-01: the Reports Date column toggles newest/oldest first for this user. */
 function reportDateHeader(order){
  const s=timeTrackerSortHeader(order);
- return {ariaSort:s.ariaSort,html:'<button type="button" class="tt-sort-header" data-action="tt-report-sort-toggle" title="'+esc(s.title)+'">'+
+ return {label:'Date',ariaSort:s.ariaSort,html:'<button type="button" class="tt-sort-header" data-action="tt-report-sort-toggle" title="'+esc(s.title)+'">'+
   '<span>Date</span>'+timeTrackerSortIconMarkup(order)+'<span class="tt-sr-only">, '+esc(s.hint)+'</span></button>'};
 }
 /** CP-TT-HOLIDAYS-01: holiday indicator chip (regular red, special amber, special working grey). */

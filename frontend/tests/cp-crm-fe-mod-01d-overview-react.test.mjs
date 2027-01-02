@@ -120,7 +120,6 @@ test("command Overview renders as React", () => {
   assert.match(html, /Authorized Teammate/);
   assert.match(html, /Working now/);
   assert.match(html, /data-tt-banner="overview"/);
-  assert.match(html, /src="\.\/frontend\/assets\/tt-banners\/waves\.svg"/);
   assert.match(html, /src="\.\/frontend\/assets\/tt-banners\/overview\.svg"/);
   assert.match(html, /Today’s attendance at a glance\./);
   assert.match(html, /Export CSV/);

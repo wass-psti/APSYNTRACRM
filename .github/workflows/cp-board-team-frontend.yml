@@ -81,6 +81,8 @@ on:
       - 'scripts/cp-board-views-13-browser.mjs'
       - 'scripts/cp-perf-theme-01-browser.mjs'
       - 'scripts/cp-mobile-shell-01-browser.mjs'
+      - 'scripts/cp-crm-home-03-browser.mjs'
+      - 'scripts/fixtures/time-tracker-app-fixture.mjs'
       - 'frontend/mobile-home.js'
       - 'frontend/mobile-shell.css'
       - 'frontend/manifest.json'
@@ -198,6 +200,8 @@ on:
       - 'scripts/cp-board-views-13-browser.mjs'
       - 'scripts/cp-perf-theme-01-browser.mjs'
       - 'scripts/cp-mobile-shell-01-browser.mjs'
+      - 'scripts/cp-crm-home-03-browser.mjs'
+      - 'scripts/fixtures/time-tracker-app-fixture.mjs'
       - 'frontend/mobile-home.js'
       - 'frontend/mobile-shell.css'
       - 'frontend/manifest.json'
@@ -282,6 +286,7 @@ jobs:
           BOARD_PARITY_SCREENSHOT_DIR="$RUNNER_TEMP/board-parity" node scripts/cp-board-views-13-browser.mjs
           node scripts/cp-perf-theme-01-browser.mjs
           BOARD_PARITY_SCREENSHOT_DIR="$RUNNER_TEMP/board-parity" node scripts/cp-mobile-shell-01-browser.mjs
+          node scripts/cp-crm-home-03-browser.mjs
           node --experimental-strip-types --test frontend/tests/board-team-rich-document.test.mjs frontend/tests/board-team-rich-service.test.mjs frontend/tests/board-team-update-table.test.mjs
           node scripts/board-team-rich-editor-browser.mjs
           node --test frontend/tests/board-team-update-attachments.test.mjs frontend/tests/board-team-update-files-service.test.mjs frontend/tests/board-team-update-social.test.mjs frontend/tests/board-team-update-mentions.test.mjs frontend/tests/board-team-update-management.test.mjs frontend/tests/board-team-item-workspace.test.mjs frontend/tests/board-team-update-scheduling.test.mjs frontend/tests/board-team-update-replies.test.mjs frontend/tests/board-team-update-feed.test.mjs frontend/tests/board-team-feed-badge.test.mjs

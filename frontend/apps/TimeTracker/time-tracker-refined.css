@@ -8,8 +8,8 @@
   --tt-ref-action: #c94413;
   --tt-ref-text: #191817;
   --tt-ref-muted: #766f69;
-  --tt-ref-line: #e6dfd9;
-  --tt-ref-ground: #faf8f6;
+  --tt-ref-line: #dde6f6;
+  --tt-ref-ground: transparent;
   background: var(--tt-ref-ground);
   border: 0;
   border-radius: 0;
@@ -199,7 +199,7 @@
   background: transparent;
   border: 0;
   padding: 0;
-  color: #70665d;
+  color: #56647f;
   font-size: 10px;
   letter-spacing: .02em;
 }
@@ -255,7 +255,7 @@
 }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-time-dashboard .tt-clock-source {
   margin-top: 0;
-  color: #70665d;
+  color: #56647f;
   font-size: 11px;
 }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-dashboard-section-label {
@@ -298,7 +298,7 @@
   font: italic 700 21px/1.1 Georgia, 'Times New Roman', serif;
 }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-time-dashboard .tt-session-summary span {
-  color: #70665d;
+  color: #56647f;
   text-transform: uppercase;
   font-size: 10px;
   font-weight: 500;
@@ -308,7 +308,7 @@
   margin: 8px 0 0;
   align-self: center;
   text-align: center;
-  color: #70665d;
+  color: #56647f;
   font-size: 10px;
 }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-clock-card.tt-attendance-console {
@@ -410,20 +410,20 @@
   font-variant-numeric: tabular-nums;
 }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-session-ring-center span {
-  color: #70665d;
+  color: #56647f;
   font-size: 11px;
 }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-session-progress-note {
   margin: 0;
   font-size: 10px;
-  color: #70665d;
+  color: #56647f;
   text-align: center;
 }
 /* Small attendance form labels must clear WCAG AA (4.5:1 on white).
  * Override legacy Pixi-era muted colors without affecting other applications. */
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-clock-card form > label,
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-attendance-console .tt-quick-location > span {
-  color: #665c53;
+  color: #4f5d78;
 }
 html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-clock-card form > label[for="tt-location"],
 html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-attendance-console .tt-quick-location > span {
@@ -436,10 +436,10 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell 
   justify-content: space-between;
   gap: 6px 14px;
   padding: 12px 14px;
-  border: 1px solid #e6dfd9;
+  border: 1px solid #dde6f6;
   border-radius: 8px;
-  background: #faf8f6;
-  color: #665c53;
+  background: #f4f7ff;
+  color: #4f5d78;
   font-size: 12px;
 }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employee-department strong {
@@ -496,7 +496,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell 
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-center .tt-clock-footnote {
   margin: 20px auto 0;
   width: min(100%, 660px);
-  color: #70665d;
+  color: #56647f;
   font-size: 10px;
   line-height: 1.6;
 }
@@ -585,7 +585,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell 
   min-height: 450px;
   margin: 0 auto;
   padding: clamp(18px, 3vw, 34px);
-  background: #faf8f6;
+  background: #f4f7ff;
   color: #191817;
 }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-heading {
@@ -610,13 +610,13 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell 
 }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-heading p:not(.tt-employees-eyebrow) {
   margin: 8px 0 0;
-  color: #665c53;
+  color: #4f5d78;
   font-size: 12px;
 }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-heading button {
   min-height: 38px;
   padding: 8px 14px;
-  border: 1px solid #e6dfd9;
+  border: 1px solid #dde6f6;
   border-radius: 7px;
   background: #fff;
   color: #a8411d;
@@ -636,7 +636,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell 
   gap: 12px;
   padding: 19px 22px;
   margin-bottom: 22px;
-  border: 1px solid #e6dfd9;
+  border: 1px solid #dde6f6;
   border-radius: 9px;
   background: #fff;
 }
@@ -653,7 +653,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell 
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-summary p {
   margin: 0;
   font-size: 11px;
-  color: #665c53;
+  color: #4f5d78;
 }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-toolbar {
   display: flex;
@@ -662,7 +662,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell 
   flex-wrap: wrap;
   gap: 13px;
   margin-bottom: 12px;
-  color: #665c53;
+  color: #4f5d78;
   font-size: 12px;
 }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-toolbar label {
@@ -683,7 +683,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell 
 }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-table-wrap {
   overflow-x: auto;
-  border: 1px solid #e6dfd9;
+  border: 1px solid #dde6f6;
   border-radius: 9px;
   background: #fff;
 }
@@ -701,8 +701,8 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell 
   font-size: 12px;
 }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-table th {
-  background: #fdfbf9;
-  color: #665c53;
+  background: #fbfcff;
+  color: #4f5d78;
   font-weight: 700;
 }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-table tbody tr:last-child td {
@@ -746,7 +746,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell 
   margin: 0;
   padding: 22px;
   text-align: center;
-  color: #665c53;
+  color: #4f5d78;
   font-size: 12px;
 }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native [data-tt-employees-empty][hidden] {
@@ -757,7 +757,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell 
   margin: 16px 0 0;
   font-size: 11px;
   line-height: 1.6;
-  color: #665c53;
+  color: #4f5d78;
 }
 @media (max-width: 620px) {
   #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board {
@@ -1068,8 +1068,8 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell 
   }
 }
 
-/* CP-TT-CLOCK-COMPACT: mobile-first blue/purple Clock widget. */
-#app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact { --tt-compact-surface:#fff;--tt-compact-panel:#E6F1FB;--tt-compact-stat:#f2f2f3;--tt-compact-ink:#24205f;--tt-compact-text:#17171c;--tt-compact-muted:#59595d;--tt-compact-meta:#245d98;--tt-compact-line:#dedee2;--tt-compact-purple:#5144b8;--tt-compact-button:#4f43b1;--tt-compact-badge:#eeebfc;box-sizing:border-box;display:flex;flex-direction:column;align-items:stretch;gap:20px;width:min(100%,420px);max-width:420px;margin:0 auto;padding:24px;border:1px solid var(--tt-compact-line);border-radius:20px;background:var(--tt-compact-surface);box-shadow:none;color:var(--tt-compact-text);font-family:inherit;font-size:13px;font-weight:400; }
+/* CP-TT-CLOCK-COMPACT: mobile-first brand-coloured Clock widget. */
+#app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact { --tt-compact-surface:#fff;--tt-compact-panel:#E6F1FB;--tt-compact-stat:#f2f2f3;--tt-compact-ink:#12294d;--tt-compact-text:#17171c;--tt-compact-muted:#59595d;--tt-compact-meta:#245d98;--tt-compact-line:#dedee2;--tt-compact-purple:#0756d8;--tt-compact-button:#0756d8;--tt-compact-badge:#e5eefb;box-sizing:border-box;display:flex;flex-direction:column;align-items:stretch;gap:20px;width:min(100%,420px);max-width:420px;margin:0 auto;padding:24px;border:1px solid var(--tt-compact-line);border-radius:20px;background:var(--tt-compact-surface);box-shadow:none;color:var(--tt-compact-text);font-family:inherit;font-size:13px;font-weight:400; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-time-dashboard { width:100%;min-height:0;display:block;padding:0;margin:0;border:0;background:transparent;box-shadow:none;overflow:visible;color:var(--tt-compact-text);font-family:inherit; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact :is(.tt-time-dashboard-head,.tt-time-scene,.tt-clock-eyebrow,.tt-clock-source,.tt-dashboard-source,.tt-dashboard-section-label,.tt-console-kicker,.tt-clock-suffix #tt-clock-seconds) { display:none; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact :is(.tt-time-dashboard .tt-clock-hero,.tt-attendance-console .tt-compact-elapsed) .tt-compact-sr { position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0; }
@@ -1110,18 +1110,18 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell 
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-clock-card :is(select,textarea) { border:1px solid var(--tt-compact-line);border-radius:12px;background:var(--tt-compact-surface);color:var(--tt-compact-text);font-family:inherit;font-size:13px;font-weight:400; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-compact-active #tt-note { display:block;box-sizing:border-box;width:100%;min-height:56px;height:auto;padding:10px;resize:vertical;line-height:1.4; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-attendance-console .tt-start-button { width:100%;min-height:44px;margin:4px 0 0;padding:10px 12px;border:0;border-radius:10px;background:var(--tt-compact-button);box-shadow:none;color:#fff;font-family:inherit;font-size:13px;font-weight:500;letter-spacing:0;text-transform:none; }
-#app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-attendance-console .tt-start-button:hover:not(:disabled) { background:#40359a;color:#fff;box-shadow:none; }
+#app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-attendance-console .tt-start-button:hover:not(:disabled) { background:#1f4480;color:#fff;box-shadow:none; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-attendance-console .tt-start-button:disabled { opacity:.55;cursor:not-allowed; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-attendance-console :is(button,select,textarea):focus-visible { outline:2px solid var(--tt-compact-purple);outline-offset:3px; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-clock-footnote { width:100%;margin:0;padding:0;color:var(--tt-compact-muted);text-align:center;font-family:inherit;font-size:11px;font-weight:400;line-height:1.5; }
-html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact { --tt-compact-surface:#242832;--tt-compact-panel:#293d59;--tt-compact-stat:#303542;--tt-compact-ink:#e2dfff;--tt-compact-text:#edf0f7;--tt-compact-muted:#bec8d9;--tt-compact-meta:#b8d9ff;--tt-compact-line:#495365;--tt-compact-purple:#b5abff;--tt-compact-button:#6555ce;--tt-compact-badge:#373d64; }
+html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact { --tt-compact-surface:#242832;--tt-compact-panel:#293d59;--tt-compact-stat:#303542;--tt-compact-ink:#d2e3ff;--tt-compact-text:#edf0f7;--tt-compact-muted:#bec8d9;--tt-compact-meta:#b8d9ff;--tt-compact-line:#495365;--tt-compact-purple:#89b6ff;--tt-compact-button:#2564c9;--tt-compact-badge:#373d64; }
 @media(max-width:420px){#app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact{padding:16px;gap:16px;}#app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-clock-card.tt-attendance-console{padding:14px;}#app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-session-progress-wrap{gap:12px;}#app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-time-dashboard .tt-clock-hero{margin-bottom:20px;}}
 
 /* CP-TT-HEADER-PURPLE: shared TimeTracker header and navigation. */
-#app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application { --tt-header-accent:#534AB7;--tt-header-active:#42389e;--tt-header-surface:#fff;--tt-header-ink:#17171c;--tt-header-muted:#59595d;--tt-header-line:#dedee2;--tt-header-shortcut:#eeebfc;--tt-header-hover:#e4e0fa; }
+#app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application { --tt-header-accent:#0756d8;--tt-header-active:#214783;--tt-header-surface:#fff;--tt-header-ink:#17171c;--tt-header-muted:#59595d;--tt-header-line:#dedee2;--tt-header-shortcut:#e5eefb;--tt-header-hover:#d7e4f9; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application .tt-app-header.fm1-app-header { display:flex;align-items:center;justify-content:space-between;flex-direction:row;flex-wrap:wrap;gap:14px;min-height:84px;margin:0;padding:18px 24px;border:1px solid var(--tt-header-line);border-radius:16px 16px 0 0;background:var(--tt-header-surface);box-shadow:none;color:var(--tt-header-ink);font-family:inherit; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application .tt-app-brand { display:flex;align-items:center;gap:14px;min-width:0;flex:1 1 270px; }
-#app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application .tt-brand-icon { display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;border:0;border-radius:12px;background:#534AB7;box-shadow:none;color:#fff; }
+#app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application .tt-brand-icon { display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;border:0;border-radius:12px;background:#0756d8;box-shadow:none;color:#fff; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application .tt-brand-icon svg { width:22px;height:22px;display:block; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application .tt-app-brand h1 { margin:0;color:var(--tt-header-ink);font-family:inherit;font-size:18px;font-weight:500;line-height:1.25;letter-spacing:0; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application .tt-app-brand p { margin:2px 0 0;color:var(--tt-header-muted);font-family:inherit;font-size:13px;font-weight:400;line-height:1.4;letter-spacing:0; }
@@ -1135,7 +1135,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell 
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application :is(.tt-header-refresh,.tt-header-link) svg { display:block;flex:none;width:16px;height:16px; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application .tt-header-chevron svg { width:14px;height:14px; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application .tt-header-identity { display:inline-flex;align-items:center;gap:8px;min-width:0;padding-left:8px;border-left:1px solid var(--tt-header-line);color:var(--tt-header-ink);font-family:inherit;font-size:13px;font-weight:400;line-height:1.25; }
-#app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application .tt-header-avatar { display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border-radius:50%;background:#534AB7;color:#fff;font-size:12px;font-weight:500;line-height:1; }
+#app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application .tt-header-avatar { display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border-radius:50%;background:#0756d8;color:#fff;font-size:12px;font-weight:500;line-height:1; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application .tt-header-role { min-width:0;overflow-wrap:anywhere; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application .tt-navigation.fm1-tabs { margin:0;padding:0 22px 8px;border:1px solid var(--tt-header-line);border-top:0;border-radius:0 0 16px 16px;background:var(--tt-header-surface);box-shadow:none; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application .tt-navigation-scroll { display:flex;align-items:stretch;justify-content:space-between;gap:0;padding:0 0 1px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--tt-header-line) transparent; }
@@ -1144,7 +1144,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell 
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application .tt-nav-tab.fm1-tab.is-current { border-bottom:2px solid var(--tt-header-accent);background:transparent;color:var(--tt-header-active);font-weight:500; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application :is(.tt-app-header,.tt-navigation) button:focus-visible { outline:2px solid var(--tt-header-accent);outline-offset:-3px; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application .tt-app-header:has(+ .tt-ojt-navigation) { border-radius:16px 16px 0 0; }
-html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application { --tt-header-accent:#b5abff;--tt-header-active:#d7d0ff;--tt-header-surface:#242832;--tt-header-ink:#edf0f7;--tt-header-muted:#bec8d9;--tt-header-line:#495365;--tt-header-shortcut:#373d64;--tt-header-hover:#454d76; }
+html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application { --tt-header-accent:#89b6ff;--tt-header-active:#bed7ff;--tt-header-surface:#242832;--tt-header-ink:#edf0f7;--tt-header-muted:#bec8d9;--tt-header-line:#495365;--tt-header-shortcut:#373d64;--tt-header-hover:#454d76; }
 @media (max-width: 720px) {
  #app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application .tt-app-header.fm1-app-header { padding:14px 16px;gap:12px; }
  #app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application .tt-header-actions { justify-content:flex-start; }
@@ -1163,7 +1163,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell 
 }
 
 /* CP-TT-EMPLOYEES-UNIFIED: signed directory, departments and intern management. */
-#app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified { --emp-bg:var(--tt-header-surface,#fff);--emp-ink:var(--tt-header-ink,#17171c);--emp-muted:var(--tt-header-muted,#59595d);--emp-line:var(--tt-header-line,#dedee2);--emp-accent:var(--tt-header-active,#42389e);--emp-lavender:var(--tt-header-shortcut,#eeebfc);--emp-neutral:#f1f1f2;--purple:#534AB7;box-sizing:border-box;width:100%;max-width:none;min-width:0;min-height:0;margin:20px 0;padding:24px;border:1px solid var(--emp-line);border-radius:18px;background:var(--emp-bg);color:var(--emp-ink);font-family:inherit;font-size:13px; }
+#app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified { --emp-bg:var(--tt-header-surface,#fff);--emp-ink:var(--tt-header-ink,#17171c);--emp-muted:var(--tt-header-muted,#59595d);--emp-line:var(--tt-header-line,#dedee2);--emp-accent:var(--tt-header-active,#214783);--emp-lavender:var(--tt-header-shortcut,#e5eefb);--emp-neutral:#f1f1f2;--purple:#0756d8;box-sizing:border-box;width:100%;max-width:none;min-width:0;min-height:0;margin:20px 0;padding:24px;border:1px solid var(--emp-line);border-radius:18px;background:var(--emp-bg);color:var(--emp-ink);font-family:inherit;font-size:13px; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified .tt-employees-heading { margin:0 0 20px;gap:12px;align-items:flex-start; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified .tt-employees-heading h3 { font-family:inherit;font-size:22px;font-weight:500;line-height:1.25;letter-spacing:0;color:var(--emp-ink); }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified .tt-employees-heading p:not(.tt-employees-eyebrow) { margin:5px 0 0;color:var(--emp-muted);font-size:13px;font-weight:400; }
@@ -1197,7 +1197,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell 
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified .tt-departments-management { padding:0;margin:0;border:0;background:transparent; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified .tt-departments-head { align-items:center;padding-bottom:12px; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified .tt-departments-head h4 { font-family:inherit;font-size:16px;font-weight:500;color:var(--emp-ink); }
-#app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified .tt-departments-head button { background:#534AB7;color:#fff;border:0;border-radius:10px;font:inherit;font-weight:500;min-height:34px;padding:8px 14px; }
+#app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified .tt-departments-head button { background:#0756d8;color:#fff;border:0;border-radius:10px;font:inherit;font-weight:500;min-height:34px;padding:8px 14px; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified .tt-departments-list { border:1px solid var(--emp-line);border-radius:12px;max-height:max(240px,calc(100dvh - 300px));overflow:auto; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified .tt-department-item { padding:12px 16px;border:0;border-bottom:1px solid var(--emp-line);background:var(--emp-bg);color:var(--emp-ink); }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified .tt-department-item:last-child { border-bottom:0; }
@@ -1224,7 +1224,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell 
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified .tt-ojt-attendance-row .tt-ojt-in-progress { color:var(--emp-accent); }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified .tt-employees-footnote { color:var(--emp-muted);text-align:center;font-size:12px;margin:12px 0 0; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified :is(button,input,select):focus-visible { outline:2px solid var(--emp-accent);outline-offset:2px; }
-html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified { --emp-neutral:#303542;--purple:#d7d0ff; }
+html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified { --emp-neutral:#303542;--purple:#bed7ff; }
 @media (max-width: 620px) {
  #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified { padding:14px;margin:12px 0; }
  #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified .tt-employees-segments { display:flex; }
@@ -1320,7 +1320,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell 
 #app .tt-native .tt-ojt .tt-work-plan-validation { color:#a2263e; }
 #app .tt-native .tt-ojt :is(#tt-ojt-note,.tt-ojt-work-plan) { background:#E6F1FB;color:#0b3157; }
 #app .tt-native .tt-ojt .tt-ojt-work-plan { padding:12px;border-radius:12px;overflow-wrap:anywhere; }
-#app .tt-native .tt-ojt .tt-ojt-clock-button { background:#4f43b1; }
+#app .tt-native .tt-ojt .tt-ojt-clock-button { background:#0756d8; }
 html[data-aps-monday-theme="dark"] #app .tt-native .tt-ojt :is(#tt-ojt-note,.tt-ojt-work-plan) { background:#293d59;color:#edf5ff; }
 html[data-aps-monday-theme="dark"] #app .tt-native .tt-ojt .tt-work-plan-validation { color:#ffb4c0; }
 @media (prefers-reduced-motion: reduce) { #app .tt-native .tt-ojt #tt-ojt-note-wrap:not([hidden]) { animation:none; } }

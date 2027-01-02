@@ -161,6 +161,8 @@ const BOARD_READ_RPC=new Set([
  'apsyntra_app_order_read','apsyntra_workspace_member_avatars','timetracker_notifications',
  // Shared sidebar arrangement is read-only; never evict concurrent signed Board lists.
  'apsyntra_content_tree_read',
+ // CP-CRM-FAVORITES-01: pinned apps and boards of the signed-in account.
+ 'apsyntra_favorites_read',
  'wm_search_workspace_content',
  'wm_board_ui_read','wm_list_board_events','wm_list_board_events_page','wm_get_board_item_workspace','wm_board_file_comments_read_v1','wm_board_column_files_read_v1','wm_board_doc_read_v1','wm_board_connect_read_v1','wm_board_connect_boards_v1','wm_board_connect_items_v1','wm_board_file_comments_read_v2','wm_board_update_schedule_list_v1','wm_board_update_feed_v1','wm_board_update_reminders_inbox_v1','wm_board_update_inbox_v2','wm_board_update_mention_details_v1',
  'wm_r143_group_history_v2',
@@ -315,6 +317,8 @@ const DOMAIN_MUTATION_RPC=new Set([
 const NON_BOARD_DOMAIN_RPC=new Set([
  // Personal workspace pin: never touches Boards or signed context.
  'wm_ws_mgmt_pin',
+ // Personal app or board pin (CP-CRM-FAVORITES-01): same.
+ 'apsyntra_favorite_set',
  // Restoring a deleted workspace never changes the caller's signed context.
  'wm_ws_mgmt_restore',
  'wm_board_update_schedule_v1','wm_board_update_feed_mark_v1','wm_board_update_reminder_read_v1',

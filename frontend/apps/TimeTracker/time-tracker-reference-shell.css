@@ -2,15 +2,15 @@
  * Route-independent sidebar; mobile and collapsed icon rail retain existing layouts. */
 #app .tt-reference-welcome { display: none; }
 #app#app .shell {
-  --tt-shell-bg: #f6f4f1;
+  --tt-shell-bg: #f4f7ff;
   --tt-shell-surface: #fff;
-  --tt-shell-ink: #14123a;
-  --tt-shell-muted: #4a4860;
-  --tt-shell-line: #e7e4ef;
-  --tt-shell-accent: #4f3fb8;
-  --tt-shell-selected: #e9e6fb;
-  --tt-shell-hover: #f1effa;
-  --tt-shell-title: #2b2170;
+  --tt-shell-ink: #0b1a3a;
+  --tt-shell-muted: #4b5a78;
+  --tt-shell-line: #dde5f3;
+  --tt-shell-accent: #0756d8;
+  --tt-shell-selected: #e3ecff;
+  --tt-shell-hover: #f0f5ff;
+  --tt-shell-title: #112d5b;
 }
 @media (min-width: 821px) {
 #app#app .shell:not(.sidebar-user-collapsed) { grid-template-columns: 280px minmax(0, 1fr); }
@@ -133,7 +133,7 @@
   --tt-compact-line: var(--tt-shell-line);
   --tt-compact-purple: var(--tt-shell-accent);
   --tt-compact-badge: var(--tt-shell-selected);
-  --tt-compact-stat: #efedf5;
+  --tt-compact-stat: #ebeef4;
   --tt-session-data: #e6effb;
   --tt-session-ink: var(--tt-shell-ink);
   --tt-session-label: #44546f;
@@ -183,14 +183,14 @@
 html[data-aps-monday-theme="dark"] #app#app .shell {
   /* CP-CRM-DARK-X-01: near-black palette. */
   --tt-shell-bg: #000000; --tt-shell-surface: #16181c; --tt-shell-ink: #e7e9ea;
-  --tt-shell-muted: #8b9198; --tt-shell-line: #2f3336; --tt-shell-accent: #b5abff;
-  --tt-shell-selected: #1f1b3a; --tt-shell-hover: #1d1f23; --tt-shell-title: #d7d0ff;
+  --tt-shell-muted: #8b9198; --tt-shell-line: #2f3336; --tt-shell-accent: #89b6ff;
+  --tt-shell-selected: #131f33; --tt-shell-hover: #1d1f23; --tt-shell-title: #bed7ff;
 }
 html[data-aps-monday-theme="dark"] #app#app .shell.tt-sidebar-mounted .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact {
   --tt-compact-stat: #303542; --tt-session-data: #293d59; --tt-session-label: #b8d9ff;
 }
-html[data-aps-monday-theme="dark"] #app#app .shell.tt-sidebar-mounted .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-attendance-console .tt-start-button { background: #6555ce; }
-html[data-aps-monday-theme="dark"] #app#app .shell.tt-sidebar-mounted .topbar .top-avatar { background: #6555ce; }
+html[data-aps-monday-theme="dark"] #app#app .shell.tt-sidebar-mounted .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-attendance-console .tt-start-button { background: #2564c9; }
+html[data-aps-monday-theme="dark"] #app#app .shell.tt-sidebar-mounted .topbar .top-avatar { background: #2564c9; }
 @media (max-width: 1050px) {
   #app#app .shell.tt-sidebar-mounted > .main.aps-time-tracker-shell > .main-content { padding-inline: 14px; }
   #app#app .shell.tt-sidebar-mounted .tt-reference-welcome { padding-inline: 40px; }
@@ -202,7 +202,7 @@ html[data-aps-monday-theme="dark"] #app#app .shell.tt-sidebar-mounted .topbar .t
   gap: 24px; padding: 32px 0 24px; background: transparent; border: 0; box-shadow: none;
 }
 #app#app .shell .main.aps-time-tracker-shell .tt-application[data-tt-reference-shell] .tt-reference-welcome {
-  display: block; width: 100%; margin: 0; padding: 0; color: #2b2170;
+  display: block; width: 100%; margin: 0; padding: 0; color: #112d5b;
   text-align: center; font-family: var(--aps-font-heading);
   font-size: clamp(24px, 3vw, 38px); font-weight: 600; line-height: 1.22;
   letter-spacing: -.02em; overflow-wrap: anywhere;
@@ -213,7 +213,7 @@ html[data-aps-monday-theme="dark"] #app#app .shell.tt-sidebar-mounted .topbar .t
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
 }
 #app#app .shell .main.aps-time-tracker-shell .tt-application[data-tt-reference-shell] .tt-reference-refresh:focus-visible {
-  position: absolute; top: 4px; right: 4px; z-index: 3; outline: 2px solid #5144b8;
+  position: absolute; top: 4px; right: 4px; z-index: 3; outline: 2px solid #0756d8;
 }
 @media (min-width: 821px) {
   #app#app .shell:not(.sidebar-user-collapsed) > .aps-sidebar .sidebar-nav-scroll { overflow-x: hidden; overflow-y: auto; }
@@ -243,49 +243,49 @@ html[data-aps-monday-theme="dark"] #app#app .shell.tt-sidebar-mounted .topbar .t
   transform: rotate(-90deg) scale(1.07);
 }
 #app#app .shell.tt-sidebar-mounted .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-time-dashboard .tt-compact-elapsed #tt-session-elapsed { line-height: 1.12; }
-html[data-aps-monday-theme="dark"] #app#app .shell .main.aps-time-tracker-shell .tt-application[data-tt-reference-shell] .tt-reference-welcome { color: #d7d0ff; }
+html[data-aps-monday-theme="dark"] #app#app .shell .main.aps-time-tracker-shell .tt-application[data-tt-reference-shell] .tt-reference-welcome { color: #bed7ff; }
 @media (max-width: 820px) {
   #app#app .shell .main.aps-time-tracker-shell .tt-application[data-tt-reference-shell][data-tt-view="clock"] .tt-clock-stage.tt-command-center { padding: 24px 10px; gap: 20px; }
 }
 
 /* Attendance Log reference: flat, full-width, scoped to the signed Log only. */
 #app#app .tt-log-reference-header {
- display:flex;align-items:center;gap:20px;min-width:0;flex:0 0 auto;padding:12px 16px;background:var(--tt-shell-surface,#fff);color:var(--tt-shell-ink,#14123a);border-bottom:1px solid var(--tt-shell-line,#e7e4ef);
+ display:flex;align-items:center;gap:20px;min-width:0;flex:0 0 auto;padding:12px 16px;background:var(--tt-shell-surface,#fff);color:var(--tt-shell-ink,#09172e);border-bottom:1px solid var(--tt-shell-line,#e1e6ed);
 }
 #app#app .tt-log-reference-header h2 {
  flex:none;margin:0;font:600 17px/1.3 Montserrat,Inter,system-ui,sans-serif;white-space:nowrap;letter-spacing:-.01em;color:inherit;
 }
 #app#app .tt-log-reference-header .tt-log-controls {
- position:relative;display:flex;align-items:center;flex:1 1 320px;min-width:0;max-width:760px;gap:8px;height:40px;padding:0 6px 0 14px;background:var(--tt-shell-hover,#f3f1fa);border:0;border-radius:12px;box-shadow:none;
+ position:relative;display:flex;align-items:center;flex:1 1 320px;min-width:0;max-width:760px;gap:8px;height:40px;padding:0 6px 0 14px;background:var(--tt-shell-hover,#eef2f9);border:0;border-radius:12px;box-shadow:none;
 }
 #app#app .tt-log-reference-header .tt-log-search {position:relative;flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:10px;margin:0}
-#app#app .tt-log-reference-header .tt-log-search > svg {position:static;transform:none;width:18px;height:18px;flex:none;color:var(--tt-shell-muted,#4a4860)}
+#app#app .tt-log-reference-header .tt-log-search > svg {position:static;transform:none;width:18px;height:18px;flex:none;color:var(--tt-shell-muted,#4b5a78)}
 #app#app .tt-log-reference-header .tt-log-filter-label {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #app#app .tt-log-reference-header .tt-log-search input {width:100%;min-width:0;min-height:0;padding:0;border:0;background:transparent;color:inherit;box-shadow:none;font:400 14px Inter,system-ui,sans-serif}
 /* The global search enhancer owns the icon and clear control after attachment. */
 #app#app .tt-log-reference-header .tt-log-search:has(> .aps-search-field) > svg {display:none}
 #app#app .tt-log-reference-header .tt-log-search .aps-search-field {--aps-search-icon-start:0px;--aps-search-text-start:28px}
-#app#app .tt-log-reference-header .tt-log-search .aps-search-mark {color:var(--tt-shell-muted,#4a4860)}
+#app#app .tt-log-reference-header .tt-log-search .aps-search-mark {color:var(--tt-shell-muted,#4b5a78)}
 #app#app .tt-log-reference-header .tt-log-search .aps-search-source {padding-block:0}
-#app#app .tt-log-reference-header .tt-log-filter-trigger {display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;border:1px solid var(--tt-shell-line,#e3e0ee);border-radius:8px;background:var(--tt-shell-surface,#fff);color:inherit;font-size:13px;font-weight:500;cursor:pointer;list-style:none;white-space:nowrap}
+#app#app .tt-log-reference-header .tt-log-filter-trigger {display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;border:1px solid var(--tt-shell-line,#dce2ec);border-radius:8px;background:var(--tt-shell-surface,#fff);color:inherit;font-size:13px;font-weight:500;cursor:pointer;list-style:none;white-space:nowrap}
 #app#app .tt-log-reference-header .tt-log-filter-trigger::-webkit-details-marker {display:none}
 #app#app .tt-log-reference-header .tt-log-filter-trigger svg {width:16px;height:16px}
-#app#app .tt-log-reference-header .tt-log-filter-popover[open] .tt-log-filter-trigger {background:var(--tt-shell-selected,#e7e3fa);color:var(--tt-shell-accent,#3b2fa0)}
-#app#app .tt-log-reference-header .tt-log-filter-panel {position:absolute;z-index:50;top:calc(100% + 8px);left:0;right:0;min-width:min(300px,100%);padding:18px 20px;border:1px solid var(--tt-shell-line,#e3e0ee);border-radius:16px;background:var(--tt-shell-surface,#fff);box-shadow:0 10px 30px #14123a24}
+#app#app .tt-log-reference-header .tt-log-filter-popover[open] .tt-log-filter-trigger {background:var(--tt-shell-selected,#dbe7f9);color:var(--tt-shell-accent,#184081)}
+#app#app .tt-log-reference-header .tt-log-filter-panel {position:absolute;z-index:50;top:calc(100% + 8px);left:0;right:0;min-width:min(300px,100%);padding:18px 20px;border:1px solid var(--tt-shell-line,#dce2ec);border-radius:16px;background:var(--tt-shell-surface,#fff);box-shadow:0 10px 30px #09172e24}
 #app#app .tt-log-reference-header .tt-log-filter-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
-#app#app .tt-log-reference-header .tt-log-filter-field {display:flex;flex-direction:column;gap:6px;min-width:0;font:600 12px Inter,system-ui,sans-serif;color:var(--tt-shell-muted,#4a4860)}
-#app#app .tt-log-reference-header .tt-log-filter-field :is(select,input) {height:36px;min-height:36px;width:100%;padding:0 10px;border:1px solid var(--tt-shell-line,#e3e0ee);border-radius:8px;background:var(--tt-shell-surface,#fff);color:var(--tt-shell-ink,#14123a);font:400 13px Inter,system-ui,sans-serif}
+#app#app .tt-log-reference-header .tt-log-filter-field {display:flex;flex-direction:column;gap:6px;min-width:0;font:600 12px Inter,system-ui,sans-serif;color:var(--tt-shell-muted,#4b5a78)}
+#app#app .tt-log-reference-header .tt-log-filter-field :is(select,input) {height:36px;min-height:36px;width:100%;padding:0 10px;border:1px solid var(--tt-shell-line,#dce2ec);border-radius:8px;background:var(--tt-shell-surface,#fff);color:var(--tt-shell-ink,#09172e);font:400 13px Inter,system-ui,sans-serif}
 #app#app .tt-log-reference-header .tt-log-custom-range {display:grid;grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 #app#app .tt-log-reference-header .tt-log-custom-range[hidden] {display:none}
 #app#app .tt-log-reference-header .tt-log-filter-footer {display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 #app#app .tt-log-reference-header .tt-log-filter-footer button {height:32px;min-height:32px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:inherit;font-size:13px;font-weight:600}
-#app#app .tt-log-reference-header [data-action="tt-log-filter-apply"] {background:#4f3fb8;color:#fff}
+#app#app .tt-log-reference-header [data-action="tt-log-filter-apply"] {background:#0756d8;color:#fff}
 #app#app .shell.tt-sidebar-mounted > .main.aps-time-tracker-shell.tt-log-reference-open.tt-log-reference-open > .main-content {padding:0}
 #app#app .tt-native .tt-application[data-tt-view="log"].has-log-reference {gap:0}
-#app#app .tt-native .tt-log[data-tt-log-reference] {--tt-log-bg:var(--tt-shell-surface,#fff);--tt-log-ink:var(--tt-shell-ink,#14123a);--tt-log-muted:var(--tt-shell-muted,#4a4860);--tt-log-line:var(--tt-shell-line,#e7e4ef);--tt-log-accent:var(--tt-shell-accent,#3b2fa0);--tt-log-hover:var(--tt-shell-hover,#f6f4fd);--tt-log-selected:var(--tt-shell-selected,#dfd9f9);padding:0;gap:0;min-width:0;min-height:calc(100dvh - 56px);align-content:start;grid-auto-rows:max-content;background:var(--tt-log-bg);color:var(--tt-log-ink)}
+#app#app .tt-native .tt-log[data-tt-log-reference] {--tt-log-bg:var(--tt-shell-surface,#fff);--tt-log-ink:var(--tt-shell-ink,#09172e);--tt-log-muted:var(--tt-shell-muted,#4b5a78);--tt-log-line:var(--tt-shell-line,#e1e6ed);--tt-log-accent:var(--tt-shell-accent,#184081);--tt-log-hover:var(--tt-shell-hover,#f1f5fc);--tt-log-selected:var(--tt-shell-selected,#cedef7);padding:0;gap:0;min-width:0;min-height:calc(100dvh - 56px);align-content:start;grid-auto-rows:max-content;background:var(--tt-log-bg);color:var(--tt-log-ink)}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-flat-stats {display:flex;flex-wrap:nowrap;gap:0;padding:0 8px;overflow-x:auto;border-bottom:1px solid var(--tt-log-line)}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-view-tab {display:flex;align-items:center;gap:8px;height:46px;flex:none;padding:0 18px;border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;color:var(--tt-log-muted);box-shadow:none;font:600 13.5px Inter,system-ui,sans-serif}
-#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-view-tab.is-current {border-bottom-color:#4f3fb8;color:var(--tt-log-accent)}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-view-tab.is-current {border-bottom-color:#0756d8;color:var(--tt-log-accent)}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-view-tab span {min-inline-size:5ch;box-sizing:content-box;text-align:center;font-variant-numeric:tabular-nums;padding:1px 8px;border-radius:999px;background:var(--tt-log-selected);color:var(--tt-log-accent);font-size:11.5px;font-weight:600}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-records {margin:0;padding:0;border:0;background:transparent;box-shadow:none}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-reference-toolbar {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:4px 12px;border-bottom:1px solid var(--tt-log-line);flex-wrap:wrap}
@@ -300,7 +300,7 @@ html[data-aps-monday-theme="dark"] #app#app .shell .main.aps-time-tracker-shell 
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-add {display:flex;align-items:center;gap:6px;height:32px;min-height:32px;padding:0 12px;border:1px solid var(--tt-log-line);border-radius:8px;background:var(--tt-log-selected);color:var(--tt-log-accent);font:600 13px Inter,system-ui,sans-serif}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-add svg {width:15px;height:15px}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-checkbox {display:grid;place-items:center;flex:none;width:16px;height:16px;min-height:16px;padding:0;margin:0;border:1px solid #94929e;border-radius:3px;background:var(--tt-log-bg);color:#fff;font-size:13px;font-weight:700;line-height:1;box-shadow:none}
-#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-checkbox:is([aria-checked="true"],[aria-checked="mixed"]) {background:#4f3fb8;border-color:#4f3fb8}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-checkbox:is([aria-checked="true"],[aria-checked="mixed"]) {background:#0756d8;border-color:#0756d8}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-admin-toolbar-copy > .tt-log-checkbox {margin:0 14px 0 8px}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table-scroll {max-width:100%;overflow-x:auto;border:0;border-radius:0}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table {width:100%;min-width:1280px;table-layout:fixed;border-collapse:collapse}
@@ -341,7 +341,7 @@ html[data-aps-monday-theme="dark"] #app#app .shell .main.aps-time-tracker-shell 
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-secondary-analytics:not([open]) {display:none}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-secondary-analytics[open] {padding:16px}
 #app#app .tt-application[data-tt-view="log"].has-log-reference .tt-application-footer {display:none}
-#app#app :is(.tt-log-reference-header,.tt-log[data-tt-log-reference]) :is(button,input,select,summary):focus-visible {outline:2px solid var(--tt-shell-accent,#4f3fb8);outline-offset:2px}
+#app#app :is(.tt-log-reference-header,.tt-log[data-tt-log-reference]) :is(button,input,select,summary):focus-visible {outline:2px solid var(--tt-shell-accent,#0756d8);outline-offset:2px}
 @media(max-width:900px) {
  #app#app .tt-log-reference-header {flex-wrap:wrap;gap:8px}
  #app#app .tt-log-reference-header .tt-log-controls {flex-basis:100%;max-width:none}
@@ -367,7 +367,7 @@ html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-refer
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range-popover.is-set .tt-log-range-trigger {border-color:var(--tt-log-selected);background:var(--tt-log-selected);color:var(--tt-log-accent)}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range-popover[open] .tt-log-range-trigger {border-color:var(--tt-log-accent)}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range-trigger:focus-visible {outline:2px solid var(--tt-log-accent);outline-offset:2px}
-#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range-panel {position:absolute;z-index:50;top:calc(100% + 4px);left:12px;display:grid;gap:12px;width:min(320px,calc(100vw - 32px));box-sizing:border-box;padding:14px 16px 16px;border:1px solid var(--tt-log-line);border-radius:12px;background:var(--tt-log-bg);color:var(--tt-log-ink);box-shadow:0 12px 32px #14123a24}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range-panel {position:absolute;z-index:50;top:calc(100% + 4px);left:12px;display:grid;gap:12px;width:min(320px,calc(100vw - 32px));box-sizing:border-box;padding:14px 16px 16px;border:1px solid var(--tt-log-line);border-radius:12px;background:var(--tt-log-bg);color:var(--tt-log-ink);box-shadow:0 12px 32px #09172e24}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range-title {margin:0;font:700 11px Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--tt-log-muted)}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range-field {display:grid;gap:5px;min-width:0;font:600 12px Inter,system-ui,sans-serif;color:var(--tt-log-ink)}
@@ -842,58 +842,37 @@ html:is([data-aps-style-tt-log],#app.tt-log[data-tt-log-reference]) {scrollbar-g
  }
 }
 
-/* CP-TT-BANNER-01: every TimeTracker page opens with one full-width banner:
- * centered title + one-line description over static SVG art (waves + a page icon).
- * The art is two decorative img elements (frontend/assets/tt-banners/*.svg,
- * ~8 KB in total, cached); no stylesheet image references, script, animation or filters. */
+/* CP-TT-BRAND-02: every TimeTracker page opens with one quiet heading: the page icon,
+ * its title and one line of description. No card, no artwork behind the words. */
 #app .tt-application .tt-page-banner {
-  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 6px; width: 100%; min-height: 132px; margin: 8px 0 18px; padding: 24px clamp(96px, 16vw, 220px);
-  box-sizing: border-box; overflow: hidden; text-align: center;
-  border: 1.5px solid var(--tt-shell-line, #e7e4ef); border-radius: 28px;
-  background: var(--tt-shell-surface, #fff);
-  contain: layout paint;
-}
-#app .tt-application .tt-page-banner > img {
-  position: absolute; z-index: 0; display: block; max-width: none; pointer-events: none; user-select: none;
-}
-#app .tt-application .tt-page-banner > .tt-page-banner-waves {
-  left: 0; bottom: 4px; width: 100%; height: 78%; object-fit: fill;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 16px;
+  width: 100%; margin: 10px 0 18px; padding: 0 2px; box-sizing: border-box; text-align: left;
 }
 #app .tt-application .tt-page-banner > .tt-page-banner-icon {
-  right: 9%; top: 50%; width: 112px; height: auto; transform: translateY(-50%);
+  grid-row: 1 / span 2; display: block; width: 52px; height: 52px; pointer-events: none; user-select: none;
 }
-#app .tt-application .tt-page-banner > :not(img) { position: relative; z-index: 1; }
 #app .tt-application .tt-clock-banner > .tt-reference-welcome,
 #app .tt-application[data-tt-page-titled] .tt-page-banner > .tt-page-title {
-  display: block; width: fit-content; max-width: 100%; margin: 0; padding: 4px 18px; box-sizing: border-box;
+  grid-column: 2; display: block; max-width: 100%; margin: 0; padding: 0;
   border-radius: 0; background: transparent;
-  color: #2b2170; text-align: center; font-family: var(--aps-font-heading);
-  font-size: clamp(24px, 3vw, 34px); font-weight: 600; line-height: 1.22;
+  color: var(--tt-shell-title, #0b1a3a); text-align: left; font-family: var(--aps-font-heading);
+  font-size: clamp(22px, 2.4vw, 28px); font-weight: 600; line-height: 1.25;
   letter-spacing: -.02em; overflow-wrap: anywhere;
 }
+#app .tt-application .tt-page-banner > :is(.tt-page-title, .tt-reference-welcome):last-child { grid-row: 1 / span 2; }
 #app .tt-application .tt-page-banner > .tt-page-subtitle {
-  max-width: 62ch; margin: 0; padding: 2px 10px; border-radius: 8px;
-  background: color-mix(in srgb, var(--tt-shell-surface, #fff) 85%, transparent);
-  color: var(--tt-shell-muted, #4a4860); font-size: 14px; line-height: 1.45;
+  grid-column: 2; max-width: 62ch; margin: 1px 0 0; padding: 0; background: transparent;
+  color: var(--tt-shell-muted, #4b5a78); font-size: 14px; line-height: 1.45; text-align: left;
 }
-/* Clock: the live greeting sits inside the banner; the stage's own gap supplies spacing. */
+/* Clock: the live greeting sits inside the heading; the stage's own gap supplies spacing. */
 #app#app .shell .main.aps-time-tracker-shell .tt-application[data-tt-reference-shell] .tt-clock-banner { margin: 0; }
 #app#app .shell .main.aps-time-tracker-shell .tt-application[data-tt-reference-shell] .tt-clock-banner > .tt-reference-welcome {
-  width: fit-content; max-width: 100%; padding: 4px 18px; border-radius: 0; background: transparent;
+  width: auto; max-width: 100%; padding: 0; border-radius: 0; background: transparent; text-align: left;
 }
-html[data-aps-monday-theme="dark"] #app#app .shell .main.aps-time-tracker-shell .tt-application[data-tt-reference-shell] .tt-clock-banner > .tt-reference-welcome { background: transparent; }
-html[data-aps-monday-theme="dark"] #app .tt-application .tt-page-banner { border-color: #3a3f52; background-color: #1f2330; }
-html[data-aps-monday-theme="dark"] #app .tt-application :is(.tt-page-banner > .tt-page-title, .tt-clock-banner > .tt-reference-welcome) { background: transparent; color: #d7d0ff; }
-html[data-aps-monday-theme="dark"] #app .tt-application .tt-page-banner > .tt-page-subtitle { background: transparent; color: #bec8d9; }
 @media (max-width: 760px) {
-  #app .tt-application .tt-page-banner { min-height: 0; padding: 20px 84px 20px 20px; border-radius: 20px; }
-  #app .tt-application .tt-page-banner > .tt-page-banner-icon { right: 8px; width: 76px; }
-  #app .tt-application .tt-page-banner > .tt-page-banner-waves { height: 60%; }
-}
-@media (max-width: 480px) {
-  #app .tt-application .tt-page-banner { padding: 16px; }
-  #app .tt-application .tt-page-banner > .tt-page-banner-icon { display: none; }
+  #app .tt-application .tt-page-banner { column-gap: 12px; margin: 4px 0 14px; }
+  #app .tt-application .tt-page-banner > .tt-page-banner-icon { width: 44px; height: 44px; }
+  #app .tt-application .tt-page-banner > .tt-page-subtitle { font-size: 13px; line-height: 1.4; }
 }
 
 /* The banner replaces each view's own title + small description; their actions stay, right-aligned. */
@@ -930,22 +909,22 @@ html[data-aps-monday-theme="dark"] #app .tt-application .tt-page-banner > .tt-pa
 #app#app .tt-log-reference-header .tt-log-controls {flex:0 1 640px;max-width:640px;margin:0 auto;padding:0 16px;gap:0}
 #app#app .tt-log-reference-header .tt-log-search {gap:12px}
 #app#app .tt-log-reference-header .tt-log-search > svg {display:block;width:18px;height:18px;margin-left:2px}
-#app#app .tt-log-reference-header .tt-log-search input::placeholder {color:var(--tt-shell-muted,#4a4860);opacity:1}
+#app#app .tt-log-reference-header .tt-log-search input::placeholder {color:var(--tt-shell-muted,#4b5a78);opacity:1}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-flat-stats {align-items:center;overflow:visible;flex-wrap:wrap;padding:0 12px 0 8px}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-filter-slot {position:relative;margin-left:auto;padding:6px 0}
-#app#app .tt-log-filter-slot .tt-log-filter-trigger {display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;border:1px solid var(--tt-shell-line,#e3e0ee);border-radius:10px;background:var(--tt-shell-surface,#fff);color:var(--tt-shell-ink,#14123a);font-size:13px;font-weight:600;cursor:pointer;list-style:none;white-space:nowrap}
+#app#app .tt-log-filter-slot .tt-log-filter-trigger {display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;border:1px solid var(--tt-shell-line,#dce2ec);border-radius:10px;background:var(--tt-shell-surface,#fff);color:var(--tt-shell-ink,#09172e);font-size:13px;font-weight:600;cursor:pointer;list-style:none;white-space:nowrap}
 #app#app .tt-log-filter-slot .tt-log-filter-trigger::-webkit-details-marker {display:none}
 #app#app .tt-log-filter-slot .tt-log-filter-trigger svg {width:16px;height:16px}
-#app#app .tt-log-filter-slot .tt-log-filter-popover[open] .tt-log-filter-trigger {background:var(--tt-shell-selected,#e7e3fa);border-color:var(--tt-shell-selected,#e7e3fa);color:var(--tt-shell-accent,#3b2fa0)}
-#app#app .tt-log-filter-slot .tt-log-filter-panel {position:absolute;z-index:50;top:calc(100% + 4px);right:0;left:auto;width:min(460px,calc(100vw - 32px));padding:18px 20px;border:1px solid var(--tt-shell-line,#e3e0ee);border-radius:16px;background:var(--tt-shell-surface,#fff);box-shadow:0 10px 30px #14123a24}
+#app#app .tt-log-filter-slot .tt-log-filter-popover[open] .tt-log-filter-trigger {background:var(--tt-shell-selected,#dbe7f9);border-color:var(--tt-shell-selected,#dbe7f9);color:var(--tt-shell-accent,#184081)}
+#app#app .tt-log-filter-slot .tt-log-filter-panel {position:absolute;z-index:50;top:calc(100% + 4px);right:0;left:auto;width:min(460px,calc(100vw - 32px));padding:18px 20px;border:1px solid var(--tt-shell-line,#dce2ec);border-radius:16px;background:var(--tt-shell-surface,#fff);box-shadow:0 10px 30px #09172e24}
 #app#app .tt-log-filter-slot .tt-log-filter-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
-#app#app .tt-log-filter-slot .tt-log-filter-field {display:flex;flex-direction:column;gap:6px;min-width:0;font:600 12px Inter,system-ui,sans-serif;color:var(--tt-shell-muted,#4a4860)}
-#app#app .tt-log-filter-slot .tt-log-filter-field :is(select,input) {height:36px;min-height:36px;width:100%;padding:0 10px;border:1px solid var(--tt-shell-line,#e3e0ee);border-radius:8px;background:var(--tt-shell-surface,#fff);color:var(--tt-shell-ink,#14123a);font:400 13px Inter,system-ui,sans-serif}
+#app#app .tt-log-filter-slot .tt-log-filter-field {display:flex;flex-direction:column;gap:6px;min-width:0;font:600 12px Inter,system-ui,sans-serif;color:var(--tt-shell-muted,#4b5a78)}
+#app#app .tt-log-filter-slot .tt-log-filter-field :is(select,input) {height:36px;min-height:36px;width:100%;padding:0 10px;border:1px solid var(--tt-shell-line,#dce2ec);border-radius:8px;background:var(--tt-shell-surface,#fff);color:var(--tt-shell-ink,#09172e);font:400 13px Inter,system-ui,sans-serif}
 #app#app .tt-log-filter-slot .tt-log-custom-range {display:grid;grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 #app#app .tt-log-filter-slot .tt-log-custom-range[hidden] {display:none}
 #app#app .tt-log-filter-slot .tt-log-filter-footer {display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 #app#app .tt-log-filter-slot .tt-log-filter-footer button {height:32px;min-height:32px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:inherit;font-size:13px;font-weight:600}
-#app#app .tt-log-filter-slot [data-action="tt-log-filter-apply"] {background:#4f3fb8;color:#fff}
+#app#app .tt-log-filter-slot [data-action="tt-log-filter-apply"] {background:#0756d8;color:#fff}
 @media (max-width:640px){
  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-flat-stats {position:relative}
  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-filter-slot,
@@ -963,9 +942,9 @@ html[data-aps-monday-theme="dark"] #app .tt-application .tt-page-banner > .tt-pa
   display: block; box-sizing: border-box;
   width: fit-content; max-width: 100%;
   margin: 16px auto 10px; padding: 0 12px;
-  border: 1px solid var(--tt-shell-line, #e7e4ef); border-radius: 14px;
+  border: 1px solid var(--tt-shell-line, #e1e6ed); border-radius: 14px;
   background: var(--tt-shell-surface, #fff);
-  box-shadow: 0 2px 10px rgba(20, 18, 58, .06);
+  box-shadow: 0 2px 10px rgba(9, 23, 46, .06);
   overflow: hidden;
 }
 #app#app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application > .tt-navigation.fm1-tabs[hidden] { display: block !important; }
@@ -978,15 +957,15 @@ html[data-aps-monday-theme="dark"] #app .tt-application .tt-page-banner > .tt-pa
   flex: 0 0 auto; min-height: 52px; margin: 0; padding: 10px 14px;
   border: 0; border-bottom: 2px solid transparent; border-radius: 0;
   background: transparent; box-shadow: none;
-  color: var(--tt-shell-muted, #4a4860); font-size: 14px; font-weight: 500;
+  color: var(--tt-shell-muted, #4b5a78); font-size: 14px; font-weight: 500;
   white-space: nowrap; text-align: center;
 }
 #app#app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application > .tt-navigation.fm1-tabs .tt-nav-tab.fm1-tab:hover:not(:disabled) {
-  color: var(--tt-shell-accent, #4f3fb8); background: var(--tt-shell-hover, #f1effa);
+  color: var(--tt-shell-accent, #0756d8); background: var(--tt-shell-hover, #ecf1f9);
 }
 #app#app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application > .tt-navigation.fm1-tabs .tt-nav-tab.fm1-tab.is-current {
-  border-bottom-color: var(--tt-shell-accent, #4f3fb8);
-  color: var(--tt-shell-accent, #4f3fb8); font-weight: 600; background: transparent;
+  border-bottom-color: var(--tt-shell-accent, #0756d8);
+  color: var(--tt-shell-accent, #0756d8); font-weight: 600; background: transparent;
 }
 @media (max-width: 720px) {
   #app#app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application > .tt-navigation.fm1-tabs { width: 100%; margin-top: 10px; padding-inline: 6px; }
@@ -994,7 +973,7 @@ html[data-aps-monday-theme="dark"] #app .tt-application .tt-page-banner > .tt-pa
 }
 
 /* CP-TT-LATE-POLICY-01: late rule under each employee's department. */
-#app .tt-native .tt-employees-board .tt-employee-late-rule { display:block; margin-top:3px; color:var(--tt-shell-muted,#4a4860); font-size:11.5px; white-space:nowrap; }
+#app .tt-native .tt-employees-board .tt-employee-late-rule { display:block; margin-top:3px; color:var(--tt-shell-muted,#4b5a78); font-size:11.5px; white-space:nowrap; }
 #app .tt-native .tt-employees-board .tt-employee-late-rule.is-extended { color:#24508f; }
 #app .tt-native .tt-employees-board .tt-employee-late-rule.is-flexible { color:#0f7a5c; }
 html[data-aps-monday-theme="dark"] #app .tt-native .tt-employees-board .tt-employee-late-rule.is-extended { color:#9ec2ff; }
@@ -1008,7 +987,7 @@ html[data-aps-monday-theme="dark"] #app .tt-native .tt-employees-board .tt-emplo
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-col-overtime {width:calc(var(--tt-log-overtime) * 1%)}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-summary {grid-template-columns:minmax(0,9fr) minmax(0,15fr) minmax(0,10fr) minmax(0,10fr) minmax(0,7fr) minmax(0,9fr) minmax(0,12fr) minmax(0,12fr) minmax(0,7fr) minmax(0,6fr)}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-summary > :is(.tt-log-row-regular,.tt-log-row-overtime) {display:flex;flex-direction:column;gap:1px;font-variant-numeric:tabular-nums}
-#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-summary > :is(.tt-log-row-regular,.tt-log-row-overtime) > small {font-size:11px;line-height:1.25;color:var(--tt-log-muted,#4a4860);overflow-wrap:anywhere}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-summary > :is(.tt-log-row-regular,.tt-log-row-overtime) > small {font-size:11px;line-height:1.25;color:var(--tt-log-muted,#4b5a78);overflow-wrap:anywhere}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table.tt-log-width-adjusted {width:calc(40px + var(--tt-log-px-in) + var(--tt-log-px-person) + var(--tt-log-px-location) + var(--tt-log-px-department) + var(--tt-log-px-arrival) + var(--tt-log-px-out) + var(--tt-log-px-regular) + var(--tt-log-px-overtime) + var(--tt-log-px-duration) + var(--tt-log-px-status))}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-width-adjusted .tt-log-row-summary {grid-template-columns:minmax(0,var(--tt-log-px-in)) minmax(0,var(--tt-log-px-person)) minmax(0,var(--tt-log-px-location)) minmax(0,var(--tt-log-px-department)) minmax(0,var(--tt-log-px-arrival)) minmax(0,var(--tt-log-px-out)) minmax(0,var(--tt-log-px-regular)) minmax(0,var(--tt-log-px-overtime)) minmax(0,var(--tt-log-px-duration)) minmax(0,var(--tt-log-px-status))}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-width-adjusted .tt-log-col-arrival {width:var(--tt-log-px-arrival)}
@@ -1189,7 +1168,7 @@ html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-refer
 #app#app .tt-native .tt-log-details-dialog .tt-record-hours-grid > div {display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid var(--record-line,#e0e4ef);border-radius:8px}
 #app#app .tt-native .tt-log-details-dialog .tt-record-hours-grid strong {font-variant-numeric:tabular-nums}
 #app#app .tt-native .tt-log-details-dialog .tt-record-hours-grid .has-ot strong {color:#15803d}
-#app#app .tt-native .tt-log-details-dialog .tt-record-hours-grid .is-total {background:var(--record-accent-bg,#ebe8fb)}
+#app#app .tt-native .tt-log-details-dialog .tt-record-hours-grid .is-total {background:var(--record-accent-bg,#e2ebfa)}
 #app#app .tt-native .tt-log-details-dialog .tt-record-hours-grid .is-total small {color:var(--record-ink,#1a2036)}
 html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log-details-dialog .tt-record-hours-grid .has-ot strong {color:#4ade80}
 #app#app .tt-native .tt-log-details-dialog :is(.tt-record-ot-list,.tt-record-activity-list) {margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
@@ -1211,7 +1190,7 @@ html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log-details-dialog .t
 
 /* CP-TT-LOG-LEAVE-01: approved leave shown in the attendance Log.
    A leave row is read-only: no checkbox, no detail dialog, no clock times. */
-#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-leave-row > td {background:var(--tt-log-leave-bg,#f7f5ff)}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-leave-row > td {background:var(--tt-log-leave-bg,#f1f7ff)}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-leave-row:hover > td {background:var(--tt-log-hover)}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-leave-row .tt-log-row-summary {cursor:default}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-leave-row :is(.tt-log-row-arrival,.tt-log-row-out) {color:var(--tt-log-muted)}

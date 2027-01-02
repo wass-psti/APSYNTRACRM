@@ -1,7 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="APSYNTRA">
-  <!-- The one-line A: one stroke folded twice. Source of apsyntra-logo.webp. -->
-  <rect width="160" height="160" rx="38" fill="#0b1230"/>
-  <g transform="translate(13 13) scale(1.34)" fill="none" stroke-width="17" stroke-linecap="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="APSYNTRA" fill="none" stroke-linecap="round">
+  <!-- The one-line A: one stroke folded twice, with a white outline so it reads on any
+       background. Source of apsyntra-logo.webp and assets/app-icons/. -->
+  <path d="M69.4 57 18 83 50 17 82 83" stroke="#fff" stroke-width="29" stroke-linejoin="round"/>
+  <g stroke-width="17">
     <path d="M18 83 50 17" stroke="#7c4dff"/>
     <path d="M69.4 57 18 83" stroke="#1fddb0"/>
     <path d="M50 17 82 83" stroke="#1e8bff"/>

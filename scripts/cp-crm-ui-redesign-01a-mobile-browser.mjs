@@ -32,7 +32,7 @@ try {
     await page.route('**/*', route => {
       const { pathname } = new URL(route.request().url());
       if (pathname === '/') return route.fulfill({ contentType: 'text/html', body: html });
-      const assets = ['/frontend/mobile-home.js','/frontend/lucide-icons.js','/frontend/apsyntra-styles.bundle.css'];
+      const assets = ['/frontend/mobile-home.js','/frontend/lucide-icons.js','/frontend/favorites.js','/frontend/session-landing.js','/frontend/apsyntra-styles.bundle.css'];
       if (assets.includes(pathname)) return route.fulfill({ path: '.' + pathname });
       return route.abort();
     });
@@ -41,13 +41,12 @@ try {
     await page.setViewportSize({ width, height: 800 });
     const search = page.locator('[data-apsm-search]');
     const status = page.locator('.apsm-result-status');
-    const cards = page.locator('.apsm-carousel');
+    const cards = page.locator('.apsm-favorites');
     const star = page.locator('.apsm-list-star[data-apsm-favorite="#/planning"]');
     for (const theme of ['light', 'dark']) {
       await page.evaluate(value => { document.documentElement.dataset.apsMondayTheme = value; }, theme);
       await page.locator('[data-apsm-scope="all"]').click();
-      const columns = await cards.evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
-      assert.equal(columns, width >= 600 ? 3 : 2);
+      assert.ok(await cards.isVisible());
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await search.fill('order');
       assert.equal(await status.textContent(), '2 results');

@@ -35,9 +35,10 @@ const colorIndex = (color) => {
  * @param {string[]} options.forceOpen folder ids to open (they hold the current page)
  * @param {(route:string,item:object)=>string} options.renderApp existing app entry markup
  * @param {(id:string,item:object)=>string} options.renderBoard board link markup
+ * @param {(href:string,label:string)=>string} [options.renderStar] favorite button markup
  */
 export function renderContentSection({view, canEdit = false, canCreateBoard = false, openFolders = new Set(),
-  forceOpen = [], renderApp, renderBoard}) {
+  forceOpen = [], renderApp, renderBoard, renderStar = null}) {
   const open = new Set([...openFolders, ...forceOpen]);
   const node = (entry, parentId, depth) => {
     const key = keyOf(entry);
@@ -72,6 +73,7 @@ export function renderContentSection({view, canEdit = false, canCreateBoard = fa
     const markup = entry.kind === 'app' ? renderApp(entry.route, entry.item) : renderBoard(entry.id, entry.item);
     const label = entry.kind === 'app' ? entry.item?.label : entry.item?.name;
     return '<li class="aps-content-node aps-content-item"' + attrs + '>' + markup +
+      (renderStar ? renderStar(entry.kind === 'app' ? entry.route : '#/boards/' + entry.id, label || 'item') : '') +
       (canEdit ? '<button type="button" class="aps-content-more" data-content-action="menu" aria-haspopup="menu"' +
         ' aria-expanded="false" aria-label="Options for ' + esc(label || 'item') + '" title="Options">' +
         icon('ellipsis', 16) + '</button>' : '') +

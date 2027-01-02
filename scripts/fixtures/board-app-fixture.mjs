@@ -27,7 +27,7 @@ export async function openBoardApp(browser,{width=1440,height=820,theme='light',
   localStorage.setItem('apsyntra.monday-ui-theme',theme);
  },{actor,email,theme});
  const calls=[],errors=[];
- const api={id,actor,mate,boardId,workspaceId,board,groups,items,values,updates,members,stamp,task,calls,errors,get columns(){return columns;},set columns(next){columns=next;}};
+ const api={context,id,actor,mate,boardId,workspaceId,board,groups,items,values,updates,members,stamp,task,calls,errors,get columns(){return columns;},set columns(next){columns=next;}};
  await setup?.(api);
  await context.route('**/*',async route=>{
   const req=route.request(),u=new URL(req.url());

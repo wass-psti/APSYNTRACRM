@@ -1,6 +1,7 @@
 /** Board header metadata: presentation of the existing signed board snapshot. */
 import { publicBoardDescription } from '../foundation/public-copy.js';
 import { avatarImageMarkup } from '../../profile-avatar.js';
+import { favorites, FAVORITES_EVENT } from '../../favorites.js?v=cp-crm-favorites-01';
 import { verifiedBoardAvatarPath } from '../collaboration/people.js';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -16,14 +17,13 @@ const icons = {
  sliders:'<path d="M4 7h16M4 17h16M8 7v0M14 17v0M10 12h10M4 12h2"/><circle cx="8" cy="7" r="2"/><circle cx="14" cy="17" r="2"/><circle cx="8" cy="12" r="2"/>'
 };
 const icon = (key,size=18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[key]}</svg>`;
-const marked = new Set();
 let currentScope = '';
 const inlineEditors = new Map();
 let editorSerial = 0;
 function scopeKey(context,board){
  const user=context?.user_id, workspace=context?.workspace_id;
  const scope=uuid.test(user||'')&&uuid.test(workspace||'')&&workspace===board?.workspace_id?`${user}:${workspace}`:'';
- if(scope!==currentScope){marked.clear();inlineEditors.clear();currentScope=scope;}
+ if(scope!==currentScope){inlineEditors.clear();currentScope=scope;}
  return scope&&uuid.test(board?.id||'')?`${scope}:${board.id}`:'';
 }
 function personMarkup(person){
@@ -52,7 +52,7 @@ export function boardInfoMetadata(detail,people,context){
 }
 export function renderBoardTitleInfo(detail,{people,context,canEdit=false,onSave,canChangeType=false}={}){
  const board=detail?.board||{}, title=String(board.name||'Untitled board');
- const info=boardInfoMetadata(detail,people,context),key=scopeKey(context,board),favorite=marked.has(key);
+ const info=boardInfoMetadata(detail,people,context),key=scopeKey(context,board),favorite=Boolean(key)&&favorites.has('#/boards/'+board.id);
  const raw=typeof board.description==='string'?board.description.trim():'';
  const description=raw?publicBoardDescription(board):'';
  const descriptionText=description|| (canEdit?'Add a description':'No description');
@@ -118,6 +118,12 @@ export function installBoardTitleInfo(doc=globalThis.document){
   const top=below<height&&above>below?Math.max(12,r.top-height-8):Math.max(12,Math.min(r.bottom+8,win.innerHeight-height-12));
   panel.style.left=`${left}px`;panel.style.top=`${top}px`;
  };
+ doc.defaultView?.addEventListener(FAVORITES_EVENT,()=>{
+  const button=doc.querySelector('[data-mb-info-star]:not(:disabled)');if(!button)return;
+  const active=favorites.has('#/boards/'+button.dataset.mbInfoStar.split(':').pop()),label=active?'Remove from favorites':'Add to favorites';
+  button.setAttribute('aria-pressed',String(active));button.setAttribute('aria-label',label);
+  const tooltip=button.parentElement?.querySelector('.mb-info-star-tooltip');if(tooltip)tooltip.textContent=label;
+ });
  doc.addEventListener('toggle',event=>{
   if(event.target?.id==='mb-board-info'&&event.newState==='open'){updateInline(event.target);position();}
  },true);
@@ -125,9 +131,8 @@ export function installBoardTitleInfo(doc=globalThis.document){
   const button=event.target.closest?.('[data-mb-info-star]');
   if(button&&!button.disabled){
    const key=button.dataset.mbInfoStar;if(!key||!key.startsWith(currentScope+':'))return;
-   if(marked.has(key))marked.delete(key);else marked.add(key);
-   const active=marked.has(key),label=active?'Remove from favorites':'Add to favorites';button.setAttribute('aria-pressed',String(active));button.setAttribute('aria-label',label);
-   const tooltip=button.parentElement?.querySelector('.mb-info-star-tooltip');if(tooltip)tooltip.textContent=label;
+   // The same pin as the sidebar, the dashboard and the phone home page (CP-CRM-FAVORITES-01).
+   void favorites.toggle('#/boards/'+key.split(':').pop());
   }
   const typeToggle=event.target.closest?.('[data-mb-type-toggle]');
   const openToggle=doc.querySelector('[data-mb-type-toggle][aria-expanded="true"]');

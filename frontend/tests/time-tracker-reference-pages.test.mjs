@@ -52,7 +52,7 @@ test('custom report dates and exact owner filters use the same report filtering 
  assert.match(html,/id="tt-report-start"/);assert.match(html,/id="tt-report-end"/);
  assert.match(html,/value="cloud:actor" selected/);
  assert.match(html,/1 matching sessions/);
- assert.doesNotMatch(html,/<td>Another employee/);
+ assert.doesNotMatch(html,/<td[^>]*>Another employee/);
 });
 
 test('report reference has one filter toolbar, compact records and real classification breakdown',()=>{
@@ -69,7 +69,7 @@ test('report reference has one filter toolbar, compact records and real classifi
 test('report Regular + OT always equals Total, matching the Log split',async()=>{
  const {timeTrackerLogHours,timeTrackerLogOtDays}=await import('../time-tracker-log.js');
  const html=renderReferenceReports(s,now,'all',{});
- const rows=[...html.matchAll(/<tr><td><span class="ttr-avatar">[\s\S]*?<\/tr>/g)].map(m=>[...m[0].matchAll(/<td>(?:<strong>)?([0-9]{2}:[0-9]{2}:[0-9]{2})(?:<\/strong>)?<\/td>/g)].map(x=>x[1]));
+ const rows=[...html.matchAll(/<tr><td[^>]*><span class="ttr-avatar">[\s\S]*?<\/tr>/g)].map(m=>[...m[0].matchAll(/<td[^>]*>(?:<strong>)?([0-9]{2}:[0-9]{2}:[0-9]{2})(?:<\/strong>)?<\/td>/g)].map(x=>x[1]));
  const secs=t=>t.split(':').reduce((n,x)=>n*60+Number(x),0);
  assert.ok(rows.length>0);
  for(const [regular,ot,total] of rows)assert.equal(secs(regular)+secs(ot),secs(total));

@@ -3,8 +3,10 @@
  * Presentation only: the authenticated host remains the source of routes,
  * workspace-scoped boards, permissions, session state, and application content.
  * No sample users, synthetic activity, API calls, or navigation remapping.
+ * Pins and visits come from favorites.js, which owns their storage.
  */
 import {LUCIDE_ICON_NAMES,lucideMarkup} from './lucide-icons.js?v=cp-crm-icon-01d-20261204';
+import {favorites,favoriteRef,FAVORITES_EVENT} from './favorites.js?v=cp-crm-favorites-01';
 
 const root = document.getElementById('app');
 const HOME = '#/overview';
@@ -26,14 +28,16 @@ const escapeHtml = text => String(text ?? '').replace(/[&<>"']/g, char =>
 function workspaceSwitchButton(workspace, placement) {
   const label = 'Switch workspace';
   const title = label + ' — ' + workspace;
-  const variant = placement === 'header' ? 'apsm-workspace-switch-header' :
-    'apsm-workspace-switch-home';
-  return '<button type="button" class="apsm-workspace-switch ' + variant +
+  const home = placement === 'home';
+  return '<button type="button" class="apsm-workspace-switch ' +
+    (home ? 'apsm-workspace-switch-home' : 'apsm-workspace-switch-header') +
     '" data-action="ws01-open" aria-haspopup="dialog" aria-label="' +
     label + '. Current workspace: ' + escapeHtml(workspace) + '" title="' +
     escapeHtml(title) + '">' +
-    '<span class="apsm-workspace-switch-icon">' + svg('briefcase', 16) + '</span>' +
-    '<span class="apsm-workspace-switch-label">Switch</span></button>';
+    '<span class="apsm-workspace-switch-icon">' + (home ? svg('grid', 24) : svg('briefcase', 16)) + '</span>' +
+    (home ? '<span class="apsm-workspace-switch-label"><strong>Workspaces</strong><small>' + escapeHtml(workspace) + '</small></span>' +
+      '<span class="apsm-round" aria-hidden="true">' + svg('open', 20) + '</span>' :
+      '<span class="apsm-workspace-switch-label">Switch</span>') + '</button>';
 }
 // The desktop topbar is intentionally hidden on mobile. Reuse the same
 // signed notification surface rather than creating a second inbox or poll.
@@ -60,10 +64,7 @@ const homeSection = () => isHome() &&
 const mobileViewport = window.matchMedia('(max-width: 810px)');
 const mobile = () => mobileViewport.matches;
 
-// This state is deliberately session-local and revalidated against currently
-// rendered signed links after every workspace/account navigation.
-let favorites = null;
-let visited = [];
+// Pins and visits are shown only for links the signed navigation renders now.
 let lastShell = null;
 let lastContext = '';
 let searchText = '';
@@ -75,7 +76,17 @@ let clockShell = null;
 let clockTimer = null;
 function stopHomeClock(){if(clockTimer!==null)clearInterval(clockTimer);clockTimer=null;}
 function updateHomeElapsed(){const el=root.querySelector('.apsm-clock-elapsed');if(!el||!clockSnapshot?.clockIn)return;const secs=Math.max(0,Math.floor((Date.now()-Date.parse(clockSnapshot.clockIn))/1000));if(!Number.isFinite(secs))return;el.textContent=[Math.floor(secs/3600),Math.floor(secs/60)%60,secs%60].map(n=>String(n).padStart(2,'0')).join(':');}
-function clockCard(items){const tt=items.apps.find(item=>/time.?tracker/i.test(item.label));if(!tt||!isHome()||homeSection()==='favorites')return '';const s=clockSnapshot;const active=s?.status==='active';const label=active?'Active':s?.status==='idle'?'Not clocked in':s?.status==='ojt'?'Shared login':s?.status==='pending'?'Needs verification':s?.status==='unavailable'?'Unavailable':'Checking…';const action=s?.status==='pending'?'Verify session':s?.status==='ojt'?'Select intern':s?.writeReady?(active?'End session':'Clock in'):'Open TimeTracker';return '<section class="apsm-clock-card" data-status="'+escapeHtml(s?.status||'loading')+'" aria-label="TimeTracker quick access"><div><span>TimeTracker</span><span class="apsm-clock-badge">'+label+'</span></div><strong>'+(active?'Clocked in · <span class="apsm-clock-elapsed">—</span>':s?.status==='idle'?'Ready for your shift':s?.status==='ojt'?'Choose your name':s?.status==='pending'?'Check the signed attendance record':'Attendance status')+'</strong><a href="'+escapeHtml(tt.href)+'">'+svg('clock',18)+' '+action+'</a></section>';}
+function clockCard(items){
+  const tt=items.apps.find(item=>/time.?tracker/i.test(item.label));
+  if(!tt||!isHome()||homeSection()==='favorites')return '';
+  const s=clockSnapshot,active=s?.status==='active';
+  const label=active?'Active':s?.status==='idle'?'Not clocked in':s?.status==='ojt'?'Shared login':s?.status==='pending'?'Needs verification':s?.status==='unavailable'?'Unavailable':'Checking…';
+  const action=s?.status==='pending'?'Verify session':s?.status==='ojt'?'Select intern':s?.writeReady?(active?'End session':'Clock in'):'Open TimeTracker';
+  return '<section class="apsm-clock-card" data-status="'+escapeHtml(s?.status||'loading')+'" aria-label="TimeTracker quick access">'+
+    '<div><span>TimeTracker</span><span class="apsm-clock-badge">'+label+'</span></div>'+
+    '<strong>'+(active?'Clocked in · <span class="apsm-clock-elapsed">—</span>':s?.status==='idle'?'Ready for your shift':s?.status==='ojt'?'Choose your name':s?.status==='pending'?'Check the signed attendance record':'Attendance status')+'</strong>'+
+    '<a href="'+escapeHtml(tt.href)+'">'+svg('clock',18)+' '+action+'</a></section>';
+}
 
 function catalog(shell) {
   const apps = [], boards = [], seen = new Set();
@@ -102,39 +113,70 @@ function catalog(shell) {
 }
 
 const itemIcon=(item,size)=>svg(item.icon || 'board',size);
-function itemCard(item) {
+const LOGO = '<img class="apsm-mark" src="./frontend/apsyntra-logo.webp" alt="" width="20" height="20" decoding="async">';
+/** Decorative: a small board for boards, the app's own symbol for apps. */
+function preview(item, wide) {
+  if (item.type !== 'Board') return '<span class="apsm-preview is-app" aria-hidden="true">' + itemIcon(item, wide ? 44 : 24) + '</span>';
+  const row = '<i></i><i></i><i></i>';
+  return '<span class="apsm-preview is-board" aria-hidden="true">' + row + row + row + '</span>';
+}
+function starButton(item, className, size) {
   const fav = favorites.has(item.href);
-  return '<article class="apsm-card" data-apsm-filter-name="' +
-    escapeHtml(item.label.toLowerCase()) + '">' +
-    '<a class="apsm-card-open" href="' + escapeHtml(item.href) + '" aria-label="Open ' +
-    escapeHtml(item.label) + '">' +
-    '<span class="apsm-card-icon">' + itemIcon(item,26) + '</span>' +
-    '<span class="apsm-card-meta">' + escapeHtml(item.type) + '</span>' +
-    '<strong>' + escapeHtml(item.label) + '</strong>' +
-    '</a>' +
-    '<button class="apsm-star" type="button" data-apsm-favorite="' + escapeHtml(item.href) +
+  return '<button class="' + className + '" type="button" data-apsm-favorite="' + escapeHtml(item.href) +
     '" aria-label="' + (fav ? 'Remove ' : 'Add ') + escapeHtml(item.label) +
     (fav ? ' from favorites' : ' to favorites') + '" aria-pressed="' + fav +
-    '" title="' + (fav ? 'Remove from favorites' : 'Add to favorites') + '">' +
-    svg('star', 20) + '</button></article>';
+    '" title="' + (fav ? 'Remove from favorites' : 'Add to favorites') + '">' + svg('star', size) + '</button>';
+}
+function itemCard(item, workspace) {
+  return '<article class="apsm-card" data-apsm-filter-name="' + escapeHtml(item.label.toLowerCase()) + '">' +
+    '<a class="apsm-card-open" href="' + escapeHtml(item.href) + '" aria-label="Open ' + escapeHtml(item.label) + '">' +
+    '<span class="apsm-card-art">' + LOGO + preview(item, true) + '</span>' +
+    '<span class="apsm-card-copy"><strong>' + escapeHtml(item.label) + '</strong>' +
+    '<span class="apsm-card-meta">' + escapeHtml(item.type === 'Board' ? workspace : item.type) + '</span></span>' +
+    '</a>' + starButton(item, 'apsm-star', 24) + '</article>';
 }
 function itemRow(item) {
-  const fav = favorites.has(item.href);
-  return '<div class="apsm-list-row" data-apsm-filter-name="' +
-    escapeHtml(item.label.toLowerCase()) + '">' +
+  return '<div class="apsm-list-row" data-apsm-filter-name="' + escapeHtml(item.label.toLowerCase()) + '">' +
     '<a class="apsm-list-link" href="' + escapeHtml(item.href) + '">' +
     '<span class="apsm-list-icon">' + itemIcon(item,20) + '</span>' +
-    '<strong>' + escapeHtml(item.label) + '</strong></a>' +
-    '<button class="apsm-list-star" type="button" data-apsm-favorite="' + escapeHtml(item.href) +
-    '" aria-label="' + (fav ? 'Remove ' : 'Add ') + escapeHtml(item.label) +
-    (fav ? ' from favorites' : ' to favorites') + '" aria-pressed="' + fav + '">' +
-    svg('star', 18) + '</button></div>';
+    '<strong>' + escapeHtml(item.label) + '</strong></a>' + starButton(item, 'apsm-list-star', 20) + '</div>';
+}
+function openedText(at, now = Date.now()) {
+  const minutes = Math.max(0, Math.round((now - at) / 60000));
+  if (minutes < 2) return 'Opened just now';
+  if (minutes < 60) return 'Opened ' + minutes + ' min ago';
+  if (new Date(at).toDateString() === new Date(now).toDateString()) return 'Opened ' + Math.round(minutes / 60) + 'h ago';
+  return 'Opened ' + new Date(at).toLocaleDateString('en-US', {month: 'short', day: 'numeric'});
 }
 function recentRow(item) {
-  return '<a class="apsm-recent-row" href="' + escapeHtml(item.href) + '">' +
-    '<span class="apsm-recent-icon">' + itemIcon(item,22) + '</span>' +
-    '<span><strong>' + escapeHtml(item.label) + '</strong></span>' +
-    '<span class="apsm-recent-arrow">' + svg('open', 19) + '</span></a>';
+  return '<div class="apsm-recent-row"><a href="' + escapeHtml(item.href) + '">' +
+    '<span class="apsm-recent-icon">' + LOGO + preview(item, false) + '</span>' +
+    '<span class="apsm-recent-copy"><strong>' + escapeHtml(item.label) + '</strong>' +
+    '<small>' + escapeHtml(item.type) + '</small><small>' + openedText(item.at) + '</small></span></a>' +
+    starButton(item, 'apsm-list-star', 22) + '</div>';
+}
+/** Rows in swipeable pages of three. */
+function recentPages(list) {
+  const pages = [];
+  for (let i = 0; i < list.length; i += 3) pages.push(list.slice(i, i + 3));
+  return '<div class="apsm-recent-list" data-apsm-track="recent" tabindex="-1">' + pages.map(rows =>
+    '<div class="apsm-recent-page">' + rows.map(recentRow).join('') + '</div>').join('') + '</div>' + dots(pages.length);
+}
+const dots = count => count > 1 ? '<div class="apsm-dots" aria-hidden="true">' +
+  Array.from({length: count}, (_, i) => '<i' + (i ? '' : ' class="is-current"') + '></i>').join('') + '</div>' : '';
+function syncDots(track) {
+  const marks = track.parentElement.querySelectorAll(':scope > .apsm-dots > i');
+  if (!marks.length) return;
+  const middle = track.scrollLeft + track.clientWidth / 2;
+  let current = 0, best = Infinity;
+  [...track.children].forEach((child, i) => {
+    const gap = Math.abs(child.offsetLeft - track.offsetLeft + child.offsetWidth / 2 - middle);
+    if (gap < best) { best = gap; current = i; }
+  });
+  marks.forEach((mark, i) => mark.classList.toggle('is-current', i === current));
+}
+function greeting(hour = new Date().getHours()) {
+  return hour < 5 ? 'Good evening,' : hour < 12 ? 'Good morning,' : hour < 18 ? 'Good afternoon,' : 'Good evening,';
 }
 /** The bottom bar's current entry: its own page, or the page that lists what is open. */
 function currentNavigation() {
@@ -145,7 +187,7 @@ function currentNavigation() {
 function bottomNavigation(className = '') {
   const active = currentNavigation();
   const current = key => active === key ? ' class="selected" aria-current="page"' : '';
-  return '<nav class="apsm-bottom-nav' + className + '" aria-label="Mobile navigation">' +
+  return '<nav class="apsm-bottom-nav' + className + '" aria-label="Mobile navigation" data-aps-dark-skip>' +
     '<a href="#/overview"' + current('home') + ' aria-label="Home">' + svg('home') + '<span>Home</span></a>' +
     '<a href="#/boards"' + current('boards') + ' aria-label="My Boards">' + svg('board') + '<span>My Boards</span></a>' +
     '<button type="button" data-apsm-open-search aria-label="Search APSYNTRA CRM" aria-haspopup="dialog">' + svg('search') + '<span>Search</span></button>' +
@@ -206,9 +248,14 @@ function renderHome(shell, items) {
   if (!home) return;
   const workspace = shell.querySelector('.aps-sidebar .workspace-name')?.textContent?.trim() || 'Your workspace';
   const monogram = shell.querySelector('.top-avatar [data-avatar-initials]')?.textContent?.trim() || 'A';
-  const signature = JSON.stringify([workspace, monogram, homeSection(),
-    items.all.map(item => [item.href,item.label,item.type,item.icon]), [...favorites],
-    visited.map(item => item.href)]);
+  const person = favorites.person()?.name || 'Your workspace';
+  const byRef = new Map(items.all.map(item => [favoriteRef(item.href), item]));
+  const favoritesList = favorites.list().map(ref => byRef.get(ref)).filter(Boolean);
+  const recentList = favorites.recent().map(row => byRef.has(row.ref) ? {...byRef.get(row.ref), at: row.at} : null).filter(Boolean);
+  const favoritesOnly = homeSection() === 'favorites';
+  const signature = JSON.stringify([workspace, monogram, person, greeting(), favoritesOnly,
+    items.all.map(item => [item.href,item.label,item.type,item.icon]),
+    favoritesList.map(item => item.href), recentList.map(item => [item.href, openedText(item.at)])]);
   const previous = renderedCatalogs.get(home);
   renderedCatalogs.set(home, {signature, clockSnapshot});
   if (previous?.signature === signature) {
@@ -230,18 +277,30 @@ function renderHome(shell, items) {
   const wasCard = focused?.classList.contains('apsm-star');
   const wasSearching = focused?.matches('[data-apsm-search]');
   const selection = wasSearching ? [focused.selectionStart, focused.selectionEnd] : null;
-  const favoritesList = items.all.filter(item => favorites.has(item.href));
-  const recentList = visited.map(entry => items.all.find(item => item.href === entry.href)).filter(Boolean);
+  const scrolled = [...home.querySelectorAll('[data-apsm-track]')].map(track => [track.dataset.apsmTrack, track.scrollLeft]);
+  home.classList.toggle('is-favorites', favoritesOnly);
+  // The avatar stays the same element: its photo does not flash, and closing
+  // account settings returns focus to it even after the name was changed there.
+  const avatar = home.querySelector('.apsm-avatar');
   home.innerHTML =
     '<div class="apsm-hero">' +
-      '<div class="apsm-identity"><span class="apsm-avatar" aria-hidden="true">' +
-      escapeHtml(monogram) + '</span><div><span class="apsm-eyebrow">APSYNTRA CRM</span>' +
-      '<h1>' + (homeSection() === 'favorites' ? 'My favorites' : 'Your workspace') +
-      '</h1><p>' + escapeHtml(workspace) + '</p></div></div>' +
-      workspaceSwitchButton(workspace, 'home') + mobileFeedButton() + mobileNotificationButton() +
-      '<a href="#/settings" class="apsm-settings" aria-label="Open account settings" aria-haspopup="dialog" data-action="profile-settings-open">' +
-      svg('settings') + '</a></div>' +
+      '<a href="#/settings" class="apsm-avatar apsm-settings" aria-label="Open account settings" aria-haspopup="dialog" data-action="profile-settings-open">' +
+      '<span data-avatar-initials aria-hidden="true">' + escapeHtml(monogram) + '</span><img data-avatar-current alt="" hidden />' + LOGO + '</a>' +
+      '<div class="apsm-identity"><span class="apsm-eyebrow">' + (favoritesOnly ? 'Pinned by you' : greeting()) + '</span>' +
+      '<h1>' + (favoritesOnly ? 'My favorites' : escapeHtml(person)) + '</h1><p>' + escapeHtml(workspace) + '</p></div>' +
+      mobileFeedButton() + mobileNotificationButton() + '</div>' +
+    '<section class="apsm-section apsm-favorites" id="apsm-favorites" data-apsm-collection="favorites">' +
+      '<div class="apsm-heading"><h2>My favorites</h2>' +
+      '<span class="apsm-count">' + favoritesList.length + '</span>' +
+      (favoritesOnly || !favoritesList.length ? '' : '<a class="apsm-round" href="#/overview?section=favorites" aria-label="See all favorites">' + svg('open', 20) + '</a>') + '</div>' +
+      (favoritesList.length ? '<div class="apsm-carousel" data-apsm-track="favorites" tabindex="-1">' +
+        favoritesList.map(item => itemCard(item, workspace)).join('') + '</div>' + (favoritesOnly ? '' : dots(favoritesList.length)) :
+        '<p class="apsm-empty">' + svg('star', 22) + '<span>Tap the star on any app or board to pin it here.</span></p>') +
+    '</section>' +
     clockCard(items) +
+    (recentList.length ? '<section class="apsm-section apsm-recents" data-apsm-collection="recent">' +
+      '<div class="apsm-heading"><h2>Recently visited</h2></div>' + recentPages(recentList) + '</section>' : '') +
+    (favoritesOnly ? '' : workspaceSwitchButton(workspace, 'home')) +
     '<div class="apsm-search" role="search">' + svg('search', 20) +
       '<input type="text" id="apsm-home-search" name="apsm-home-search" inputmode="search" autocomplete="off" data-apsm-search' +
       ' aria-label="Search applications and boards" placeholder="Search apps and boards…" value="' +
@@ -250,17 +309,8 @@ function renderHome(shell, items) {
       svg('x',18) + '</button></div>' +
     catalogScopeButtons() +
     '<p class="apsm-result-status" role="status" aria-atomic="true"></p>' +
-    '<section class="apsm-section apsm-favorites" id="apsm-favorites" data-apsm-collection="favorites">' +
-      '<div class="apsm-heading"><h2>My favorites</h2>' +
-      '<span class="apsm-count">' + favoritesList.length + '</span></div>' +
-      (favoritesList.length ? '<div class="apsm-carousel">' + favoritesList.map(itemCard).join('') + '</div>' :
-        '<p class="apsm-empty">Select a star on any application or board to add it here.</p>') +
-    '</section>' +
-    (recentList.length ? '<section class="apsm-section apsm-recents" data-apsm-collection="recent">' +
-      '<div class="apsm-heading"><h2>Recently visited</h2></div>' +
-      '<div class="apsm-recent-list">' + recentList.map(recentRow).join('') + '</div></section>' : '') +
     '<section class="apsm-section apsm-applications" data-apsm-collection="apps">' +
-      '<div class="apsm-heading"><h2>Application</h2>' +
+      '<div class="apsm-heading"><h2>Applications</h2>' +
       '<span class="apsm-count">' + items.apps.length + '</span></div>' +
       (items.apps.length ? '<div class="apsm-list">' + items.apps.map(itemRow).join('') + '</div>' :
         '<p class="apsm-empty">No applications available in this workspace.</p>') + '</section>' +
@@ -271,6 +321,14 @@ function renderHome(shell, items) {
         '<p class="apsm-empty">No workspace boards in the current catalog.</p>') + '</section>' +
     '<p class="apsm-no-results" data-apsm-no-results hidden>No matching apps or boards.</p>' +
     bottomNavigation();
+  if (avatar) {
+    home.querySelector('.apsm-avatar').replaceWith(avatar);
+    avatar.querySelector('[data-avatar-initials]').textContent = monogram;
+  }
+  for (const [name, left] of scrolled) {
+    const track = home.querySelector('[data-apsm-track="' + name + '"]');
+    if (track) { track.scrollLeft = left; syncDots(track); }
+  }
   synchronizeNotificationSurface();
   applyFilter(home);
   startHomeClock(home);
@@ -332,16 +390,14 @@ function titleFor(route, items, shell) {
 }
 function synchronize() {
   const shell = root?.querySelector(':scope > .shell');
-  if (!shell) { lastShell = null; lastContext = ''; favorites = null; visited = []; clockSnapshot=null;stopHomeClock();return; }
+  if (!shell) { lastShell = null; lastContext = ''; clockSnapshot=null;stopHomeClock();return; }
   const workspace = shell.querySelector('.aps-sidebar .workspace-name')?.textContent?.trim() || '';
   // A replaced authenticated shell indicates a different account or workspace.
-  // Never carry a board history into another signed context.
+  // favorites.js keeps pins and visits per account and workspace.
   if (shell !== lastShell || workspace !== lastContext) {
     if(clockShell!==shell)clockSnapshot=null;
     lastShell = shell;
     lastContext = workspace;
-    favorites = null;
-    visited = [];
     searchText = '';
     catalogScope = 'all';
   }
@@ -375,10 +431,11 @@ function synchronize() {
     home = document.createElement('main');
     home.className = 'apsm-home';
     home.setAttribute('aria-label', 'Mobile workspace home');
+    // Both themes are drawn in mobile-home.css.
+    home.dataset.apsDarkSkip = '';
     shell.append(home);
   }
   const items = catalog(shell);
-  if (favorites === null) favorites = new Set(items.apps.slice(0, 3).map(item => item.href));
   const workspaceButton = header.querySelector('[data-action="ws01-open"]');
   if (workspaceButton) {
     const label = 'Switch workspace. Current workspace: ' + (workspace || 'Your workspace');
@@ -405,6 +462,10 @@ if (root) {
   });
   observer.observe(root, {childList: true, subtree: true});
   window.addEventListener('hashchange', scheduleSync);
+  window.addEventListener(FAVORITES_EVENT, scheduleSync);
+  root.addEventListener('scroll', event => {
+    if (event.target.matches?.('[data-apsm-track]')) syncDots(event.target);
+  }, {capture: true, passive: true});
   document.addEventListener('focusin', synchronizeTyping);
   for (const type of ['pointerdown', 'pointerup', 'pointercancel']) document.addEventListener(type, trackPress, {capture: true, passive: true});
   // Moving from one field to the next must not flash the bar in between.
@@ -437,8 +498,7 @@ if (root) {
       const href = favoriteButton.getAttribute('data-apsm-favorite');
       const shell = root.querySelector(':scope > .shell');
       if (!shell || !catalog(shell).all.some(item => item.href === href)) return;
-      if (favorites.has(href)) favorites.delete(href); else favorites.add(href);
-      scheduleSync();
+      void favorites.toggle(href);
       return;
     }
 
@@ -466,15 +526,6 @@ if (root) {
       return;
     }
 
-    const anchor = event.target.closest?.('a[href^="#/"]');
-    if (!anchor || !mobile()) return;
-    const href = anchor.getAttribute('href');
-    const shell = root.querySelector(':scope > .shell');
-    if (!shell || href === HOME || href.startsWith('#/overview?section=')) return;
-    const items = catalog(shell).all;
-    const matched = items.find(item => item.href === href);
-    if (!matched) return;
-    visited = [{href, when: Date.now()}, ...visited.filter(item => item.href !== href)].slice(0, 8);
   });
   scheduleSync();
 }

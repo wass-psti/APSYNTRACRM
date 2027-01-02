@@ -105,7 +105,7 @@ test('overview board summary clarifies limited preview, formats signed counts an
   'signedCrmRoleLabel','signedCrmIdentityLabel','workspaceRelationLabel','TRADELINK_BOARD_ID','isStandaloneApplicationBoard',
   'boardIcon',
   // CP-SHELL-02: the dashboard also renders permission-filtered applications.
-  'const dashboardApplications=()=>[];const sidebarIcon=()=>"";const oiIcon=()=>"";'+view+'\nreturn overview();');
+  'const favorites={has:()=>false,list:()=>[]},favoriteRef=href=>href,navigationApplications=()=>[],contentBoards=()=>[];const dashboardApplications=()=>[];const sidebarIcon=()=>"";const oiIcon=()=>"";'+view+'\nreturn overview();');
  const boards=Array.from({length:175},(_,i)=>({id:String(i),name:'Board '+i,item_count:i===0?6212:0}));
  const state={boards,roleVerified:false,context:{profile:{platform_role:'employee'}}};
  const html=render(state,()=> 'Example User',String,()=>'',b=>'<article data-id="'+b.id+'"></article>',
@@ -169,7 +169,7 @@ test('Workspace essentials is hidden for all role states while signed bootstrap 
   'signedCrmRoleLabel','signedCrmIdentityLabel','workspaceRelationLabel','TRADELINK_BOARD_ID','isStandaloneApplicationBoard',
   'boardIcon',
   // CP-SHELL-02: the dashboard also renders permission-filtered applications.
-  'const dashboardApplications=()=>[];const sidebarIcon=()=>"";const oiIcon=()=>"";'+view+'\nreturn overview();');
+  'const favorites={has:()=>false,list:()=>[]},favoriteRef=href=>href,navigationApplications=()=>[],contentBoards=()=>[];const dashboardApplications=()=>[];const sidebarIcon=()=>"";const oiIcon=()=>"";'+view+'\nreturn overview();');
  const makeState=roleVerified=>({
   roleVerified,boards:[],context:{profile:{platform_role:'admin_general_manager'}}
  });
@@ -191,7 +191,7 @@ test('dashboard leads with search and the permitted applications, and indexes ev
  const render=new Function('state','name','e','overviewIcon','boardCard','empty',
   'signedCrmRoleLabel','signedCrmIdentityLabel','workspaceRelationLabel','TRADELINK_BOARD_ID','isStandaloneApplicationBoard',
   'boardIcon','dashboardApplications','sidebarIcon','oiIcon',
-  view+'\nreturn overview();');
+  'const favorites={has:()=>false,list:()=>[]},favoriteRef=href=>href,navigationApplications=()=>[],contentBoards=()=>[];'+view+'\nreturn overview();');
  const esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
  const boards=Array.from({length:12},(_,i)=>({id:'b'+i,name:i===3?'<Fuel> requests':'Board '+i,item_count:i}));
  const apps=[{href:'#/time-tracker',label:'TimeTracker',icon:'clock'},{href:'#/order-intake',label:'Order Intake',icon:'x'}];

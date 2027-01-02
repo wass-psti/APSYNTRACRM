@@ -16,7 +16,7 @@
     { "src": "./assets/app-icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "My Boards", "url": "../#/boards", "icons": [{ "src": "./assets/app-icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
-    { "name": "TimeTracker", "url": "../#/time-tracker", "icons": [{ "src": "./assets/app-icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+    { "name": "My Boards", "url": "../?open=shortcut#/boards", "icons": [{ "src": "./assets/app-icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "TimeTracker", "url": "../?open=shortcut#/time-tracker", "icons": [{ "src": "./assets/app-icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }

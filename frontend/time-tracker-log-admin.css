@@ -580,7 +580,7 @@
 }
 #app .aps-board-shell .tt-native .tt-log-details-dialog{
  --record-surface:#fff;--record-body:#f5f6fa;--record-ink:#1a2036;--record-muted:#5b6478;
- --record-line:#e0e4ef;--record-accent:#4a3cc4;--record-accent-bg:#ebe8fb;
+ --record-line:#e0e4ef;--record-accent:#0756d8;--record-accent-bg:#e2ebfa;
  --record-green:#11663a;--record-green-bg:#e6f6ec;--record-amber:#8a4b00;--record-amber-bg:#fff1d6;
  --record-neutral:#3b4258;--record-neutral-bg:#eef0f6;
  display:flex;flex-direction:column;width:min(880px,100%);max-height:calc(100dvh - 48px);
@@ -590,7 +590,7 @@
 }
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-details-dialog{
  --record-surface:#20232f;--record-body:#191b23;--record-ink:#f1f2f5;--record-muted:#b9beca;
- --record-line:#414550;--record-accent:#c0b7ff;--record-accent-bg:#39305f;
+ --record-line:#414550;--record-accent:#9bc1ff;--record-accent-bg:#243756;
  --record-green:#a5ebc3;--record-green-bg:#204a38;--record-amber:#ffcf94;--record-amber-bg:#50391e;
  --record-neutral:#d6dae6;--record-neutral-bg:#343846;
 }
@@ -660,12 +660,12 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-deta
  display:block;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--record-ink);
 }
 #app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-track{
- position:relative;height:4px;border-radius:2px;background:#5b4cdb;
+ position:relative;height:4px;border-radius:2px;background:#135cd2;
 }
 #app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-track::before,
 #app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-track::after{
  content:"";position:absolute;top:50%;transform:translateY(-50%);width:12px;height:12px;border-radius:50%;
- background:#5b4cdb;box-shadow:0 0 0 3px var(--record-accent-bg);
+ background:#135cd2;box-shadow:0 0 0 3px var(--record-accent-bg);
 }
 #app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-track::before{left:0}
 #app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-track::after{right:0}
@@ -732,7 +732,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-deta
  min-height:44px;padding:0 20px;border:1px solid var(--record-line);border-radius:12px;
  background:var(--record-surface);color:var(--record-ink);font:600 14px Inter,system-ui,sans-serif;cursor:pointer;
 }
-#app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-footer button.primary{background:#4a3cc4;border-color:#4a3cc4;color:#fff}
+#app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-footer button.primary{background:#0756d8;border-color:#0756d8;color:#fff}
 #app .aps-board-shell .tt-native .tt-log-details-dialog button:focus-visible{outline:2px solid var(--record-accent);outline-offset:2px}
 #app .aps-board-shell .tt-native .tt-log-details-dialog button:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:650px){
@@ -768,10 +768,10 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-deta
 }
 
 /* Compact reference dialogs — scope to time-only and manual clock-out, not the full admin editor. */
-#app .aps-board-shell .tt-native .tt-admin-editor:is([data-tt-reference-correction],[data-tt-manual-clockout]),#app .aps-board-shell .tt-native .tt-admin-delete-dialog{--tt-dialog-bg:#fff;--tt-dialog-footer:#f7f7fa;--tt-dialog-ink:#1c2035;--tt-dialog-muted:#626878;--tt-dialog-line:#dfe0e7;--tt-dialog-accent:#5036c8;--tt-dialog-tint:#eee9fb;--tt-dialog-accent-ink:#5036c8;background:var(--tt-dialog-bg);color:var(--tt-dialog-ink);border:1px solid var(--tt-dialog-line);border-radius:18px;box-shadow:0 24px 64px #19152b38;font:400 14px/1.45 Inter,system-ui,sans-serif}
-html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-admin-editor:is([data-tt-reference-correction],[data-tt-manual-clockout]),html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-admin-delete-dialog{--tt-dialog-bg:#252631;--tt-dialog-footer:#1d1e28;--tt-dialog-ink:#f2f2f7;--tt-dialog-muted:#b9bdca;--tt-dialog-line:#454754;--tt-dialog-tint:#393052;--tt-dialog-accent-ink:#c6baff}
+#app .aps-board-shell .tt-native .tt-admin-editor:is([data-tt-reference-correction],[data-tt-manual-clockout]),#app .aps-board-shell .tt-native .tt-admin-delete-dialog{--tt-dialog-bg:#fff;--tt-dialog-footer:#f6f7f9;--tt-dialog-ink:#1c2035;--tt-dialog-muted:#626878;--tt-dialog-line:#dfe0e7;--tt-dialog-accent:#0756d8;--tt-dialog-tint:#e4ecfa;--tt-dialog-accent-ink:#0756d8;background:var(--tt-dialog-bg);color:var(--tt-dialog-ink);border:1px solid var(--tt-dialog-line);border-radius:18px;box-shadow:0 24px 64px #0f182738;font:400 14px/1.45 Inter,system-ui,sans-serif}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-admin-editor:is([data-tt-reference-correction],[data-tt-manual-clockout]),html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-admin-delete-dialog{--tt-dialog-bg:#252631;--tt-dialog-footer:#1b1f25;--tt-dialog-ink:#f0f3f6;--tt-dialog-muted:#b9bdca;--tt-dialog-line:#454754;--tt-dialog-tint:#2a3648;--tt-dialog-accent-ink:#a0c4ff}
 #app .aps-board-shell .tt-native .tt-admin-editor:is([data-tt-reference-correction],[data-tt-manual-clockout]){width:min(560px,100%);max-height:calc(100dvh - 32px);overflow:auto;gap:0}
-#app .aps-board-shell .tt-native .tt-admin-editor-backdrop:has(> :is([data-tt-reference-correction],[data-tt-manual-clockout])),#app .aps-board-shell .tt-native .tt-admin-delete-backdrop{background:#302a4b88;backdrop-filter:blur(4px)}
+#app .aps-board-shell .tt-native .tt-admin-editor-backdrop:has(> :is([data-tt-reference-correction],[data-tt-manual-clockout])),#app .aps-board-shell .tt-native .tt-admin-delete-backdrop{background:#242f4188;backdrop-filter:blur(4px)}
 #app .aps-board-shell .tt-native .tt-admin-editor:is([data-tt-reference-correction],[data-tt-manual-clockout]) .tt-admin-editor-head{padding:22px 24px 12px;border:0;background:var(--tt-dialog-bg);box-shadow:none;gap:12px}
 #app .aps-board-shell .tt-native .tt-admin-editor:is([data-tt-reference-correction],[data-tt-manual-clockout]) .tt-admin-editor-title-group{position:relative;padding-left:56px;min-width:0}
 #app .aps-board-shell .tt-native .tt-admin-editor:is([data-tt-reference-correction],[data-tt-manual-clockout]) .tt-admin-editor-title-group::before{content:"✎";position:absolute;left:0;top:0;display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--tt-dialog-tint);color:var(--tt-dialog-accent-ink);font-size:20px}
@@ -798,7 +798,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-admin-ed
 #app .aps-board-shell .tt-native .tt-admin-editor:is([data-tt-reference-correction],[data-tt-manual-clockout]) [data-tt-clockout-preview="credited"]{color:var(--tt-dialog-accent-ink)}
 #app .aps-board-shell .tt-native .tt-admin-editor:is([data-tt-reference-correction],[data-tt-manual-clockout]) .tt-admin-editor-actions,#app .aps-board-shell .tt-native .tt-admin-delete-dialog .tt-admin-delete-actions{padding:15px 24px;border-top:1px solid var(--tt-dialog-line);background:var(--tt-dialog-footer);gap:10px;box-shadow:none}
 #app .aps-board-shell .tt-native .tt-admin-editor:is([data-tt-reference-correction],[data-tt-manual-clockout]) .tt-admin-editor-actions button,#app .aps-board-shell .tt-native .tt-admin-delete-dialog .tt-admin-delete-actions button{min-height:44px;padding:10px 18px;border:1px solid var(--tt-dialog-line);border-radius:10px;background:var(--tt-dialog-bg);color:var(--tt-dialog-ink);font-size:13px;font-weight:600;box-shadow:none}
-#app .aps-board-shell .tt-native .tt-admin-editor:is([data-tt-reference-correction],[data-tt-manual-clockout]) .tt-admin-editor-actions button.primary,#app .aps-board-shell .tt-native .tt-admin-editor:is([data-tt-reference-correction],[data-tt-manual-clockout]) .tt-admin-editor-actions button.primary:hover:not(:disabled){background:#5036c8;border-color:#5036c8;color:#fff;box-shadow:none}
+#app .aps-board-shell .tt-native .tt-admin-editor:is([data-tt-reference-correction],[data-tt-manual-clockout]) .tt-admin-editor-actions button.primary,#app .aps-board-shell .tt-native .tt-admin-editor:is([data-tt-reference-correction],[data-tt-manual-clockout]) .tt-admin-editor-actions button.primary:hover:not(:disabled){background:#0756d8;border-color:#0756d8;color:#fff;box-shadow:none}
 #app .aps-board-shell .tt-native .tt-admin-delete-dialog{position:relative;gap:12px;width:min(460px,100%);padding:24px 24px 0;max-height:calc(100dvh - 32px);overflow:auto}
 #app .aps-board-shell .tt-native .tt-admin-delete-dialog .tt-admin-reference-delete-close{position:absolute;right:24px;top:24px}
 #app .aps-board-shell .tt-native .tt-admin-delete-dialog .tt-admin-delete-icon{position:absolute;top:24px;left:24px;width:42px;height:42px;background:#fae2e3;border:0;border-radius:12px;color:#b83236;box-shadow:none}
@@ -825,21 +825,21 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-admin-ed
 
 /* Individual Edit record — reference layout. Bulk, time-only and OJT dialogs stay isolated. */
 #app .aps-board-shell .tt-native .tt-edit-record-backdrop{
- background:#302a4b88;backdrop-filter:blur(4px);
+ background:#242f4188;backdrop-filter:blur(4px);
 }
 #app .aps-board-shell .tt-native .tt-admin-editor[data-tt-edit-record][data-mode="single"]{
- --tt-edit-bg:#fff;--tt-edit-footer:#f7f7fb;--tt-edit-ink:#1c2035;
+ --tt-edit-bg:#fff;--tt-edit-footer:#f6f7fa;--tt-edit-ink:#1c2035;
  --tt-edit-muted:#626878;--tt-edit-line:#dfe2eb;--tt-edit-control:#cbd1df;
- --tt-edit-accent:#5036c8;--tt-edit-tint:#eee9fb;--tt-edit-accent-ink:#5036c8;
+ --tt-edit-accent:#0756d8;--tt-edit-tint:#e4ecfa;--tt-edit-accent-ink:#0756d8;
  width:min(1046px,100%);max-height:calc(100dvh - 32px);overflow:hidden;
  background:var(--tt-edit-bg);color:var(--tt-edit-ink);border:1px solid var(--tt-edit-line);
- border-radius:20px;box-shadow:0 24px 64px #19152b48;
+ border-radius:20px;box-shadow:0 24px 64px #0f182748;
  font:400 14px/1.45 Inter,system-ui,sans-serif;
 }
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-admin-editor[data-tt-edit-record][data-mode="single"]{
- --tt-edit-bg:#252631;--tt-edit-footer:#1d1e28;--tt-edit-ink:#f2f2f7;
+ --tt-edit-bg:#252631;--tt-edit-footer:#1b1f25;--tt-edit-ink:#f0f3f6;
  --tt-edit-muted:#b9bdca;--tt-edit-line:#454754;--tt-edit-control:#646779;
- --tt-edit-tint:#393052;--tt-edit-accent-ink:#c6baff;color-scheme:dark;
+ --tt-edit-tint:#2a3648;--tt-edit-accent-ink:#a0c4ff;color-scheme:dark;
 }
 #app .aps-board-shell .tt-native .tt-admin-editor[data-tt-edit-record][data-mode="single"] *{box-sizing:border-box}
 #app .aps-board-shell .tt-native .tt-admin-editor[data-tt-edit-record][data-mode="single"] .tt-admin-editor-head{
@@ -924,7 +924,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-admin-ed
 }
 #app .aps-board-shell .tt-native .tt-admin-editor[data-tt-edit-record][data-mode="single"] .tt-admin-editor-actions button:hover:not(:disabled){background:var(--tt-edit-footer);transform:none;box-shadow:none}
 #app .aps-board-shell .tt-native .tt-admin-editor[data-tt-edit-record][data-mode="single"] .tt-admin-editor-actions button.primary{background:var(--tt-edit-accent);border-color:var(--tt-edit-accent);color:#fff}
-#app .aps-board-shell .tt-native .tt-admin-editor[data-tt-edit-record][data-mode="single"] .tt-admin-editor-actions button.primary:hover:not(:disabled){background:#432bb3;border-color:#432bb3}
+#app .aps-board-shell .tt-native .tt-admin-editor[data-tt-edit-record][data-mode="single"] .tt-admin-editor-actions button.primary:hover:not(:disabled){background:#134390;border-color:#134390}
 @media(max-width:780px){
  #app .aps-board-shell .tt-native .tt-admin-editor[data-tt-edit-record][data-mode="single"] .tt-edit-record-clocks{grid-template-columns:minmax(0,1fr)}
  #app .aps-board-shell .tt-native .tt-admin-editor[data-tt-edit-record][data-mode="single"] .tt-admin-editor-head,#app .aps-board-shell .tt-native .tt-admin-editor[data-tt-edit-record][data-mode="single"] .tt-admin-editor-body,#app .aps-board-shell .tt-native .tt-admin-editor[data-tt-edit-record][data-mode="single"] .tt-admin-editor-actions{padding-left:16px;padding-right:16px}
@@ -941,16 +941,16 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-admin-ed
 
 /* Add Attendance Log — supplied reference layout. Scoped away from Edit record and manual clock-out. */
 #app .aps-board-shell .tt-native .tt-admin-editor-backdrop:has(> .tt-admin-editor[data-tt-manual-attendance]){
- background:#302a4b88;backdrop-filter:blur(4px);
+ background:#242f4188;backdrop-filter:blur(4px);
 }
 #app .aps-board-shell .tt-native .tt-admin-editor[data-tt-manual-attendance]{
- --tt-manual-bg:#fff;--tt-manual-footer:#f7f7fb;--tt-manual-ink:#1c2035;
+ --tt-manual-bg:#fff;--tt-manual-footer:#f6f7fa;--tt-manual-ink:#1c2035;
  --tt-manual-muted:#626878;--tt-manual-line:#dfe2eb;--tt-manual-control:#cbd1df;
- --tt-manual-accent:#5036c8;--tt-manual-tint:#eee9fb;
+ --tt-manual-accent:#0756d8;--tt-manual-tint:#e4ecfa;
  width:min(768px,100%);max-height:calc(100dvh - 32px);overflow:hidden;
  border:1px solid var(--tt-manual-line);border-radius:18px;
  background:var(--tt-manual-bg);color:var(--tt-manual-ink);
- box-shadow:0 24px 64px #19152b48;font:400 14px/1.45 Inter,system-ui,sans-serif;
+ box-shadow:0 24px 64px #0f182748;font:400 14px/1.45 Inter,system-ui,sans-serif;
 }
 #app .aps-board-shell .tt-native .tt-admin-editor[data-tt-manual-attendance] *{box-sizing:border-box}
 #app .aps-board-shell .tt-native .tt-admin-editor[data-tt-manual-attendance] .tt-admin-editor-head{
@@ -1102,7 +1102,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-admin-ed
 #app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-column{display:flex;flex-direction:column;gap:16px;min-width:0}
 #app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-columns :is(.tt-record-shift,.tt-record-location,.tt-record-details,.tt-record-evidence){grid-area:auto}
 #app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-note-card{
- border-left:4px solid var(--record-accent,#4a3cc4);background:var(--record-surface);overflow-wrap:anywhere;
+ border-left:4px solid var(--record-accent,#0756d8);background:var(--record-surface);overflow-wrap:anywhere;
 }
 #app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-note-text{
  margin:8px 0 0;color:var(--record-ink);font-size:15px;line-height:1.55;white-space:pre-wrap;
@@ -1110,7 +1110,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-admin-ed
 #app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-avatar{overflow:hidden}
 /* Minimal actions: quiet text buttons; Delete keeps a red indicator colour. */
 #app .aps-board-shell .tt-native .tt-log-command .tt-log-details-dialog .tt-log-admin-row-actions{
- gap:4px;margin:0;padding:12px 0 0;border-top:1px solid var(--record-line,#e7e4ef);
+ gap:4px;margin:0;padding:12px 0 0;border-top:1px solid var(--record-line,#e1e6ed);
 }
 #app .aps-board-shell .tt-native .tt-log-command .tt-log-details-dialog .tt-log-admin-row-actions>span{
  color:var(--record-muted,#606a7e);font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;
@@ -1120,7 +1120,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-admin-ed
  color:var(--record-ink,#191e3b);font-size:13px;font-weight:600;transform:none;
 }
 #app .aps-board-shell .tt-native .tt-log-command .tt-log-details-dialog .tt-log-admin-row-actions button:hover:not(:disabled){
- background:var(--record-body,#f6f5fb);color:var(--record-accent,#4a3cc4);transform:none;box-shadow:none;
+ background:var(--record-body,#f3f6fa);color:var(--record-accent,#0756d8);transform:none;box-shadow:none;
 }
 #app .aps-board-shell .tt-native .tt-log-command .tt-log-details-dialog .tt-log-admin-row-actions .tt-log-admin-delete{
  border:0;background:transparent;color:#b42318;
@@ -1131,7 +1131,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-admin-ed
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-command .tt-log-details-dialog .tt-log-admin-row-actions .tt-log-admin-delete{color:#ff8a7c}
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-command .tt-log-details-dialog .tt-log-admin-row-actions .tt-log-admin-delete:hover:not(:disabled){background:#45201c}
 /* A row whose details are open is highlighted without looking selected. */
-#app .aps-board-shell .tt-native .tt-log-command tr.is-viewing:not(.is-selected) td{background:var(--tt-log-hover,#f6f4fd)}
+#app .aps-board-shell .tt-native .tt-log-command tr.is-viewing:not(.is-selected) td{background:var(--tt-log-hover,#f1f5fc)}
 @media(max-width:820px){
  #app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-grid.tt-record-columns{display:flex;flex-direction:column;gap:12px}
 }
@@ -1140,12 +1140,12 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-comm
    the "Manual attendance entry" card (who added it and why), visible to all. */
 #app .aps-board-shell .tt-native .tt-log-manual-badge{
  display:inline-flex;align-items:center;max-width:180px;padding:2px 8px;border-radius:999px;
- background:#ebe8fb;color:#4a3cc4;font-size:11px;font-weight:600;line-height:1.5;
+ background:#e2ebfa;color:#0756d8;font-size:11px;font-weight:600;line-height:1.5;
  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;
 }
-html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-manual-badge{background:#39305f;color:#c0b7ff}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-manual-badge{background:#243756;color:#9bc1ff}
 #app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-manual-card{
- border-left:4px solid var(--record-accent,#4a3cc4);background:var(--record-surface);overflow-wrap:anywhere;
+ border-left:4px solid var(--record-accent,#0756d8);background:var(--record-surface);overflow-wrap:anywhere;
 }
 #app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-manual-by{margin:8px 0 0;color:var(--record-ink);font-size:14px}
 #app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-manual-by small{color:var(--record-muted);font-size:12px;font-weight:500}
@@ -1165,16 +1165,16 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-manu
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-manual-badge.tt-log-clockout-green{background:#173d2a;color:#9be3bb}
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-manual-badge.tt-log-clockout-amber{background:#4a3210;color:#ffd699}
 /* CP-TT-CHANGE-SHIFT-02: marks a session that used a changed shift, above its clock-in time. */
-#app .aps-board-shell .tt-native .tt-log-row-clock .tt-log-shift-badge{display:block;width:max-content;max-width:100%;margin-bottom:2px;padding:0 7px;border-radius:999px;font-size:10px;font-weight:600;line-height:16px;background:#e8e6fb;color:#3f35a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-row-clock .tt-log-shift-badge{background:#2c2766;color:#cfcaff}
+#app .aps-board-shell .tt-native .tt-log-row-clock .tt-log-shift-badge{display:block;width:max-content;max-width:100%;margin-bottom:2px;padding:0 7px;border-radius:999px;font-size:10px;font-weight:600;line-height:16px;background:#dee9fa;color:#1d4688;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-row-clock .tt-log-shift-badge{background:#183055;color:#b5d1ff}
 /* CP-TT-LOG-SHIFT-02: a changed shift is a second line under Arrival, like the notes under Regular. */
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-summary > .tt-log-row-arrival.has-shift{display:flex;flex-direction:column;gap:1px;min-width:0}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-summary > .tt-log-row-arrival.has-shift > strong{font-weight:inherit;color:inherit}
 /* Room for "Shift change: 09:30 PM" (Arrival 10%), plus CP-TT-LOG-HOLIDAY-COL-01's Holiday column after Status (10%). */
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table.tt-log-table{--tt-log-in:9;--tt-log-person:12;--tt-log-location:9;--tt-log-department:9;--tt-log-arrival:10;--tt-log-out:8;--tt-log-regular:10;--tt-log-overtime:8;--tt-log-duration:6;--tt-log-status:6;--tt-log-holiday:10}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-summary.tt-log-row-summary{grid-template-columns:minmax(0,9fr) minmax(0,12fr) minmax(0,9fr) minmax(0,9fr) minmax(0,10fr) minmax(0,8fr) minmax(0,10fr) minmax(0,8fr) minmax(0,6fr) minmax(0,6fr) minmax(0,10fr)}
-#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-arrival .tt-log-shift-note{font-size:11px;font-weight:600;line-height:1.25;color:#4f43b1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-arrival .tt-log-shift-note{color:#b9b1ff}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-arrival .tt-log-shift-note{font-size:11px;font-weight:600;line-height:1.25;color:#0756d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-arrival .tt-log-shift-note{color:#91bbff}
 
 /* Size administrative icon targets and matching record actions consistently. */
 #app#app#app .tt-native .tt-log-command .tt-log-admin-toolbar-actions > .tt-log-icon {
