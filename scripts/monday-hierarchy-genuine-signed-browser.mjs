@@ -171,7 +171,10 @@ try{
  const flatOwner=await actor('flat','admin'),f=await open(flatOwner,390,'dark',null);
  try{
   await f.page.locator('[data-spreadsheet-file]').setInputFiles({name:'Ordinary.csv',mimeType:'text/csv',buffer:Buffer.from('Name,Note\nFirst,alpha\nSecond,beta')});
-  assert.equal(await f.page.getByRole('button',{name:'Preserve Monday hierarchy'}).count(),0);
+  const ordinaryHierarchy=f.page.getByRole('button',{name:'Preserve Monday hierarchy'});
+  await ordinaryHierarchy.waitFor();await ordinaryHierarchy.click();
+  assert.match(await f.page.locator('.aps-import-error').innerText(),/complete Monday export structure/);
+  assert.equal(await ordinaryHierarchy.getAttribute('aria-pressed'),'false');
   await f.page.getByRole('button',{name:'Next',exact:true}).click();await f.page.getByRole('button',{name:'Next',exact:true}).click();
   await f.page.getByLabel('Type for Note').selectOption('text');await f.page.getByRole('button',{name:'Next',exact:true}).click();
   await f.page.getByRole('button',{name:'Create Board',exact:true}).click();await f.page.locator('#completed').waitFor();
