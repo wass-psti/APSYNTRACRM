@@ -13451,6 +13451,8 @@ function openModal(title,fields,submit,{submitLabel='Save changes',submitDisable
    await submit(new FormData(event.currentTarget));
    if(modal===view){closeAndRestore();if(successMessage)toast(successMessage);}
   }catch(err){
+   // A closed or replaced form cannot report errors into its successor.
+   if(modal!==view)return;
    notice(err);
    if(button.isConnected){
     if(err?.schemaOutcomeUncertain===true){
@@ -13475,7 +13477,7 @@ function openModal(title,fields,submit,{submitLabel='Save changes',submitDisable
        label,
        action:()=>typeof recoveryAction==='function'?recoveryAction(err):Promise.resolve(),
        close:closeAndRestore,
-       onError:recoveryError=>notice(recoveryError)
+       onError:recoveryError=>{if(modal===view)notice(recoveryError);}
       });
      }else{
       button.type='submit';button.disabled=false;button.textContent=submitLabel;
