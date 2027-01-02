@@ -14,14 +14,17 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          fetch-depth: 3
+          fetch-depth: 4
       - name: Verify exact candidate parent and diagnostic scope
         run: |
-          test "$(git rev-parse HEAD^)" = efc62dba577ce6a0127230977e617add52104b04
-          test "$(git rev-parse HEAD^^)" = cc1fe71d774c6a6125a3d012d2733e764aec553a
-          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/cp-oi-save-reliability-synthetic.yml
-          printf '%s\n' .github/workflows/cp-oi-save-reliability-synthetic.yml scripts/cp-oi-native-02f-disposable.sh scripts/cp-oi-native-02f-signed.mjs | LC_ALL=C sort > "$RUNNER_TEMP/oi-expected-paths"
-          git diff --name-only HEAD^^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/oi-observed-paths"
+          test "$(git rev-parse HEAD^)" = 84e39379f7736ad0f2afe761e28896d2a6fb5253
+          test "$(git rev-parse HEAD^^)" = efc62dba577ce6a0127230977e617add52104b04
+          test "$(git rev-parse HEAD^^^)" = cc1fe71d774c6a6125a3d012d2733e764aec553a
+          printf '%s\n' .github/workflows/cp-oi-save-reliability-synthetic.yml scripts/cp-oi-native-03-editor-browser.mjs | LC_ALL=C sort > "$RUNNER_TEMP/oi-r3-expected-paths"
+          git diff --name-only HEAD^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/oi-r3-observed-paths"
+          diff -u "$RUNNER_TEMP/oi-r3-expected-paths" "$RUNNER_TEMP/oi-r3-observed-paths"
+          printf '%s\n' .github/workflows/cp-oi-save-reliability-synthetic.yml scripts/cp-oi-native-02f-disposable.sh scripts/cp-oi-native-02f-signed.mjs scripts/cp-oi-native-03-editor-browser.mjs | LC_ALL=C sort > "$RUNNER_TEMP/oi-expected-paths"
+          git diff --name-only HEAD^^^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/oi-observed-paths"
           diff -u "$RUNNER_TEMP/oi-expected-paths" "$RUNNER_TEMP/oi-observed-paths"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
