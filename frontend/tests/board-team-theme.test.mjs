@@ -94,6 +94,10 @@ test('R143E5 status colors mirror the local palette without mutating IDs or expo
  }
  assert.doesNotMatch(renderTeamBoardStatus('invalid',config),/<img|onmouseover/);
  assert.equal(statusPaint('#22C55E'),'#00c875');
+ // CP-BOARD-STATUS-GRAY-19: a column's default label is a real status, also after an import.
+ const imported={labels:[{id:'import_1',name:'Alex P. Señagan',color:'#7f8a9a'}],default_label_id:'import_1'};
+ assert.match(renderTeamBoardStatus('import_1',imported),/data-mb107-paint="#808080">Alex P\. Señagan<\/span>$/);
+ assert.match(renderTeamBoardStatus(null,imported),/data-mb107-paint="#c4c4c4" aria-label="Empty status"><\/span>$/);
  assert.equal(JSON.stringify(config),copy);
 });
 

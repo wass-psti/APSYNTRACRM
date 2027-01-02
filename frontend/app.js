@@ -20,7 +20,7 @@ import {openPeoplePicker,openDatePicker,openDropdownPicker,closeEssentialPicker}
 import {openNumberSettings,holdNumberSettings,resumeNumberSettings} from './board/presentation/number-settings.js';
 import {openColumnValidation,openTimelineSettings,closeColumnAdvanced} from './board/presentation/column-advanced.js';
 import {peopleMembers,personInitials,personColor,dropdownChips,dropdownList} from './board/columns/essential-formats.js';
-import {openStatusPicker,newStatusConfig} from './board/presentation/status-picker.js';
+import {openStatusPicker,newStatusConfig} from './board/presentation/status-picker.js?v=cp-board-status-gray-19';
 import {icon as essentialIcon,placeColumnPicker as placeBoardColumnPicker,placeUnderCell as placeStatusPolicyPicker,reanchorOpenPicker,closeOpenPicker} from './board/presentation/essential-popup.js';
 import {renderColumnMenu,installColumnSubmenus} from './board/presentation/column-menu-monday.js';
 import {openTimelinePicker,timelineCellMarkup} from './board/presentation/timeline-picker.js';
@@ -292,7 +292,7 @@ import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-boa
 import {renderBoardTitleInfo} from './board/presentation/board-title-info.js';
 import {renderTeamBoardQuickActions} from './board/presentation/team-board-header.js?v=team-boards-r143e5';
 import {teamBoardToolbarLabel,teamBoardNewItemControl,teamBoardRowDetailIcon,rowUpdatesTip,teamBoardChecklistRing,teamBoardIcon} from './board/presentation/team-board-controls.js?v=team-boards-r143e5-r143e10-cp-board-updates-11';
-import {renderTeamBoardStatus} from './board/presentation/team-board-colors.js?v=team-boards-r143e5';
+import {renderTeamBoardStatus} from './board/presentation/team-board-colors.js?v=team-boards-r143e5-cp-board-status-gray-19';
 import {defaultFilters,filterColumns,filterCount,matchesFilters,updateFilters,renderFilterPanel,installFilterMenu,restoreFilterPanel} from './board/presentation/toolbar-filter.js';
 import {defaultDisplay,updateDisplay,installDisplayMenu,showDisplayPanel} from './board/presentation/toolbar-display-options.js';
 import {nextPinThrough,renderPinMenu,showPinPanel,installPinMenu} from './board/presentation/toolbar-pin-columns.js';

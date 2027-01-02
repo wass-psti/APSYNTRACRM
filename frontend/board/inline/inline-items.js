@@ -1,3 +1,4 @@
+import {STATUS_COLOR_ALIASES} from '../presentation/status-colors.js';
 import {isItemId} from '../columns/item-id.js';
 import {boardValues,derivedValue} from '../columns/derived-values.js';
 /** CP-BOARD-ROW01: shared board footer and typed inline cell controls.
@@ -483,5 +484,5 @@ const STATUS_BAR_COLORS=new Set(['#00c875','#fdab3d','#e2445c','#c4c4c4','#037f4
  '#c1a88a','#9de1ed','#d49b8e','#2166c5','#195b62','#bda8f5','#a9bce7','#a6a1bf','#594343']);
 function statusBarPaint(color){
  const hex=String(color||'').toLowerCase();
- return STATUS_BAR_COLORS.has(hex)?hex:'#c4c4c4';
+ return STATUS_BAR_COLORS.has(hex)?hex:STATUS_COLOR_ALIASES[hex]||'#c4c4c4';
 }

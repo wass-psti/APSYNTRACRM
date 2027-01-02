@@ -99,7 +99,7 @@ test('board fonts are self-hosted with licences and applied to the board shell',
   assert.match(css, /@font-face\s*\{[^}]*font-family:\s*['"]?Figtree/);
   assert.match(css, /@font-face\s*\{[^}]*font-family:\s*['"]?Poppins/);
   assert.doesNotMatch(css, /fonts\.googleapis|fonts\.gstatic/);
-  assert.match(read('../board/presentation/team-board-theme.js'), /essential-monday\.css\?v=156/);
+  assert.match(read('../board/presentation/team-board-theme.js'), /essential-monday\.css\?v=157/);
 });
 
 test('updates drawer copy and controls follow the reference', () => {
