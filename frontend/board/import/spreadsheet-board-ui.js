@@ -17,15 +17,18 @@ export async function openSpreadsheetBoardWizard({api,auth,workspaceId,workspace
  const styleId='aps-spreadsheet-board-style';
  if(!document.getElementById(styleId)){
   const style=document.createElement('link');style.id=styleId;style.rel='stylesheet';
-  style.href=new URL('./import-parity.css?v=cp-board-import-parity-01c-cp-board-import-parity-01d2',import.meta.url).href;
+  style.href=new URL('./import-parity.css?v=cp-board-import-parity-01d4d-preview',import.meta.url).href;
   document.head.append(style);
  }
- const {mountSpreadsheetBoardReact}=await import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-import-parity-01b-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-import-parity-01c-cp-board-import-parity-01d2-cp-board-column-types-16');
+ const {mountSpreadsheetBoardReact}=await import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-import-parity-01b-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-import-parity-01c-cp-board-import-parity-01d2-cp-board-column-types-16-cp-board-import-parity-01d4d-preview');
  overlay=document.createElement('div');overlay.className='aps-import-overlay';
  document.body.append(overlay);
  const close=()=>{try{dispose?.();}finally{overlay.remove();wizardActive=false;}};
   dispose=mountSpreadsheetBoardReact(overlay,{
    workspaceId,workspaceLabel,folderLabel,
+   hierarchyActorId:signed.id,hierarchyExtendedReferences:api.extendedRefsSupported===true,
+   // No commitHierarchy callback until actual 01D3 and 01D4 backend, signed
+   // browser and release acceptance pass. Preview cannot write.
    parse:file=>parseImportFile(file,{rawRows:true,includeRowNumbers:true}),
    headers:spreadsheetHeaderChoices,selectHeader:selectSpreadsheetHeader,suggest:suggestSpreadsheetTypes,
    loadPeople:async()=>{

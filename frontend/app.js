@@ -7663,7 +7663,7 @@ async function openSpreadsheetImport(folderId,sourceModal=null){
   const workspaceId=state.context?.workspace_id,actorId=auth.userId;
   const workspaceLabel=workspaceName()||'Current workspace';
   try{
-   const {openSpreadsheetBoardWizard}=await import('./board/import/spreadsheet-board-ui.js?v=cp-board-import-parity-01b-cp-board-import-parity-01c-cp-board-import-parity-01d1-cp-board-import-parity-01d2-cp-board-column-types-16');
+   const {openSpreadsheetBoardWizard}=await import('./board/import/spreadsheet-board-ui.js?v=cp-board-import-parity-01b-cp-board-import-parity-01c-cp-board-import-parity-01d1-cp-board-import-parity-01d2-cp-board-column-types-16-cp-board-import-parity-01d4d-preview');
    if((sourceModal&&modal!==sourceModal)||auth.userId!==actorId||state.context?.workspace_id!==workspaceId)return;
    if(sourceModal)hideModal();
    await openSpreadsheetBoardWizard({api:db,auth,workspaceId,workspaceLabel,

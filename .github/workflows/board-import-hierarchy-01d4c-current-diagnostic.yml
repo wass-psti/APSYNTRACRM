@@ -1,0 +1,154 @@
+name: CP-BOARD-IMPORT-01D4C current hierarchy signed diagnostic
+on:
+  push:
+    branches: [kelly/board-import-hierarchy-01d4c-current-diagnostic]
+    paths:
+      - '.github/workflows/board-import-hierarchy-01d4c-current-diagnostic.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signed-hierarchy-current:
+    if: github.repository == 'wass-psti/APSYNTRACRM' && github.ref_name == 'kelly/board-import-hierarchy-01d4c-current-diagnostic'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      BOARD_IMPORT_TEST_DEPS: /tmp/board-import-signed-deps
+      SUPABASE_TELEMETRY_DISABLED: '1'
+      TMPDIR: /tmp
+      BOARD_HIERARCHY_DRAFT_DIR: scripts/fixtures/board-import-hierarchy-01d4c
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify exact reviewed ancestry and diagnostic-only source paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 638a60f0080e8eefef5cce90e32f3032df380026
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          diff -u <(printf '%s\n' '.github/workflows/board-import-hierarchy-01d4c-current-diagnostic.yml' 'frontend/app.js' 'frontend/board/import/import-parity.css' 'frontend/board/import/monday-export-hierarchy.js' 'frontend/board/import/monday-hierarchy-execution.js' 'frontend/board/import/monday-hierarchy-plan.js' 'frontend/board/import/monday-hierarchy-review-model.js' 'frontend/board/import/spreadsheet-board-ui.js' 'frontend/board/import/spreadsheet-board.js' 'frontend/board/import/ui/MondayHierarchyPreview.tsx' 'frontend/board/import/ui/MondayHierarchyWizard.tsx' 'frontend/board/import/ui/SpreadsheetBoardWizard.tsx' 'frontend/data.js' 'frontend/tests/board-import-new-spreadsheet.test.mjs' 'frontend/tests/monday-export-hierarchy.test.mjs' 'frontend/tests/monday-hierarchy-orchestration.test.mjs' 'frontend/tests/monday-hierarchy-review-model.test.mjs' 'scripts/fixtures/board-import-hierarchy-01d4c/candidate-01d4c-core-rebased.sql' 'scripts/fixtures/board-import-hierarchy-01d4c/verify-hierarchy.mjs' 'scripts/monday-hierarchy-browser-receipt-model.js' 'scripts/monday-hierarchy-genuine-signed-browser.mjs' 'scripts/monday-hierarchy-mounted-browser.mjs' | LC_ALL=C sort) <(git diff --name-only HEAD^ HEAD | LC_ALL=C sort)
+          test "$(git hash-object 'frontend/board/import/import-parity.css')" = d44690d82be6773958e34508e057a2993205c90e
+          test "$(git hash-object 'frontend/board/import/monday-export-hierarchy.js')" = e19d9b0808803632ed101f1e95fa5525707a5b52
+          test "$(git hash-object 'frontend/board/import/monday-hierarchy-execution.js')" = 33bfaa073751e391fe734026d8b54666155db689
+          test "$(git hash-object 'frontend/board/import/monday-hierarchy-plan.js')" = f71e1e0d71dd50d7904f687af5f44325bdd291f4
+          test "$(git hash-object 'frontend/board/import/monday-hierarchy-review-model.js')" = 7164baa46e92510bf7ce8deb6438c07c1fc38365
+          test "$(git hash-object 'frontend/board/import/spreadsheet-board-ui.js')" = 7075bb6dd74f49d14e2ddca39e998467adecf4b9
+          test "$(git hash-object 'frontend/board/import/spreadsheet-board.js')" = f7569858c54ba9537755a50901cef3c69bd27232
+          test "$(git hash-object 'frontend/board/import/ui/MondayHierarchyPreview.tsx')" = 3b3b029cbb25042cc0d561354ea7d9798252dc0d
+          test "$(git hash-object 'frontend/board/import/ui/MondayHierarchyWizard.tsx')" = b37b383567e6ea888666592f0544ea128413214b
+          test "$(git hash-object 'frontend/board/import/ui/SpreadsheetBoardWizard.tsx')" = 68d0e832309ecd547fe44de0f781c7da00cce1bb
+          test "$(git hash-object 'frontend/tests/board-import-new-spreadsheet.test.mjs')" = 1471a25bcba5fef599a3d2d3e9ddae91514e1220
+          test "$(git hash-object 'frontend/tests/monday-export-hierarchy.test.mjs')" = deb5ad4318b94a007e30f0b4d1e5dee2487c0870
+          test "$(git hash-object 'frontend/tests/monday-hierarchy-orchestration.test.mjs')" = 9ae57cecd7cd77d307ebb62f627bfe9370b30cd4
+          test "$(git hash-object 'frontend/tests/monday-hierarchy-review-model.test.mjs')" = 3f1da7c6660969bef3303db7a269d6ca34e8bcd5
+          test "$(git hash-object 'scripts/fixtures/board-import-hierarchy-01d4c/candidate-01d4c-core-rebased.sql')" = f8de45ee1b608d28e378322aed31287257bfe85a
+          test "$(git hash-object 'scripts/fixtures/board-import-hierarchy-01d4c/verify-hierarchy.mjs')" = 0a649096d8c4234fad5273e3f9bf9def3eb9aa74
+          test "$(git hash-object 'scripts/monday-hierarchy-browser-receipt-model.js')" = 68df49ee7f67f3410a8a3496a693a9ae92d73c7c
+          test "$(git hash-object 'scripts/monday-hierarchy-genuine-signed-browser.mjs')" = 8aa2ec14c2647af7787291ba8dd89d5d3e6aee1a
+          test "$(git hash-object 'scripts/monday-hierarchy-mounted-browser.mjs')" = bb6e4b29f2c43af3156840637807ad4982c87596
+          test "$(git hash-object 'frontend/app.js')" = 25e1b862484f5968f38b6bc6d334dd0888cf33ce
+          test "$(git hash-object 'frontend/data.js')" = 540a60ffdc2e8a188f73fa2f7133b19f39468885
+          test "$(git hash-object 'scripts/fixtures/board-import-row-core/prepare-script.mjs')" = fd48f0c56b5b6856863aa8348459198b32514715
+          test "$(git hash-object 'scripts/fixtures/board-import-row-core/verify-core.mjs')" = c77f133cc4ab57af79c171a87c6fa545f5377fa8
+          test "$(git hash-object 'scripts/fixtures/board-import-row-core/verify-advanced.mjs')" = 9eac2db23ed38aae0350208d59be58d15e51ff5b
+          test "$(git hash-object 'scripts/fixtures/board-import-row-core-notifications21/prepare.mjs')" = 084a53e1d59b8ba4942b0bc6e8a060b716c7efed
+          test "$(git hash-object 'supabase/migrations/20270102012029_cp_board_import_identified_row_receipt_core_01d3.sql')" = ef5526316415823b149ee4a2e0060a6d8420114e
+          test "$(git hash-object 'supabase/migrations/20270102011712_cp_crm_repo_audit_board_validator_acl_01b.sql')" = 717218d73ee1601e9f9b2cc2a2d2be3f7c8de5ef
+          test "$(git hash-object '.github/workflows/board-import-row-core.yml')" = 2a2751515b07fe9387bb48da429514170d7eb995
+          test "$(sha256sum scripts/fixtures/board-import-hierarchy-01d4c/candidate-01d4c-core-rebased.sql | cut -d' ' -f1)" = 32a6a6c0c7c964327c079cb66e6bcff1afd85b847953b481742835463ee4e306
+          node --check scripts/fixtures/board-import-hierarchy-01d4c/verify-hierarchy.mjs
+      - name: Verify registered source, frozen manifest and exact 66-file current replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/verify-migration-source-manifest.mjs
+          test "$(sha256sum supabase/migrations/20270101135046_cp_board_match_position_01.sql | cut -d' ' -f1)" = 6ef590b8fe2a13511cdc61521912bd2d99cc68175b9cc3eeceb00bd35e5a5e3b
+          test "$(sha256sum scripts/fixtures/board-match-position-01/forward-replay.json | cut -d' ' -f1)" = e575990e857753fd167fd0811e8b31a9f527085ae4a4280989bc32ffdefa0b18
+          node --check scripts/board-match-position-01-signed.mjs
+          node --check scripts/fixtures/board-match-position-01/verify-match-modes.mjs
+          node --check scripts/fixtures/board-import-row-core/verify-core.mjs
+          node --check scripts/fixtures/board-import-row-core/verify-advanced.mjs
+          test "$(sha256sum supabase/migrations/20270102011712_cp_crm_repo_audit_board_validator_acl_01b.sql | cut -d' ' -f1)" = b48b394de846f2c62e9ada6a724457a7d71ef43f999b01577dfb1100816ede65
+          test "$(sha256sum supabase/migrations/20270102012029_cp_board_import_identified_row_receipt_core_01d3.sql | cut -d' ' -f1)" = b946b5f955789db3fe47f989d1473fd442816406eb3689a0fab0f9ae0004a226
+          export ROW_CORE_NOTIFICATION_SOURCE="$RUNNER_TEMP/row-core-notifications21-sources"
+          mkdir -m 700 "$ROW_CORE_NOTIFICATION_SOURCE"
+          node --check scripts/fixtures/board-import-row-core-notifications21/verify.mjs
+          node scripts/fixtures/board-import-row-core-notifications21/prepare.mjs
+          node --check scripts/.board-import-row-core-generated.mjs
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          const manifest=JSON.parse(readFileSync('scripts/fixtures/board-match-position-01/forward-replay.json','utf8'));
+          assert.equal(Object.keys(manifest).length,66);
+          for(const [path,expected] of Object.entries(manifest)){
+            assert.match(path,/^(supabase\/migrations|sql\/(status-production-07|column-production-08)\/applied)\/[A-Za-z0-9_.-]+\.sql$/);
+            assert.equal(createHash('sha256').update(readFileSync(path)).digest('hex'),expected,path);
+          }
+          console.log('EXACT_FORWARD_SOURCE_PREFLIGHT_PASS sources=66');
+          NODE
+      - name: Install isolated signed-test dependency only
+        run: npm install --prefix "$BOARD_IMPORT_TEST_DEPS" --ignore-scripts --no-audit --no-fund pg@8.16.3
+      - name: Replay existing registered historical baseline in isolated local Supabase
+        env:
+          CP_TT_OT_CUMULATIVE_REPLAY: '1'
+          CP_TT_CRM_02A8_KEEP_STACK: '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID DATABASE_URL DB_URL API_URL SERVICE_ROLE_KEY ANON_KEY PUBLISHABLE_KEY
+          shopt -s nullglob
+          stacks=("$TMPDIR"/cp-tt-crm-02a8-*)
+          test "${#stacks[@]}" = 0
+          node scripts/run-stage-g-m45-migration-replay.mjs
+      - name: Replay pinned current Board source and verify registered position-only acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID DATABASE_URL DB_URL API_URL SERVICE_ROLE_KEY ANON_KEY PUBLISHABLE_KEY
+          shopt -s nullglob
+          stacks=("$TMPDIR"/cp-tt-crm-02a8-*)
+          test "${#stacks[@]}" = 1
+          umask 077
+          npx --yes supabase@2.121.0 --workdir "${stacks[0]}" status -o json > "$RUNNER_TEMP/board-import-stack.json"
+          export ROW_CORE_NOTIFICATION_SOURCE="$RUNNER_TEMP/row-core-notifications21-sources"
+          node scripts/.board-import-row-core-generated.mjs "$RUNNER_TEMP/board-import-stack.json"
+      - name: Verify exact hierarchy candidate after current signed row acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID DATABASE_URL DB_URL API_URL SERVICE_ROLE_KEY ANON_KEY PUBLISHABLE_KEY
+          node scripts/fixtures/board-import-hierarchy-01d4c/verify-hierarchy.mjs "$RUNNER_TEMP/board-import-stack.json"
+      - name: Build exact generated Board React host and test retained importer
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          node scripts/build-board-inline-react-host.mjs
+          node --test frontend/tests/board-import-new-spreadsheet.test.mjs frontend/tests/board-import-native-identities.test.mjs frontend/tests/monday-export-hierarchy.test.mjs frontend/tests/monday-hierarchy-review-model.test.mjs frontend/tests/monday-hierarchy-orchestration.test.mjs
+          node --check scripts/monday-hierarchy-genuine-signed-browser.mjs
+      - name: Genuine signed mounted hierarchy and flat import acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID DATABASE_URL DB_URL API_URL SERVICE_ROLE_KEY ANON_KEY PUBLISHABLE_KEY
+          export CHROME_BIN="$(command -v google-chrome)"
+          test -n "$CHROME_BIN"
+          test -s "$RUNNER_TEMP/board-import-stack.json"
+          node scripts/monday-hierarchy-genuine-signed-browser.mjs "$RUNNER_TEMP/board-import-stack.json"
+      - name: Remove disposable stack and local credentials
+        if: always()
+        shell: bash
+        run: |
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID DATABASE_URL DB_URL API_URL SERVICE_ROLE_KEY ANON_KEY PUBLISHABLE_KEY
+          shopt -s nullglob
+          for stack in "$TMPDIR"/cp-tt-crm-02a8-*; do
+            npx --yes supabase@2.121.0 --workdir "$stack" stop --project-id cp-tt-crm-02a8-replay --no-backup || true
+          done
+          rm -f "$RUNNER_TEMP/board-import-stack.json" scripts/.board-import-row-core-generated.mjs
+          for n in 1 2 3 4 5 6; do rm -f "$RUNNER_TEMP/row-core-notifications21-sources/$n.sql"; done
+          rmdir "$RUNNER_TEMP/row-core-notifications21-sources" 2>/dev/null || true
