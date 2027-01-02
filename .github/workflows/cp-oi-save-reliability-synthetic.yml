@@ -1,0 +1,39 @@
+name: CP-OI-SAVE-RELIABILITY-01 Signed Synthetic Editor Receipt
+on:
+  push:
+    branches:
+      - diagnostic/cp-oi-save-reliability-01
+permissions:
+  contents: read
+jobs:
+  signed-synthetic-editor:
+    if: github.repository == 'wass-psti/APSYNTRACRM' && github.event_name == 'push' && github.ref == 'refs/heads/diagnostic/cp-oi-save-reliability-01'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify exact candidate parent and diagnostic scope
+        run: |
+          test "$(git rev-parse HEAD^)" = cc1fe71d774c6a6125a3d012d2733e764aec553a
+          printf '%s\n' .github/workflows/cp-oi-save-reliability-synthetic.yml scripts/cp-oi-native-02f-disposable.sh scripts/cp-oi-native-02f-signed.mjs | LC_ALL=C sort > "$RUNNER_TEMP/oi-expected-paths"
+          git diff --name-only HEAD^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/oi-observed-paths"
+          diff -u "$RUNNER_TEMP/oi-expected-paths" "$RUNNER_TEMP/oi-observed-paths"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install chromium
+      - name: Validate isolated fixture and run signed replay
+        env:
+          OI_VERIFY_MUTATIONS: '1'
+          OI_SYNTHETIC_EDITOR_ONLY: '1'
+        run: |
+          bash -n scripts/cp-oi-native-02f-disposable.sh
+          node --check scripts/cp-oi-native-02f-signed.mjs
+          node --check scripts/cp-oi-native-03-editor-browser.mjs
+          env -i PATH="$PATH" HOME="$HOME" GITHUB_ACTIONS="$GITHUB_ACTIONS" GITHUB_EVENT_NAME="$GITHUB_EVENT_NAME" GITHUB_REPOSITORY="$GITHUB_REPOSITORY" GITHUB_REF="$GITHUB_REF" OI_VERIFY_MUTATIONS=1 OI_SYNTHETIC_EDITOR_ONLY=1 bash scripts/cp-oi-native-02f-disposable.sh

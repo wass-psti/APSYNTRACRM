@@ -19,7 +19,9 @@ assert.match(authPort,/^\d+$/);assert.match(restPort,/^\d+$/);
 const workspace='00000000-0000-4000-8000-000000000001';
 const foreign='00000000-0000-4000-8000-000000000002';
 const authBase='http://127.0.0.1:'+authPort,restBase='http://127.0.0.1:'+restPort;
-const manifest=JSON.parse(readFileSync(manifestPath));
+const syntheticEditorOnly=process.env.OI_SYNTHETIC_EDITOR_ONLY==='1';
+assert.ok(!syntheticEditorOnly||(!manifestPath&&process.env.OI_VERIFY_MUTATIONS==='1'),'Synthetic replay requires no manifest and mutations enabled');
+const manifest=syntheticEditorOnly?null:JSON.parse(readFileSync(manifestPath));
 const password=randomBytes(20).toString('hex')+'Aa!';
 async function call(base,path,{method='GET',body,token}={}){
  const response=await fetch(base+path,{method,headers:{...(body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(10000)});
@@ -47,6 +49,15 @@ async function signin(scope,allowed){
 }
 await ready(authBase,'/health');await ready(restBase,'/');
 const {client,auth,api}=await signin(workspace,true);
+if(syntheticEditorOnly){
+ assert.equal(sql("select count(*) from order_intake_legacy_orders"),'0');
+ const before=sql("select count(*) from order_intake_registry");
+ await verifyOrderEditorBrowser({auth,api,workspace,sql});
+ assert.equal(Number(sql("select count(*) from order_intake_registry")),Number(before)+1);
+ assert.equal(sql("select count(*) from order_intake_legacy_orders"),'0');
+ console.log('CP_OI_SYNTHETIC_EDITOR_REPLAY_PASS: signed GoTrue and PostgREST, one new order, exact receipt replay, no historical records');
+ process.exit(0);
+}
 const rows=[];let more=true,pages=0;
 while(more){const page=await client.list({offset:rows.length,limit:100});rows.push(...page.items);more=page.hasMore;pages++;}
 assert.equal(rows.length,manifest.sourceCount+1);

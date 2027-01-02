@@ -3,7 +3,13 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-MANIFEST="${1:?Pass the private local compatibility manifest}"
+if [[ "${OI_SYNTHETIC_EDITOR_ONLY:-0}" == 1 ]]; then
+ [[ "${GITHUB_ACTIONS:-}" == true && "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REPOSITORY:-}" == wass-psti/APSYNTRACRM && "${GITHUB_REF:-}" == refs/heads/diagnostic/cp-oi-save-reliability-01 ]] || { echo "Synthetic editor mode requires the isolated diagnostic job" >&2; exit 1; }
+ [[ "${OI_VERIFY_MUTATIONS:-0}" == 1 && "${OI_VERIFY_OPERATIONAL:-0}" == 0 && "${OI_VERIFY_CONFIRMATION:-0}" == 0 && "$#" == 0 ]] || { echo "Synthetic editor mode requires mutations, no manifest, and no additional suites" >&2; exit 1; }
+ MANIFEST=""
+else
+ MANIFEST="${1:?Pass the private local compatibility manifest}"
+fi
 ID="cpoi02f-$$"; NET="$ID-net"; DB="$ID-pg"; AUTH="$ID-auth"; REST="$ID-rest"
 umask 077
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/cpoi02f-XXXXXX")
@@ -13,6 +19,16 @@ cleanup(){ docker rm -fv "$REST" "$AUTH" "$DB" >/dev/null 2>&1 || true; docker n
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+if [[ "${OI_SYNTHETIC_EDITOR_ONLY:-0}" == 1 ]]; then
+ GOTRUE_IMAGE="public.ecr.aws/supabase/gotrue:v2.197.0@sha256:1736a63078f5922b198c4cbe50f80ab9a2d3b54fe8b7b6cfb2e9dc5dbbc12c6b"
+ POSTGREST_IMAGE="public.ecr.aws/supabase/postgrest:v16.4@sha256:d155c6718ed9a9f990d159a2ab7c0a3f16944dbb6d0a0344557421042acfe0df"
+ docker pull postgres:17-alpine >/dev/null
+ docker pull "$GOTRUE_IMAGE" >/dev/null
+ docker pull "$POSTGREST_IMAGE" >/dev/null
+else
+ GOTRUE_IMAGE="public.ecr.aws/supabase/gotrue:v2.197.0"
+ POSTGREST_IMAGE="public.ecr.aws/supabase/postgrest:v16.4"
+fi
 docker network create "$NET" >/dev/null
 docker run --pull never -d --rm --network "$NET" --name "$DB" -e POSTGRES_PASSWORD="$DB_PASSWORD" postgres:17-alpine >/dev/null
 for i in $(seq 1 40); do
@@ -55,6 +71,7 @@ VALUES ('00000000-0000-4000-8000-000000000001','CP02F-FIXTURE','Fixture','2026-0
 ('00000000-0000-4000-8000-000000000001','CP02F-ARCHIVED','Fixture','2026-01-01','2026-01-02','2026-01-03','PHP',100,12,89.29,10.71,5,84.29,'Processed','Fixture','Fixture',2026);
 UPDATE public.order_intake_orders SET archived=true,archived_at=now() WHERE po_number='CP02F-ARCHIVED';
 SQL
+if [[ "${OI_SYNTHETIC_EDITOR_ONLY:-0}" != 1 ]]; then
 # Readback includes the whole payload; replay must not duplicate or update it.
 python3 scripts/order-intake-import/postgres-rehearsal-input.py "$MANIFEST" | run
 python3 scripts/order-intake-import/postgres-rehearsal-input.py "$MANIFEST" | run
@@ -107,6 +124,7 @@ fi
 grep -q 'Native PO collision' "$TMP/collision.log"
 python3 scripts/order-intake-import/postgres-rehearsal-input.py "$MANIFEST" | run
 printf 'PASS: changed payload and native PO collision rejected; exact replay preserved\n'
+fi
 
 
 run <<SQL
@@ -119,7 +137,7 @@ docker run --pull never --rm --network "$NET" \
  -e DATABASE_URL="postgres://postgres:$DB_PASSWORD@$DB:5432/postgres?sslmode=disable" \
  -e GOTRUE_DB_DRIVER=postgres -e API_EXTERNAL_URL=http://127.0.0.1:9999 \
  -e GOTRUE_SITE_URL=http://127.0.0.1:9999 -e GOTRUE_JWT_SECRET="$JWT_SECRET" \
- public.ecr.aws/supabase/gotrue:v2.197.0 auth migrate >/dev/null 2>&1
+ "$GOTRUE_IMAGE" auth migrate >/dev/null 2>&1
 docker run --pull never -d --network "$NET" --name "$AUTH" -p 127.0.0.1::9999 \
  -e GOTRUE_DB_DRIVER=postgres -e GOTRUE_DB_DATABASE_URL="postgres://postgres:$DB_PASSWORD@$DB:5432/postgres?sslmode=disable" \
  -e DATABASE_URL="postgres://postgres:$DB_PASSWORD@$DB:5432/postgres?sslmode=disable" \
@@ -128,11 +146,11 @@ docker run --pull never -d --network "$NET" --name "$AUTH" -p 127.0.0.1::9999 \
  -e GOTRUE_JWT_SECRET="$JWT_SECRET" -e GOTRUE_JWT_EXP=3600 -e GOTRUE_JWT_AUD=authenticated \
  -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true \
  -e GOTRUE_DISABLE_SIGNUP=false -e GOTRUE_MAILER_AUTOCONFIRM=true \
- public.ecr.aws/supabase/gotrue:v2.197.0 >/dev/null
+ "$GOTRUE_IMAGE" >/dev/null
 docker run --pull never -d --network "$NET" --name "$REST" -p 127.0.0.1::3000 \
  -e PGRST_DB_URI="postgres://authenticator:$DB_PASSWORD@$DB:5432/postgres" \
  -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon -e PGRST_JWT_SECRET="$JWT_SECRET" \
- public.ecr.aws/supabase/postgrest:v16.4 >/dev/null
+ "$POSTGREST_IMAGE" >/dev/null
 auth_port=$(docker port "$AUTH" 9999/tcp | tail -1 | sed 's/.*://')
 rest_port=$(docker port "$REST" 3000/tcp | tail -1 | sed 's/.*://')
 node scripts/cp-oi-native-02f-signed.mjs "$auth_port" "$rest_port" "$DB" "$MANIFEST"
