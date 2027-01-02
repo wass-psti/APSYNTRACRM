@@ -45,3 +45,32 @@ test('independent xlwt BIFF8 fixture preserves values and warns about empty form
  assert.equal(raw.sheets[0].entries[2].number,4);
  assert.deepEqual(raw.sheets[0].formulaWarnings,[{row:4,cell:'B4',column:''}]);
 });
+
+test('BIFF8 cached numeric, Boolean and text formula results do not produce missing-cache warnings',async()=>{
+ const bytes=readFileSync(new URL('./fixtures/board-import-xls/independent.xls',import.meta.url));
+ for(const value of [0,3,false,true,"abc"]){
+  const container=X.CFB.read(bytes,{type:'buffer'});
+  const workbook=X.CFB.find(container,'Workbook');
+  const data=Buffer.from(workbook.content);
+  let position=-1,recordEnd=-1;
+  for(let offset=0;offset+4<=data.length;){
+   const type=data.readUInt16LE(offset),length=data.readUInt16LE(offset+2);
+   if(type===6&&data.readUInt16LE(offset+4)===3&&data.readUInt16LE(offset+6)===1){position=offset+10;recordEnd=offset+4+length;break;}
+   if(!type&&!length)break;
+   offset+=4+length;
+  }
+  assert.notEqual(position,-1);
+  if(typeof value==='number')data.writeDoubleLE(value,position);
+  else {
+   data.fill(0,position,position+8);
+   data[position]=typeof value==='string'?0:1;
+   data[position+2]=Number(value);
+   data[position+6]=255;
+   data[position+7]=255;
+  }
+  workbook.content=typeof value==='string'?Buffer.concat([data.subarray(0,recordEnd),Buffer.from('07020600030000616263','hex'),data.subarray(recordEnd)]):data;
+  const raw=await parseImportFile(new File([X.CFB.write(container,{type:'buffer'})],'cached.xls'),{rawRows:true});
+  assert.equal(raw.sheets[0].entries[2].values[1],String(value));
+  assert.deepEqual(raw.sheets[0].formulaWarnings,[]);
+ }
+});
