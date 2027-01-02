@@ -21,10 +21,10 @@ test('mobile shell loads after existing frontend scripts and built styles', () =
 });
 
 test('mobile shell JavaScript parses and uses the signed rendered navigation catalog', () => {
-  const moduleBody = script.replace(/^import\s+\{[^}]+\}\s+from\s+['"][^'"]+['"];[ \t]*\r?\n?/m, '');
+  const moduleBody = script.replace(/^import\s+\{[^}]+\}\s+from\s+['"][^'"]+['"];[ \t]*\r?\n?/gm, '');
   assert.doesNotThrow(() => new Script(moduleBody, {filename:'frontend/mobile-home.js'}));
   assert.match(script, /lucideMarkup/);
-  assert.match(script, /<h2>Application<\/h2>/);
+  assert.match(script, /<h2>Applications<\/h2>/);
   assert.match(script, /MOBILE_ICON_ALIASES/);
   assert.match(script, /data-lucide-icon/);
   assert.doesNotMatch(script, /const glyphs\s*=\s*Object\.freeze/);
@@ -37,14 +37,14 @@ test('mobile shell JavaScript parses and uses the signed rendered navigation cat
   assert.match(script, /root\.querySelector\(':scope > \.shell'\)/);
 });
 
-test('favorites and visit history are scoped to the mounted signed workspace', () => {
+test('favorites and visit history come from the shared per-account store', () => {
   assert.match(script, /if \(shell !== lastShell \|\| workspace !== lastContext\)/);
-  assert.match(script, /favorites = null;\s*visited = \[\];\s*searchText = ''/);
-  // Recent rows omit repetitive visible visit metadata, but still come only from actual visits.
-  assert.match(script, /visited = \[\{href, when: Date\.now\(\)\}/);
-  assert.match(script, /recentList\.map\(recentRow\)/);
-  assert.doesNotMatch(script, /Visited this session/);
-  assert.match(script, /items\.all\.find\(item => item\.href === entry\.href\)/);
+  // One store for the phone home, the dashboard, the sidebar and board titles (see favorites.test.mjs).
+  const imported = text => text.match(/from '\.\/favorites\.js(\?v=[^']+)'/)?.[1];
+  assert.ok(imported(script));
+  assert.equal(imported(script), imported(app), 'the same address keeps it one module instance');
+  assert.match(script, /favorites\.list\(\)/);
+  assert.match(script, /favorites\.recent\(\)/);
   assert.doesNotMatch(script, /localStorage|sessionStorage/);
 });
 

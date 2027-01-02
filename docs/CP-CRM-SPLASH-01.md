@@ -12,7 +12,9 @@ gradients, shadows or ribbon folds.
 | Right foot | 82, 83 |
 
 Stroke 17, round caps. Violet `#7c4dff`, mint `#1fddb0`, blue `#1e8bff`, tile `#0b1230`.
-Layer order: violet, mint, blue. `frontend/apsyntra-logo.svg` is the source of
+Layer order: violet, mint, blue. Since CP-CRM-LOGO-02 the static logo has no dark tile:
+the same strokes sit on a white outline (the joined path at width 29). The splash itself
+has no outline. `frontend/apsyntra-logo.svg` is the source of
 `apsyntra-logo.webp`; if the geometry changes, change `initialization-core.css` too.
 
 **Splash loop (3.2 s).** A dot draws the A (about 1 s), the A holds (about 1 s), the line

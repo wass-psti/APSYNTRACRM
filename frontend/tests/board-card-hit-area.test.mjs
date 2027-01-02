@@ -16,11 +16,11 @@ const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
 }[c]));
 const renderCard=new Function('boardCardActionState','BOARD_CARD_LIFECYCLE_ENABLED',
- 'e','iconColor','publicBoardDescription','displayDate','state','trashBoardSelection','boardIcon',
+ 'e','iconColor','publicBoardDescription','displayDate','state','trashBoardSelection','boardIcon','favoriteButton',
  source+';return boardCard;')(
  boardCardActionState,BOARD_CARD_LIFECYCLE_ENABLED,esc,()=> 'blue',
  board=>board.description||'Description',()=> 'Nov 4, 2026',
- {showTrash:false,boardLifecycleBusy:false},new Set(),boardIcon
+ {showTrash:false,boardLifecycleBusy:false},new Set(),boardIcon,(href,label)=>'<button type="button" class="aps-star" data-favorite-href="'+href+'"></button>'
 );
 const id='30000000-0000-4000-8000-000000000001';
 const board={id,name:'Contacts',description:'Team contact list',

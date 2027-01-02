@@ -126,9 +126,15 @@ try {
       await page.locator('[data-tt-log-detail-dialog] [data-action="tt-log-detail-close"]').first().click();
       await page.locator('[data-action="tt-log-row-select"][data-record-id="record-a"]').click();
       assert.equal(await page.locator(".tt-log-admin-selected").textContent(), "1");
-      await page.locator('[data-tt-log-resize="person"]').focus();
-      await page.keyboard.press("ArrowRight");
-      assert.ok(await table.getAttribute("data-tt-log-width-person"));
+      if (width > 720) {
+        await page.locator('[data-tt-log-resize="person"]').focus();
+        await page.keyboard.press("ArrowRight");
+        assert.ok(await table.getAttribute("data-tt-log-width-person"));
+      } else {
+        // CP-TT-BRAND-02: on a phone each row is a card, so there are no columns to resize.
+        assert.equal(await page.locator('[data-tt-log-resize="person"]').isVisible(), false);
+        assert.ok(await row.evaluate(card => card.getBoundingClientRect().right <= innerWidth), "card fits");
+      }
       for (const referenceShell of [true, false]) {
         await page.evaluate(referenceShell => window.logFixture.update({ referenceShell }), referenceShell);
         assert.equal(await stage.getAttribute("data-tt-reference-shell"), referenceShell ? "" : null);

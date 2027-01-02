@@ -1,0 +1,9 @@
+/* CP-CRM-LOGO-02: the logo is the A itself with its own white outline, so it needs no tile,
+ * rounded corners or shadow. Older rules (one with !important) still draw those. */
+#app#app#app img:is(.brand-mark, .aps-board-link-gate-logo, .apsm-mark) {
+  border: 0;
+  border-radius: 0 !important;
+  background: none;
+  box-shadow: none !important;
+  object-fit: contain;
+}

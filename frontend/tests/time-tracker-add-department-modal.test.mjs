@@ -45,7 +45,7 @@ test('modal-only stylesheet uses full-width field, accessible states and mobile 
   '.tt-add-department-backdrop','#tt-add-department-name',
   'width:min(480px,calc(100vw - 32px))','height:44px',
   'padding:0 14px','font:400 15px/1.4',
-  '#5d61e833','[aria-invalid="true"]',
+  '#0f68f733','[aria-invalid="true"]',
   'gap:12px','margin:24px 0 0',
   'flex-direction:column-reverse','prefers-reduced-motion:reduce'
  ])assert.ok(css.includes(fragment),fragment);

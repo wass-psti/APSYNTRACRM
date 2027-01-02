@@ -422,7 +422,7 @@
       "source": "frontend/board/presentation/board-title-info.js",
       "sha256": "049b5463db0651e3e70bee743e00e7da1ba45dd6159f4dd683bd9a4b4cd78d55",
       "status": "imported candidate module",
-      "runtimeSha256": "f75702902f8b04be68db1223f04055e6bc29b3b2e11111cb04f8d31641354448"
+      "runtimeSha256": "51c9ce9aea4e133dfdd369425c8b06a9e8ff18fe0a2ef8b9cffcbc1cbd85e094"
     },
     {
       "path": "frontend/board/presentation/column-description.js",

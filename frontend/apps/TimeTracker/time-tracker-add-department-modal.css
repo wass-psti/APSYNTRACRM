@@ -27,18 +27,18 @@
 .tt-add-department-backdrop .tt-add-department-close:focus-visible,
 .tt-add-department-backdrop .tt-add-department-cancel:focus-visible,
 .tt-add-department-backdrop .tt-add-department-primary:focus-visible{
- outline:3px solid #a6abff;outline-offset:2px
+ outline:3px solid #84b3ff;outline-offset:2px
 }
 .tt-add-department-backdrop .tt-add-department-info{
  display:flex;align-items:flex-start;gap:10px;
  margin:0 0 20px;padding:12px 16px;border-radius:10px;
- background:var(--purple-soft,#eeefff);color:#59627c;
+ background:var(--purple-soft,#e8f1ff);color:#59627c;
  font:400 13px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif
 }
 .tt-add-department-backdrop .tt-add-department-info-icon{
  display:grid;place-items:center;flex:none;width:16px;height:16px;
- margin-top:2px;border:1.5px solid var(--purple,#5d61e8);border-radius:50%;
- color:var(--purple,#5d61e8);font:700 11px/1 Inter,sans-serif
+ margin-top:2px;border:1.5px solid var(--purple,#0f68f7);border-radius:50%;
+ color:var(--purple,#0f68f7);font:700 11px/1 Inter,sans-serif
 }
 .tt-add-department-backdrop .tt-add-department-field{
  display:flex;flex-direction:column;gap:0;margin:0
@@ -59,8 +59,8 @@
 .tt-add-department-backdrop #tt-add-department-name::placeholder{color:#929bb0}
 .tt-add-department-backdrop #tt-add-department-name:hover:not(:disabled){border-color:#8b99b4}
 .tt-add-department-backdrop #tt-add-department-name:focus{
- border-color:var(--purple,#5d61e8);
- box-shadow:0 0 0 4px #5d61e833
+ border-color:var(--purple,#0f68f7);
+ box-shadow:0 0 0 4px #0f68f733
 }
 .tt-add-department-backdrop #tt-add-department-name[aria-invalid="true"]{
  border-color:var(--red,#d95067);box-shadow:0 0 0 4px #d9506726
@@ -85,14 +85,14 @@
 }
 .tt-add-department-backdrop .tt-add-department-cancel:hover:not(:disabled){background:#f6f8fc}
 .tt-add-department-backdrop .tt-add-department-primary{
- border:1px solid var(--purple,#5d61e8);
- background:var(--purple,#5d61e8);color:#fff
+ border:1px solid var(--purple,#0f68f7);
+ background:var(--purple,#0f68f7);color:#fff
 }
 .tt-add-department-backdrop .tt-add-department-primary:hover:not(:disabled){
- background:#4f53d4;border-color:#4f53d4
+ background:#1c5fca;border-color:#1c5fca
 }
 .tt-add-department-backdrop .tt-add-department-primary:active:not(:disabled){
- background:#4246bf;border-color:#4246bf
+ background:#0756d8;border-color:#0756d8
 }
 .tt-add-department-backdrop .tt-add-department-actions button:disabled{
  opacity:.5;cursor:not-allowed

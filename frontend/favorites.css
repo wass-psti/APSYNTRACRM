@@ -1,0 +1,60 @@
+/* CP-CRM-FAVORITES-01: stars, the dashboard's pinned row and the sidebar's Favorites list.
+ * Filled gold = pinned by this account. Empty outline = not pinned. */
+#app .aps-star {
+  display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0;
+  border: 0; border-radius: 8px; background: transparent; color: var(--ws-muted); box-shadow: none; cursor: pointer;
+}
+#app .aps-star svg { width: 18px; height: 18px; }
+#app .aps-star:hover { background: var(--ws-tint); color: var(--ws-accent); }
+#app .aps-star:focus-visible { outline: 2px solid var(--ws-focus); outline-offset: -2px; }
+#app .aps-star[aria-pressed="true"] { color: #f5a800; }
+#app .aps-star[aria-pressed="true"] svg { fill: currentColor; }
+html[data-aps-monday-theme="dark"] #app .aps-star[aria-pressed="true"] { color: #ffc53d; }
+
+/* Dashboard */
+#app .aps-overview .dash-favorites { margin: 22px 0 24px; padding: 18px 22px 20px; border-radius: 20px; background: linear-gradient(100deg, #7c4dff, #1668e3); color: #fff; }
+#app#app .aps-overview .dash-favorites .section-title { margin: 0 0 12px; color: #fff; font-size: 18px; }
+#app .aps-overview .dash-favorites .dash-count { background: rgb(255 255 255 / .2); color: #fff; }
+#app .dash-favorites-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+#app .dash-favorite { display: flex; align-items: center; min-width: 0; padding-right: 8px; border-radius: 14px; background: var(--ws-surface); color: var(--ws-ink); }
+#app .dash-favorite > a { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; padding: 12px 4px 12px 14px; border-radius: inherit; color: inherit; }
+#app .dash-favorite > a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+#app .dash-favorite-icon { display: grid; place-items: center; flex: 0 0 38px; height: 38px; border-radius: 11px; background: var(--ws-tint); color: var(--ws-accent); }
+#app .dash-favorite-icon svg { width: 20px; height: 20px; }
+#app .dash-favorite-copy { min-width: 0; }
+#app .dash-favorite-copy > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#app .dash-favorite-copy strong { font-size: 14px; font-weight: 600; line-height: 1.4; }
+#app .dash-favorite-copy small { color: var(--ws-muted); font-size: 12px; }
+#app .dash-favorites-empty { margin: 0; color: #fff; font-size: 14px; }
+#app .aps-overview.dash-searching .dash-favorites { display: none; }
+#app .dash-app-cell { position: relative; display: grid; min-width: 0; }
+#app .dash-app-cell:has(> .dash-app[hidden]) { display: none; }
+#app .dash-app-cell > .aps-star { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); }
+html #app#app .shell .aps-overview[data-overview-design] .dash-app-cell > .dash-app { padding-right: 46px; }
+#app .board-card-top > .aps-star { margin-left: auto; }
+#app .overview-board-grid .board-card-top > .aps-star { margin: 0 auto; }
+
+/* Sidebar */
+#app .aps-sidebar .aps-favorites { margin: 10px 0 2px; }
+#app .aps-sidebar .aps-favorites[hidden], #app .shell.sidebar-user-collapsed .aps-sidebar .aps-favorites { display: none; }
+#app .aps-sidebar .aps-favorites-title { margin: 0; padding: 6px 10px; color: var(--side-ink, var(--ws-ink)); font-size: 14px; font-weight: 600; }
+#app .aps-sidebar .aps-favorites ul { margin: 0; padding: 0 8px; list-style: none; }
+#app .aps-sidebar .aps-favorites li { position: relative; display: flex; align-items: center; border-radius: 6px; }
+#app .aps-sidebar .aps-favorites li:hover { background: var(--side-hover, var(--ws-tint)); }
+#app .aps-sidebar .aps-favorites a { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; min-height: 34px; padding: 4px 4px 4px 22px; color: inherit; font-size: 14px; }
+#app .aps-sidebar .aps-favorites a > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#app .aps-sidebar .aps-favorites a:focus-visible { outline: 2px solid var(--ws-focus); outline-offset: -2px; border-radius: 6px; }
+#app .aps-sidebar .aps-favorites-icon { display: grid; flex: none; }
+#app .aps-sidebar .aps-favorites-icon svg { width: 18px; height: 18px; }
+#app .aps-sidebar .aps-star { width: 28px; height: 28px; }
+#app .aps-sidebar .aps-star svg { width: 16px; height: 16px; }
+/* In the Content list the star appears with the row's other button. */
+#app .aps-sidebar .aps-content-item > .aps-star { position: absolute; inset-inline-end: 4px; top: 3px; opacity: 0; }
+#app .aps-sidebar .aps-content[data-content-editable="true"] .aps-content-item > .aps-star { inset-inline-end: 32px; }
+#app .aps-sidebar .aps-content-item:has(> .aps-sidebar-app-group) > .aps-star { inset-inline-end: 34px; }
+#app .aps-sidebar .aps-content[data-content-editable="true"] .aps-content-item:has(> .aps-sidebar-app-group) > .aps-star { inset-inline-end: 62px; }
+#app .aps-sidebar .aps-content-item:is(:hover, :focus-within) > .aps-star { opacity: 1; }
+#app .aps-sidebar .aps-content-item:is(:hover, :focus-within) > :is(a, .aps-sidebar-app-group) .nav-label { padding-inline-end: 30px; }
+#app .aps-sidebar .aps-content[data-content-editable="true"] .aps-content-item:is(:hover, :focus-within) > :is(a, .aps-sidebar-app-group) .nav-label { padding-inline-end: 56px; }
+#app .shell.sidebar-user-collapsed .aps-sidebar .aps-star { display: none; }
+@media (hover: none) { #app .aps-sidebar .aps-content-item > .aps-star { opacity: 1; } }

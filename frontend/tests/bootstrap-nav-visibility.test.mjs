@@ -22,7 +22,7 @@ const renderSidebar=new Function('state','TRADELINK_BOARD_ID','TRADELINK_APPLICA
  'renderWorkspaceInviteLaunch','workspaceName','name','initials','e','sidebarIcon',
  'signedCrmRoleLabel','signedCrmIdentityLabel','workspaceRelationLabel','currentSidebarNavigation',
  'BOARD_MODULES','STANDALONE_APPLICATION_MODULE_KEYS','moduleByBoardName','workspaceApplicationsForNavigation','isStandaloneApplicationBoard','boardIcon','appSidebarPilotNavigation','renderSidebarPilotGroup','sidebarGroupForApplication',
- 'buildContentView','renderContentSection','foldersForCurrent','readOpenFolders','orderApplications','coordinatedApplication','currentWorkspaceDirectory',
+ 'buildContentView','renderContentSection','foldersForCurrent','readOpenFolders','orderApplications','coordinatedApplication','currentWorkspaceDirectory','favoriteSidebarMarkup','favoriteButton',
  sidebarSource+'\nreturn {html:sidebar(),manage:manageWorkspaceItems()};');
 const nav=(href,label)=>`<a class="nav-link" href="${href}" data-global-search-application="true"><span class="nav-label">${label}</span></a>`;
 const render=({roleVerified,platform_role='employee',search='',workspaceId='test-workspace',boards=[],workspaceTransitionPending=false,withManage=false})=>{
@@ -31,7 +31,7 @@ const render=({roleVerified,platform_role='employee',search='',workspaceId='test
   context:{user_id:'test-user',workspace_id:workspaceId,profile:{platform_role}}},
  '264ca40d-6e4a-4e4f-97e6-3bd77c97cd88','#/tradelink','#/fueltrack',{search},showEngineeringDiagnostics,nav,()=>'',()=>'',()=> 'Test workspace',()=> 'Test user',()=> 'TU',String,()=>'',signedCrmRoleLabel,signedCrmIdentityLabel,workspaceRelationLabel,()=> 'overview',
  [],new Set(),()=>null,workspaceApplicationsForNavigation,()=>false,boardIcon,()=>({}),renderSidebarPilotGroup,sidebarGroupForApplication,
- buildContentView,renderContentSection,foldersForCurrent,()=>new Set(),orderApplications,()=>false,()=>null);
+ buildContentView,renderContentSection,foldersForCurrent,()=>new Set(),orderApplications,()=>false,()=>null,()=>'',()=>'');
  return withManage?out:out.html;
 };
 const contentNav=html=>html.split('<nav class="nav-list aps-content-nav" aria-label="Content">')[1].split('</nav>')[0];

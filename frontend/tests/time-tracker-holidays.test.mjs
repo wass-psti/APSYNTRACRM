@@ -72,13 +72,13 @@ test('Reports: chip on the date and a "Worked on holidays" table per employee',(
  assert.match(html,/ttr-chip ttr-holiday-regular[^>]*>Regular holiday</);
  const panel=html.slice(html.indexOf('Worked on holidays'));
  assert.match(panel,/Regular holiday<\/th>[\s\S]*Special non-working<\/th>[\s\S]*Special working<\/th>/);
- assert.match(panel,/Ana Cruz[\s\S]*?<td>1<\/td><td>1<\/td><td>—<\/td>/);
+ assert.match(panel,/Ana Cruz[\s\S]*?<td[^>]*>1<\/td><td[^>]*>1<\/td><td[^>]*>—<\/td>/);
  assert.doesNotMatch(panel.slice(0,panel.indexOf('</section>')),/Ben Reyes/);
 });
 test('Calendar: HR list with type and place; Manage holidays only for HR; built-in list without the migration',()=>{
  const html=renderReferenceCalendar(snapshot(),new Date('2027-01-20T02:00:00Z'),'2027-01','');
  assert.match(html,/Cebu City Charter Day \(Cebu Office\)/);
- assert.match(html,/<td>Cebu City Charter Day<\/td><td> <span class="ttr-chip ttr-holiday-special"[^>]*>Special non-working<\/span><\/td><td>Cebu Office<\/td>/);
+ assert.match(html,/<td[^>]*>Cebu City Charter Day<\/td><td[^>]*> <span class="ttr-chip ttr-holiday-special"[^>]*>Special non-working<\/span><\/td><td[^>]*>Cebu Office<\/td>/);
  assert.match(html,/data-action="tt-holiday-manage"/);assert.match(html,/National and office holidays/);
  const employee=renderReferenceCalendar(snapshot({...model,canManage:false}),new Date('2027-01-20T02:00:00Z'),'2027-01','');
  assert.doesNotMatch(employee,/tt-holiday-manage/);

@@ -53,7 +53,7 @@ import {syncProjectLeads,PROJECT_LEADS_SECTION,PROJECT_LEADS_ROUTE,PROJECT_LEADS
 import {parseProjectLeadsView,projectLeadsHref} from './apps/ProjectLeads/navigation.js';
 import {syncIntracom} from './intracom-host.js?v=cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210-cp-crm-app-sidebar-01i-cp-platform-initial-render-01b-cp-crm-fluid-layout-01d-cp-ic-feed-latest-01-cp-crm-splash-02';
 import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210-fluid-layout-01c-cp-form-dismissal-01a-shared-media-01-replies-01-preferences-01-discovery-01-customization-01-polls-01-group-identity-01-albums-01-cp-global-refresh-02d-cp-crm-splash-02';
-import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-tt-edit-attendance-ui-01a-20261212-cp-tt-clockout-confirm-01-20261217-cp-tt-log-range-01-20261225-cp-tt-holidays-01-20261225-cp-crm-splash-02';
+import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-tt-edit-attendance-ui-01a-20261212-cp-tt-clockout-confirm-01-20261217-cp-tt-log-range-01-20261225-cp-tt-holidays-01-20261225-cp-crm-splash-02-cp-crm-home-03';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP,intracomHref,parseIntracomView} from './intracom-route.js';
 import {CHATROOM_SECTION,CHATROOM_ROUTE,CHATROOM_HOST_MARKUP} from './chatroom-route.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01-cp-role-inline-center-02-cp-global-refresh-02g-cache-cp-crm-splash-02';
@@ -109,7 +109,9 @@ import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from
 import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a-shell01-cp-shell-06-cp-ws-teams-14';
 import {parseContentTree,createContentTreeRefresh,buildContentView,materializeTree,flattenTree,nodeKey,moveNode,addFolder,renameFolder,
  recolorFolder,deleteFolder,sortTreeAlphabetically,moveTargets,findFolder,readOpenFolders} from './sidebar-content-tree.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01';
-import {renderContentSection,mountContentTree,openContentMenu} from './sidebar-content-ui.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01-stable-nav-01-cp-board-import-parity-01c';
+import {favorites,favoriteRef,FAVORITES_EVENT} from './favorites.js?v=cp-crm-favorites-01';
+import {PHONE_QUERY,isLastPlace,readLastPlace,rememberPlace,shouldOpenHome,watchLanding} from './session-landing.js?v=cp-crm-landing-01';
+import {renderContentSection,mountContentTree,openContentMenu} from './sidebar-content-ui.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01-stable-nav-01-cp-board-import-parity-01c-cp-crm-home-03';
 import {setWorkspaceDirectory} from './organization/workspace-directory.js?v=cp-ws-dir-07';
 import {installPersonCards} from './organization/person-card.js?v=cp-ws-teams-14';
 import {AccountInviteClient,accountInviteDraft} from './account-invite-client.js?v=cp-ws-account-invite-06';
@@ -140,7 +142,7 @@ import {createSidebarResize} from './sidebar-resize.js?v=cp-crm-perf-02-board-mo
 import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
-import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer-cp-board-import-parity-01b-cp-content-persist-02-cp-board-invite-departments-01-cp-crm-cache-01a-cp-crm-db-query-01a-cp-ws-mgmt-01-cp-ws-delete-01-cp-board-rows-01-cp-board-profile-availability-11-cp-board-views-12-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16-cp-board-import-parity-01d4-hierarchy';
+import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer-cp-board-import-parity-01b-cp-content-persist-02-cp-board-invite-departments-01-cp-crm-cache-01a-cp-crm-db-query-01a-cp-ws-mgmt-01-cp-ws-delete-01-cp-board-rows-01-cp-board-profile-availability-11-cp-board-views-12-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-column-types-16-cp-board-import-parity-01d4-hierarchy-cp-crm-favorites-01';
 import {nativeApplicationContextMatches,nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,workspaceRouteAllowsBoardCatalogFallback} from './native-application-access.js?v=cp-ft-native-refresh-context-01-20261229';
 import {applicationRoleModuleForState,auxiliaryAccessModuleForState,nativeRoleModuleForMountedRoute} from './application-role-tabs.js?v=cp-native-application-discovery-01a';
 import {BoardCacheChannel,invalidateBoardCacheFromHint} from './board/cache-channel.js';
@@ -349,7 +351,7 @@ import {prepareFundTrackerRegistrySolid,mountFundTrackerRegistrySolid,disposeFun
 import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref,fundTrackerReadCompanyCode} from './fund-tracker-application.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js?v=cp-tt-lrm-profile-45-20261217';
 import {timeTrackerReportLeaveRows} from './apps/TimeTracker/time-tracker-report-leave.js';
-import {renderTimeTrackerNative,refreshReferenceReportSearch,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js?v=cp-tt-reports-leave-41-20261217-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223-cp-tt-holidays-01-20261225-cp-tt-ot-snapshot-perf-01-20261225-cp-tt-log-holiday-col-01-range-02-20261225-cp-tt-log-row-undefined-01-20261226-cp-crm-interaction-perf-01b-cp-global-refresh-02h-cp-tt-ot-row-menu-01-20261229-cp-crm-db-query-01a-dir-07';
+import {renderTimeTrackerNative,refreshReferenceReportSearch,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js?v=cp-tt-reports-leave-41-20261217-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223-cp-tt-holidays-01-20261225-cp-tt-ot-snapshot-perf-01-20261225-cp-tt-log-holiday-col-01-range-02-20261225-cp-tt-log-row-undefined-01-20261226-cp-crm-interaction-perf-01b-cp-global-refresh-02h-cp-tt-ot-row-menu-01-20261229-cp-crm-db-query-01a-dir-07-cp-crm-home-03';
 import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft,timeTrackerWorkNoteRule,isTimeTrackerFieldLocation,timeTrackerWorkNoteLabel} from './time-tracker-offsite-note.js';
 import {mountTimeTrackerPixi,stopTimeTrackerPixi} from './time-tracker-pixi-scene.js';
 import {startSelectExperience} from './select-experience.js?v=cp-crm-dropdown-02a2-20261205';
@@ -592,6 +594,20 @@ const tradeLinkAttachments=new TradeLinkAttachmentClient({auth,api:db});
 const row01BootId=crypto.randomUUID();
 import {changeShiftDialog} from './apps/TimeTracker/change-shift.js';
 const timeTracker=new TimeTrackerNativeClient({auth,api:db});
+const placeStorage=(()=>{try{return window.localStorage;}catch{return null;}})();
+favorites.configure({
+ scope:()=>auth.isSignedIn&&state.context?.user_id===auth.userId?{userId:auth.userId,workspaceId:state.context.workspace_id}:null,
+ rpc:(rpcName,args)=>db.rpc(rpcName,args),
+ person:()=>state.context?{name:currentAppOjtIdentity()?.name||name(),initials:initials(currentAppOjtIdentity()?.name||name())}:null,
+ onError:error=>toast(error.message,true)
+});
+window.addEventListener(FAVORITES_EVENT,syncFavoriteSurfaces);
+root.addEventListener('click',event=>{
+ const star=event.target.closest?.('[data-favorite-href]');
+ if(!star)return;
+ event.preventDefault();event.stopPropagation();
+ void favorites.toggle(star.dataset.favoriteHref);
+});
 const timeTrackerOjt=new TimeTrackerOjtClient({auth,api:db});
 const ojtIdentityGate=new OjtIdentityGate({client:timeTrackerOjt,storage:(()=>{try{return window.sessionStorage;}catch{return null;}})()});
 let ojtGateMarkup='';
@@ -1908,7 +1924,7 @@ function sidebar(){
 
   <div class="sidebar-nav-scroll" id="sidebar-navigation-content">
    <nav class="nav-list" aria-label="Primary">`+nav+`</nav>
-   `+contentSidebarMarkup(selectedNav)+`
+   `+favoriteSidebarMarkup()+contentSidebarMarkup(selectedNav)+`
   </div>
  </aside>`;
 }
@@ -1948,7 +1964,8 @@ function contentSidebarMarkup(selectedNav=currentSidebarNavigation()){
   // Folders open and close only when the person toggles them.
   forceOpen:[],
   renderApp:(route,item)=>sidebarApplicationEntry(item.app,selectedNav,pilot),
-  renderBoard:(id,item)=>contentBoardLink(item.board,selectedNav)
+  renderBoard:(id,item)=>contentBoardLink(item.board,selectedNav),
+  renderStar:(href,label)=>favoriteButton(href,label)
  })+(state.boardCatalogError?'<div class="sidebar-empty-recent">Board catalog unavailable</div>':'');
 }
 const contentScope=()=>appOrderScope();
@@ -2829,7 +2846,7 @@ function boardCard(board,index,catalog){
     (trashBoardSelection.has(board.id)?'checked ':'')+(state.boardLifecycleBusy?'disabled ':'')+
     'aria-label="Select '+e(board.name)+' for permanent deletion"/><span>Select</span></label>':'')+
    '<span class="board-symbol '+iconColor(index)+'" aria-hidden="true">'+
-   boardIcon(board)+'</span>'+options+'</div>'+
+   boardIcon(board)+'</span>'+(board.status==='trashed'||board.status==='archived'?'':favoriteButton('#/boards/'+board.id,String(board.name||'Untitled board')))+options+'</div>'+
   '<a class="board-card-main" href="'+href+'" aria-label="Open '+e(board.name||'Untitled board')+'"><h3>'+e(board.name||'Untitled board')+'</h3>'+
   '<p>'+e(publicBoardDescription(board))+'</p>'+
   '<div class="board-card-footer"><span>▤ '+(Number(board.item_count)||0)+' items</span>'+
@@ -2886,6 +2903,7 @@ function overview(){
   </svg>
  </section>
  `+(state.boardCatalogError?'<div class="panel boards-empty-state" role="alert"><strong>Board catalog temporarily unavailable</strong><p>'+e(state.boardCatalogError)+'</p><p>Application navigation remains available in the sidebar. Retry workspace refresh to restore board discovery.</p><button type="button" class="secondary" data-action="refresh">Retry workspace refresh</button></div>':'')+ `
+ `+dashboardFavorites()+`
  <div class="overview-directory">
  `+dashboardApps()+`
  <section class="overview-board-section" aria-labelledby="overview-boards-title">
@@ -2938,6 +2956,54 @@ function dashboardSearch(){
   <p class="dash-search-status" data-dashboard-status role="status" aria-live="polite"></p>
  </section>`;
 }
+/** CP-CRM-FAVORITES-01: one star for every app and board. Filled = pinned by this account. */
+function favoriteButton(href,label,className=''){
+ const on=favorites.has(href),text=(on?'Remove ':'Add ')+label+(on?' from favorites':' to favorites');
+ return '<button type="button" class="aps-star'+(className?' '+className:'')+'" data-favorite-href="'+e(href)+'" data-favorite-label="'+e(label)+
+  '" aria-pressed="'+on+'" aria-label="'+e(text)+'" title="'+(on?'Remove from favorites':'Add to favorites')+'">'+sidebarIcon('star')+'</button>';
+}
+/** This account's pins that its own access still lists, oldest first. */
+function favoriteDestinations(){
+ const apps=new Map(navigationApplications().map(app=>[favoriteRef(app.href),{href:app.href,label:app.label,type:'App',icon:()=>sidebarIcon(app.icon)}]));
+ const boards=new Map(contentBoards().map(board=>['board:'+board.id,{href:'#/boards/'+board.id,label:String(board.name||'Untitled board'),type:'Board',icon:()=>boardIcon(board)}]));
+ return favorites.list().map(ref=>apps.get(ref)||boards.get(ref)).filter(Boolean);
+}
+function dashboardFavorites(){
+ const items=favoriteDestinations();
+ return `<section class="dash-favorites overview-entrance" aria-labelledby="dash-favorites-title" data-dashboard-favorites>
+  <h2 id="dash-favorites-title" class="section-title">My favorites`+(items.length?' <span class="dash-count">'+items.length+'</span>':'')+`</h2>
+  `+(items.length?'<div class="dash-favorites-list">'+items.map(item=>'<div class="dash-favorite"><a href="'+e(item.href)+'"><span class="dash-favorite-icon" aria-hidden="true">'+item.icon()+'</span>'+
+   '<span class="dash-favorite-copy"><strong>'+e(item.label)+'</strong><small>'+item.type+'</small></span></a>'+favoriteButton(item.href,item.label)+'</div>').join('')+'</div>':
+   '<p class="dash-favorites-empty">Press the star on any app or board to pin it here.</p>')+`
+ </section>`;
+}
+function favoriteSidebarMarkup(){
+ const items=favoriteDestinations();
+ return '<section class="aps-favorites" aria-label="Favorites" data-sidebar-favorites'+(items.length?'':' hidden')+'><h2 class="aps-favorites-title">Favorites</h2><ul>'+
+  items.map(item=>'<li><a href="'+e(item.href)+'" title="'+e(item.label)+'"><span class="aps-favorites-icon" aria-hidden="true">'+item.icon()+'</span><span>'+e(item.label)+'</span></a>'+
+   favoriteButton(item.href,item.label)+'</li>').join('')+'</ul></section>';
+}
+/** Redraw only what shows pins; the page, its scroll position and typing stay. */
+function syncFavoriteSurfaces(){
+ if(!auth.isSignedIn||!state.context)return;
+ const focused=document.activeElement?.closest?.('[data-favorite-href]'),focusHref=focused?.dataset.favoriteHref;
+ const area=focused?.closest('.dash-favorites,.aps-favorites')?'':focused;
+ for(const [selector,markup] of [['.main [data-dashboard-favorites]',dashboardFavorites],['.aps-sidebar [data-sidebar-favorites]',favoriteSidebarMarkup]]){
+  const old=root.querySelector(selector);if(!old)continue;
+  const holder=document.createElement('div');holder.innerHTML=markup();
+  const next=holder.firstElementChild;next.classList.remove('overview-entrance');
+  if(old.innerHTML!==next.innerHTML||old.hidden!==next.hidden)old.replaceWith(next);
+ }
+ for(const button of root.querySelectorAll('[data-favorite-href]')){
+  const on=favorites.has(button.dataset.favoriteHref);
+  if(button.getAttribute('aria-pressed')===String(on))continue;
+  button.setAttribute('aria-pressed',String(on));button.title=on?'Remove from favorites':'Add to favorites';
+  button.setAttribute('aria-label',(on?'Remove ':'Add ')+button.dataset.favoriteLabel+(on?' from favorites':' to favorites'));
+ }
+ // Removing a pin from a list takes its button away: keep keyboard focus nearby.
+ if(focusHref&&!area&&!document.activeElement?.closest?.('[data-favorite-href]'))
+  (root.querySelector('[data-favorite-href="'+CSS.escape(focusHref)+'"]')||root.querySelector('.dash-favorites .aps-star'))?.focus({preventScroll:true});
+}
 function dashboardApps(){
  const apps=dashboardApplications();
  if(!apps.length)return '';
@@ -2945,9 +3011,9 @@ function dashboardApps(){
   <div class="section-header overview-section-heading"><div class="overview-heading-copy"><span class="overview-section-eyebrow">LAUNCHPAD</span>
    <h2 id="dash-apps-title" class="section-title">Applications <span class="dash-count">`+apps.length+`</span></h2>
    <p class="overview-board-count">`+(state.contentTree?.workspaceId===state.context?.workspace_id&&state.contentTree?.canEdit===true?'Arrange apps under Content in the sidebar to set this order for everyone in the workspace.':'Your workspace administrators set this order.')+`</p></div></div>
-  <div class="dash-app-grid">`+apps.map(app=>'<a class="dash-app" href="'+e(app.href)+'" data-dashboard-item data-dashboard-text="'+e(app.label)+'">'+
+  <div class="dash-app-grid">`+apps.map(app=>'<div class="dash-app-cell">'+'<a class="dash-app" href="'+e(app.href)+'" data-dashboard-item data-dashboard-text="'+e(app.label)+'">'+
    '<span class="dash-app-icon" aria-hidden="true">'+sidebarIcon(app.icon)+'</span>'+
-   '<span class="dash-app-name">'+e(app.label)+'</span><span class="dash-app-open" aria-hidden="true">'+overviewIcon('arrow')+'</span></a>').join('')+`</div>
+   '<span class="dash-app-name">'+e(app.label)+'</span><span class="dash-app-open" aria-hidden="true">'+overviewIcon('arrow')+'</span></a>'+favoriteButton(app.href,app.label)+'</div>').join('')+`</div>
   <p class="dash-none" data-dashboard-none hidden>No applications match.</p>
  </section>`;
 }
@@ -5130,7 +5196,7 @@ function updateOpenProfileIdentity({nameSaved=false}={}){
  const scope=profileSettingsCurrent()?session.dialog:null;
  const trigger=root.querySelector('[data-account-menu-trigger]');
  if(trigger){trigger.dataset.accountName=name();const label=trigger.querySelector('[data-avatar-initials]');if(label)label.textContent=initials(name());}
- const mobileAvatar=root.querySelector('.apsm-home .apsm-avatar');if(mobileAvatar)mobileAvatar.textContent=initials(name());
+ const mobileAvatar=root.querySelector('.apsm-home .apsm-avatar [data-avatar-initials]');if(mobileAvatar)mobileAvatar.textContent=initials(name());
  const welcome=root.querySelector('#overview-title.dash-welcome');
  if(welcome)welcome.textContent='Welcome to APSYNTRA CRM, '+name().split(' ')[0]+'!';
  if(scope){
@@ -12663,6 +12729,8 @@ async function onRoute(){
   return;
  }
  refreshNotificationScope();
+ void favorites.refresh();
+ favorites.visit(location.hash);rememberPlace(placeStorage,location.hash||routeHome);
  sidebarMobileOpen=false;
  const hash=location.hash||routeHome;
  const routePath=hash.split('?')[0];
@@ -13359,7 +13427,9 @@ async function login(form){
  if(state.authBusy)return;
  const email=String(new FormData(form).get('email')||'');
  const password=String(new FormData(form).get('password')||'');
- const sharedUpdateHash=parseBoardUpdateLink(location.hash)||parseBoardItemLink(location.hash)?location.hash:null;
+ // CP-CRM-LANDING-01: an item link someone followed is kept; the page that was
+ // simply open when the session ended is not, so signing in opens Home.
+ const sharedUpdateHash=(parseBoardUpdateLink(location.hash)||parseBoardItemLink(location.hash))&&!isLastPlace(placeStorage,location.hash)?location.hash:null;
  // A board invite link (#/boards/<id>?join=<token>) continues after sign-in and joins the board.
  const boardJoinHash=/^#\/boards\/[0-9a-f-]{36}\?/.test(location.hash)&&boardJoinTokenFromHash(location.hash)?location.hash:null;
  const submit=form.querySelector('[type="submit"]');
@@ -25831,6 +25901,28 @@ auth.onSessionChange=(event)=>{
  if(state.authBusy)return;
  if(auth.isSignedIn&&!state.context)void boot();
 };
+// CP-CRM-LANDING-01: a phone reopening its last tab starts on Home (session-landing.js).
+let landingChecked=false;
+function openHomeAfterBreak(){
+ if(landingChecked)return;
+ landingChecked=true;
+ const query=new URLSearchParams(location.search),shortcut=query.get('open')==='shortcut';
+ if(shortcut){
+  query.delete('open');
+  history.replaceState(null,'',location.pathname+(query.size?'?'+query:'')+location.hash);
+ }
+ if(pendingInvitation||!shouldOpenHome({hash:location.hash,last:readLastPlace(placeStorage),shortcut,
+  phone:window.matchMedia(PHONE_QUERY).matches,discarded:document.wasDiscarded===true,
+  navigation:performance.getEntriesByType?.('navigation')[0]?.type}))return;
+ history.replaceState(null,'',location.pathname+location.search+routeHome);
+ approvedRouteHash=routeHome;
+}
+watchLanding({storage:placeStorage,active:()=>auth.isSignedIn&&Boolean(state.context),
+ // Never walk away from unfinished work: an open window, a draft, or text someone typed.
+ canLeave:()=>!modal&&!tradeLinkDraftRoute()&&!state.ttBusy&&!document.querySelector('dialog[open],[role="dialog"]:popover-open')&&
+  ![...root.querySelectorAll('.main :is(input,textarea)')].some(field=>!['search','checkbox','radio','hidden'].includes(field.type)&&field.value!==field.defaultValue)&&
+  !root.querySelector('.main [contenteditable="true"]:focus'),
+ goHome:()=>{location.hash=routeHome;}});
 async function boot(){
  if(startupBusy)return;
  startupBusy=true;
@@ -25848,6 +25940,7 @@ async function boot(){
    pendingInvitation=captureInvitationLink(location,history);
    if(pendingInvitation)approvedRouteHash=location.hash;
   }
+  openHomeAfterBreak();
   const callback=captureAuthReturn(location,history);
   if(callback){
    // Recovery tokens are never installed as normal CRM sessions. Keep any

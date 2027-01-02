@@ -26,7 +26,7 @@ import {renderTimeTrackerTeam} from './time-tracker-team.js';
 import {renderTimeTrackerEmployees,canViewTimeTrackerEmployees} from './time-tracker-application.js';
 import {renderTimeTrackerMonitor} from './time-tracker-monitor.js';
 import {renderTimeTrackerGps} from './time-tracker-gps.js';
-import {renderReferenceOverview,renderReferenceReports,renderReferenceCalendar,renderReferenceHours,renderReferenceMonitor,refreshReferenceReportSearch} from './time-tracker-reference-pages.js?v=cp-tt-holidays-2027-44-20261217-cp-tt-log-row-undefined-01-20261226-cp-crm-interaction-perf-01b-cp-tt-ot-row-menu-01-20261229-cp-crm-db-query-01a-dir-07';
+import {renderReferenceOverview,renderReferenceReports,renderReferenceCalendar,renderReferenceHours,renderReferenceMonitor,refreshReferenceReportSearch} from './time-tracker-reference-pages.js?v=cp-tt-holidays-2027-44-20261217-cp-tt-log-row-undefined-01-20261226-cp-crm-interaction-perf-01b-cp-tt-ot-row-menu-01-20261229-cp-crm-db-query-01a-dir-07-cp-tt-brand-02';
 
 export {refreshReferenceReportSearch};
 
@@ -67,16 +67,14 @@ const TT_PAGE_DESCRIPTIONS=Object.freeze({
  monitor:'API health and operational diagnostics · on demand, no recurring telemetry.',
  gps:'Locations come only from recorded clock-in and clock-out events.'
 });
-/** Decorative banner art: replaceable static SVGs in frontend/assets/tt-banners/
- * (waves.svg + one icon card per page). Plain <img>: cached, decoded off the main
- * thread, fixed size so nothing shifts while loading. */
+/** Page icon: a small static SVG per page in frontend/assets/tt-banners/. Plain <img>:
+ * cached, decoded off the main thread, fixed size so nothing shifts while loading. */
 const TT_BANNER_ART='./frontend/assets/tt-banners/';
 const TT_BANNER_ICONS=new Set(['overview','clock','employees','log','ot','leave','reports','calendar','hours','team','monitor','gps']);
 function bannerArt(view){
- return '<img class="tt-page-banner-waves" src="'+TT_BANNER_ART+'waves.svg" alt="" aria-hidden="true" width="1000" height="140" decoding="async" draggable="false">'+
-  (TT_BANNER_ICONS.has(view)?'<img class="tt-page-banner-icon" src="'+TT_BANNER_ART+view+'.svg" alt="" aria-hidden="true" width="120" height="100" decoding="async" draggable="false">':'');
+ return TT_BANNER_ICONS.has(view)?'<img class="tt-page-banner-icon" src="'+TT_BANNER_ART+view+'.svg" alt="" aria-hidden="true" width="56" height="56" decoding="async" draggable="false">':'';
 }
-/** Full-width page banner: centered title and description over static SVG art. */
+/** Page heading: icon, title and one-line description. */
 function pageBanner(view,title){
  const description=TT_PAGE_DESCRIPTIONS[view]||'';
  return '<header class="tt-page-banner" data-tt-banner="'+esc(view)+'">'+bannerArt(view)+

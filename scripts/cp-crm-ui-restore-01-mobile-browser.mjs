@@ -6,6 +6,12 @@ import { chromium } from "playwright";
 
 const css = readFileSync("frontend/apsyntra-styles.bundle.css", "utf8");
 const mobileScript = readFileSync("frontend/mobile-home.js", "utf8");
+const modules = Object.fromEntries(
+  ["favorites.js", "session-landing.js"].map((name) => [
+    "/frontend/" + name,
+    readFileSync("frontend/" + name, "utf8"),
+  ]),
+);
 const lucideScript = readFileSync("frontend/lucide-icons.js", "utf8");
 const html = `<!doctype html>
 <html lang="en" data-aps-monday-theme="light">
@@ -44,6 +50,12 @@ const html = `<!doctype html>
     </div>
   </div>
   <script>document.querySelector('[data-global-search-open]').addEventListener('click',()=>{window.searchOpened=true;});</script>
+  <script type="module">
+    // The CRM gives the store its signed account and workspace; here the workspace is its name.
+    import {favorites} from "/frontend/favorites.js?v=cp-crm-favorites-01";
+    const workspace=()=>document.querySelector(".workspace-name").textContent;
+    favorites.configure({scope:()=>({userId:"fixture",workspaceId:workspace()})});
+  </script>
   <script type="module" src="/frontend/mobile-home.js"></script>
 </body>
 </html>`;
@@ -65,6 +77,13 @@ const server = createServer((request, response) => {
       "content-type": "text/javascript; charset=utf-8",
     });
     response.end(mobileScript);
+    return;
+  }
+  if (modules[path]) {
+    response.writeHead(200, {
+      "content-type": "text/javascript; charset=utf-8",
+    });
+    response.end(modules[path]);
     return;
   }
   if (path === "/frontend/lucide-icons.js") {
@@ -127,8 +146,8 @@ try {
     ".apsm-applications .apsm-heading h2",
   );
   check(
-    (await applicationHeading.textContent())?.trim() === "Application",
-    "mobile application catalog does not display the Application heading",
+    (await applicationHeading.textContent())?.trim() === "Applications",
+    "mobile application catalog does not display the Applications heading",
   );
   check(
     await applicationHeading.isVisible(),

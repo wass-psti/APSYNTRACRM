@@ -11,7 +11,7 @@
  color:#3a5077;min-height:40px;
 }
 #app .aps-board-shell .tt-native .tt-log-command .tt-log-controls :is(input,select,button):focus-visible{
- outline:2px solid #6370e9;outline-offset:2px;
+ outline:2px solid #2576f8;outline-offset:2px;
 }
 #app .aps-board-shell .tt-native .tt-log-command :is(.tt-log-location-panel,.tt-log-operations,.tt-log-shift-strip,.tt-log-panel){
  border:1px solid #dee8f7;border-radius:15px;background:#fff;
@@ -43,7 +43,7 @@
 }
 #app .aps-board-shell .tt-native .tt-log-command .tt-log-row-summary:focus-visible,
 #app .aps-board-shell .tt-native .tt-log-command .tt-log-evidence-load:focus-visible{
- outline:2px solid #6370e9;outline-offset:2px;
+ outline:2px solid #2576f8;outline-offset:2px;
 }
 #app .aps-board-shell .tt-native .tt-log-command .tt-log-table th{
  background:#eef3fd;color:#7186aa;
@@ -64,12 +64,12 @@
 /* Flat attendance history: retain the signed detail and editor surfaces. */
 #app .aps-board-shell .tt-native .tt-log.tt-log-command{
  --tt-log-bg:#fafafa;--tt-log-ink:#191a1c;--tt-log-muted:#555960;--tt-log-line:#dedfe3;
- --tt-log-accent:#5145bd;--tt-log-hover:#f0f1f5;
+ --tt-log-accent:#2956a0;--tt-log-hover:#f0f1f5;
  background:var(--tt-log-bg);color:var(--tt-log-ink);padding:clamp(12px,2vw,24px);gap:16px;
 }
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log.tt-log-command{
  --tt-log-bg:#191b23;--tt-log-ink:#f1f2f5;--tt-log-muted:#b9beca;--tt-log-line:#414550;
- --tt-log-accent:#b6adff;--tt-log-hover:#282c39;
+ --tt-log-accent:#8cb8ff;--tt-log-hover:#282c39;
  background:var(--tt-log-bg);color:var(--tt-log-ink);
 }
 #app .aps-board-shell .tt-native [data-tt-view="log"] .tt-refresh-button{width:40px;height:40px;display:grid;place-items:center;padding:8px}
@@ -108,10 +108,10 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log.tt-l
 #app .aps-board-shell .tt-native .tt-log-command .tt-log-row-person{display:flex;align-items:center;gap:8px}
 #app .aps-board-shell .tt-native .tt-log-command .tt-log-row-person strong{font-size:13px;color:var(--tt-log-ink);font-weight:650;overflow-wrap:anywhere}
 #app .aps-board-shell .tt-native .tt-log-command .tt-log-row-person small{color:var(--tt-log-muted);font-size:11px}
-#app .aps-board-shell .tt-native .tt-log-command .tt-log-avatar{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:#ececf3;color:#454353;font-size:11px;font-weight:650}
+#app .aps-board-shell .tt-native .tt-log-command .tt-log-avatar{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:#eaedf2;color:#454353;font-size:11px;font-weight:650}
 #app .aps-board-shell .tt-native .tt-log-command .tt-log-row-summary>.tt-log-badge{justify-self:end;max-width:100%;white-space:normal;text-align:center;font-size:11px;padding:5px 8px;border:0;border-radius:999px}
 #app .aps-board-shell .tt-native .tt-log-command .tt-log-row-summary>.tt-log-badge-done{background:#e5efd9;color:#27541c}
-#app .aps-board-shell .tt-native .tt-log-command .tt-log-row-summary>.tt-log-badge-active{background:#ece9fc;color:#423398}
+#app .aps-board-shell .tt-native .tt-log-command .tt-log-row-summary>.tt-log-badge-active{background:#e2ecfb;color:#1e437f}
 #app .aps-board-shell .tt-native .tt-log-command .tt-log-row-summary>.tt-log-badge-unknown{background:#e9e9ed;color:#40434c}
 #app .aps-board-shell .tt-native .tt-log-command .tt-log-results-count{padding:12px 0 0;margin:0;text-align:right;font:400 12px Inter,system-ui,sans-serif;color:var(--tt-log-muted)}
 #app .aps-board-shell .tt-native .tt-log-command .tt-log-secondary-analytics{border-top:1px solid var(--tt-log-line);padding-top:12px;color:var(--tt-log-muted)}

@@ -722,8 +722,8 @@
   width: 100%;
 }
 .tt-lrm {
-  --lrm-accent: #5036c9;
-  --lrm-soft: #eee9fb;
+  --lrm-accent: #0756d8;
+  --lrm-soft: #e4ecfa;
   --lrm-line: var(--fm1-line, #e1e4ed);
   --lrm-card: var(--fm1-surface, #fff);
   --lrm-ink: var(--fm1-ink, #1d223b);
@@ -968,7 +968,7 @@
   place-items: center;
   border-radius: 50%;
   background: var(--lrm-soft);
-  color: #5036c9;
+  color: #0756d8;
   font-size: 11px;
   font-weight: 700;
 }
@@ -980,7 +980,7 @@
   background: var(--lrm-type-color, #64748b);
 }
 .tt-lrm-type-vacation {
-  --lrm-type-color: #5036c9;
+  --lrm-type-color: #0756d8;
 }
 .tt-lrm-type-sick {
   --lrm-type-color: #3688d8;
@@ -989,7 +989,7 @@
   --lrm-type-color: #e4755e;
 }
 .tt-lrm-type-birthday {
-  --lrm-type-color: #a36ac4;
+  --lrm-type-color: #5382cc;
 }
 .tt-lrm-type-bereavement {
   --lrm-type-color: #5f6e84;
@@ -1142,7 +1142,7 @@
   padding: 10px 14px;
   border-radius: 10px;
   background: var(--lrm-soft);
-  color: #3f2ea8;
+  color: #174288;
   font-size: 13px;
   font-weight: 600;
 }
@@ -1246,11 +1246,11 @@
   border-radius: 18px;
   background: var(--lrm-card);
   color: var(--lrm-ink);
-  box-shadow: 0 25px 80px #15132b40;
+  box-shadow: 0 25px 80px #0d162540;
   overflow: auto;
 }
 .tt-lrm-dialog::backdrop {
-  background: #25213980;
+  background: #1d253180;
   backdrop-filter: blur(4px);
 }
 .tt-lrm-dialog header,
@@ -1297,7 +1297,7 @@
   padding: 12px 14px;
   border-radius: 9px;
   background: var(--lrm-soft);
-  color: #5036c9;
+  color: #0756d8;
 }
 .tt-lrm-fields p {
   margin: 0;

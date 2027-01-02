@@ -1,0 +1,103 @@
+/* CP-TT-BRAND-02: TimeTracker in the logo's colours, and phone layouts.
+ * Blue = actions and selection, violet = time worked, mint = on time / working, amber = late.
+ * Base colours live in time-tracker-reference-shell.css and settings-experience.css. */
+#app#app .tt-application .tt-session-ring-progress { stroke: #7c4dff !important; }
+html[data-aps-monday-theme="dark"] #app#app .tt-application .tt-session-ring-progress { stroke: #9d7bff !important; }
+
+@media (max-width: 720px) {
+  /* Comfortable taps and no accidental zoom when typing. */
+  #app#app .tt-native .tt-reference-pages :is(.ttr-button, .ttr-date) { min-height: 44px; }
+  #app#app .tt-native .tt-reference-pages :is(input, select) { min-height: 44px; font-size: 16px; }
+
+  /* Reference tables: one record per block, its name first, then labelled values. */
+  #app#app .tt-native .ttr-table-scroll { overflow: visible; }
+  #app#app .tt-native .ttr-table:has(td[data-label]), #app#app .tt-native .ttr-table:has(td[data-label]) tbody { display: block; }
+  #app#app .tt-native .ttr-table:has(td[data-label]) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #app#app .tt-native .ttr-table:has(td[data-label]) thead :is(tr, th) { border: 0; }
+  #app#app .tt-native .ttr-table:has(td[data-label]) tbody tr {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; padding: 13px 15px;
+    border-bottom: 1px solid var(--ttr-line);
+  }
+  #app#app .tt-native .ttr-table:has(td[data-label]) tbody tr:last-child { border-bottom: 0; }
+  #app#app .tt-native .ttr-table td[data-label] { display: block; min-width: 0; padding: 0; border: 0; white-space: normal; overflow-wrap: anywhere; font-size: 13.5px; }
+  #app#app .tt-native .ttr-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 1px; color: var(--ttr-muted); font-size: 11.5px; font-weight: 500; }
+  #app#app .tt-native .ttr-table td[data-label]:first-child { grid-column: 1 / -1; font-size: 14.5px; }
+  #app#app .tt-native .ttr-table td[data-label]:first-child::before { display: none; }
+  #app#app .tt-native .ttr-table td[data-label="Status"]:not(:first-child) { grid-column: 3; grid-row: 1; justify-self: end; }
+  #app#app .tt-native .ttr-table td[data-label="Status"]:not(:first-child)::before { display: none; }
+  #app#app .tt-native .ttr-table tr:has(> td[data-label="Status"]:not(:first-child)) > td:first-child { grid-column: 1 / 3; }
+  /* Rows with four values under the name (My Hours) keep them on one line. */
+  #app#app .tt-native .ttr-table tbody tr:has(> td[data-label="Lunch"]) { grid-template-columns: repeat(3, minmax(0, 1.2fr)) minmax(0, 1fr); grid-auto-flow: dense; }
+  #app#app .tt-native .ttr-table tr > td[data-label="Lunch"] { grid-column: 4; }
+  #app#app .tt-native .ttr-table tr:has(> td[data-label="Lunch"]) > td:first-child { grid-column: 1 / 4; }
+  #app#app .tt-native .ttr-table tr:has(> td[data-label="Lunch"]) > td[data-label="Status"] { grid-column: 3 / 5; }
+  #app#app .tt-native .ttr-table tr > td[data-label="Applies to"] { grid-column: 3; }
+  #app#app .tt-native .ttr-table .ttr-chip { border-radius: 10px; }
+  #app#app .tt-native .ttr-table td[data-label="Date"]:not(:first-child) { grid-column: 1 / -1; }
+  #app#app .tt-native .ttr-table td[data-label="Date"]:not(:first-child)::before { display: none; }
+
+  /* The whole month fits: seven columns, no sideways scrolling. */
+  #app#app .tt-native .tt-reference-pages .ttr-calendar-scroll { overflow: visible; }
+  #app#app .tt-native .tt-reference-pages :is(.ttr-weekdays, .ttr-calendar-grid) { min-width: 0; }
+  #app#app .tt-native .tt-reference-pages .ttr-weekdays span { padding: 8px 0; text-align: center; font-size: 11.5px; }
+  #app#app .tt-native .tt-reference-pages .ttr-day { align-items: stretch; gap: 3px; min-height: 76px; padding: 5px 2px; overflow: hidden; }
+  #app#app .tt-native .tt-reference-pages .ttr-day:nth-child(7n) { border-right: 0; }
+  #app#app .tt-native .tt-reference-pages .ttr-day > span:first-child { align-self: center; }
+  #app#app .tt-native .tt-reference-pages .ttr-day-out { text-align: center; }
+  #app#app .tt-native .tt-reference-pages .ttr-day .ttr-chip, #app#app .tt-native .tt-reference-pages .ttr-day .ttr-holiday {
+    display: block; padding: 2px 1px; border-radius: 5px; font-size: 9.5px; line-height: 1.2; text-align: center; letter-spacing: -.01em;
+  }
+  #app#app .tt-native .tt-reference-pages .ttr-day .ttr-holiday { max-height: 28px; overflow: hidden; }
+
+  /* Attendance Log tools: four equal views, then date and filter side by side. */
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-flat-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 6px; padding: 0 10px 10px; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-view-tab { flex-direction: column; justify-content: center; gap: 3px; height: 56px; padding: 0 2px; font-size: 12.5px; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range-popover { grid-column: 1 / 4; min-width: 0; padding: 0; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-filter-slot { grid-column: 4; margin: 0; padding: 0; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-filter-slot .tt-log-filter-trigger { justify-content: center; gap: 5px; padding: 0 4px; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-filter-trigger > svg:last-child { display: none; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] :is(.tt-log-range-trigger, .tt-log-filter-trigger) { height: 44px; }
+  #app#app .tt-log-reference-header .tt-log-controls { padding: 0; }
+  #app#app .tt-log-reference-header .tt-log-search input { font-size: 16px; text-overflow: ellipsis; }
+
+  /* Attendance Log: each row is a card. The employee sort stays in Filter. */
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table-scroll { overflow: visible; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table.tt-log-table { display: block; width: 100%; min-width: 0; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table > :is(colgroup, thead) { display: none; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table > tbody { display: grid; gap: 10px; padding: 12px; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-filterable:not([hidden]) {
+    position: relative; display: block; border: 1px solid var(--tt-log-line); border-radius: 16px; background: var(--tt-log-bg); overflow: hidden;
+  }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-filterable > td { display: block; border: 0; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-check-cell { position: absolute; z-index: 1; left: 0; top: 0; width: 44px; height: 52px; background: none; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-check-cell > .tt-log-checkbox { position: absolute; left: 14px; top: 18px; width: 18px; height: 18px; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-check-cell > .tt-log-checkbox::after { content: ""; position: absolute; inset: -13px; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-row-summary.tt-log-row-summary {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 10px 12px; height: auto; padding: 13px 14px;
+  }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-row-summary > span { padding: 0; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-row-summary > .tt-log-row-person { grid-column: 1 / 3; grid-row: 1; flex-wrap: wrap; gap: 0 9px; min-height: 26px; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-filterable:has(> .tt-log-check-cell > button) .tt-log-row-person { padding-left: 28px; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-row-person strong { flex: 1; font-size: 14.5px; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-row-date { flex: 1 0 100%; padding-left: 33px; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-row-summary > .tt-log-row-status { grid-column: 3; grid-row: 1; justify-content: flex-end; padding-top: 2px; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-row-summary > :is(.tt-log-row-clock, .tt-log-row-out, .tt-log-row-duration, .tt-log-row-regular, .tt-log-row-overtime, .tt-log-row-arrival, .tt-log-row-location, .tt-log-row-department) { white-space: normal; overflow-wrap: anywhere; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-row-summary > :is(.tt-log-row-clock, .tt-log-row-out, .tt-log-row-duration, .tt-log-row-regular, .tt-log-row-overtime, .tt-log-row-arrival)::before { display: block; margin-bottom: 1px; color: var(--tt-log-muted); font-size: 11.5px; font-weight: 500; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-row-clock { grid-column: 1; grid-row: 2; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-row-out { grid-column: 2; grid-row: 2; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-row-duration { grid-column: 3; grid-row: 2; font-weight: 600; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-row-regular { grid-column: 1; grid-row: 3; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-row-overtime { grid-column: 2; grid-row: 3; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-row-arrival { grid-column: 3; grid-row: 3; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-row-clock::before { content: "Clock in"; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-row-out::before { content: "Clock out"; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-row-duration::before { content: "Total"; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-row-regular::before { content: "Regular"; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-row-overtime::before { content: "Overtime"; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-row-arrival::before { content: "Arrival"; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-row-summary > :is(.tt-log-row-location, .tt-log-row-department) { grid-row: 4; color: var(--tt-log-muted); font-size: 12.5px; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-row-location { grid-column: 1; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-row-department { grid-column: 2 / -1; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-row-summary > .tt-log-row-holiday { grid-column: 1 / -1; grid-row: 5; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; }
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-table .tt-log-row-summary > :is(.tt-log-row-holiday, .tt-log-row-duration):empty { display: none; }
+}

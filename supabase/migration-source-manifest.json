@@ -4536,6 +4536,13 @@
       "file": "20270102044617_cp_board_import_hierarchy_receipts_01d4c.sql",
       "bytes": 53231,
       "sha256": "32a6a6c0c7c964327c079cb66e6bcff1afd85b847953b481742835463ee4e306"
+    },
+    {
+      "version": "20270102160000",
+      "name": "cp_crm_favorites_01",
+      "file": "20270102160000_cp_crm_favorites_01.sql",
+      "bytes": 3645,
+      "sha256": "0c6288ed1c20eae3fed468a7756ae4be18e533953a811c1b9482361a0d6006ed"
     }
   ],
   "applied_only": [

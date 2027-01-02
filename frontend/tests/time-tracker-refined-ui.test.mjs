@@ -96,7 +96,7 @@ test('refined stylesheet remains scoped, responsive and uses native controls',()
  assert.match(css,/\.tt-session-ring-progress/);
  assert.match(css,/\.tt-clock-compact/);
  assert.match(css,/--tt-compact-panel:#E6F1FB/);
- assert.match(css,/--tt-compact-button:#4f43b1/);
+ assert.match(css,/--tt-compact-button:#0756d8/);
  assert.match(css,/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
  assert.match(css,/font-size:32px;font-weight:500/);
  assert.match(css,/@media \(max-width: 480px\)/);

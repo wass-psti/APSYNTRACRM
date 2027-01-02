@@ -41,29 +41,31 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const boards=['Foreign Exchange Rate (FOREX)','Employee Directory','Biometrics Time Log','Inventory Material Requests','System Validated Time Logs','TimeTracker',
  ...Array.from({length:60},(_,i)=>'Fuel request batch '+(i+1)),'Vendor onboarding','Señagan site visits']
  .map((name,i)=>({id:'b'+i,name,item_count:(i*37)%3000,updated_at:'2026-11-2'+(i%9)+'T08:00:00Z'}));
+const starMarkup=(href,label,name='')=>'<button type="button" class="aps-star'+(name?' '+name:'')+'" data-favorite-href="'+href+'" aria-pressed="false" aria-label="Add '+label+' to favorites"><svg viewBox="0 0 24 24" aria-hidden="true"></svg></button>';
 const renderCard=new Function('boardCardActionState','BOARD_CARD_LIFECYCLE_ENABLED',
- 'e','iconColor','publicBoardDescription','displayDate','state','trashBoardSelection','boardIcon',
+ 'e','iconColor','publicBoardDescription','displayDate','state','trashBoardSelection','boardIcon','favoriteButton',
  card+';return boardCard;')(
  ()=> 'VIEW',false,esc,i=>['','green','orange','pink','blue','violet'][i%6],
  board=>board.description||'Track your team’s work and updates.',()=> 'Nov 29, 2026',
- {showTrash:false,boardLifecycleBusy:false},new Set(),boardIcon);
+ {showTrash:false,boardLifecycleBusy:false},new Set(),boardIcon,starMarkup);
 const catalogueCards=boards.slice(0,8).map(renderCard).join('');
 const boardResultsMarkup=new Function('boards','e','boardIcon','overviewIcon',boardResults+';return dashboardBoardResults(boards);')(boards,esc,boardIcon,overviewIcon);
 const sidebarMarkup=new Function('state','showEngineeringDiagnostics','location','isStandaloneApplicationBoard',
  'currentSidebarNavigation','navigationApplications','sidebarNav','renderWorkspaceSwitcher',
  'workspaceRelationLabel','workspaceName','appOrderScope','e','sidebarIcon','boardIcon',
- 'appSidebarPilotNavigation','orderApplications','buildContentView','readOpenFolders','renderContentSection','foldersForCurrent',
+ 'appSidebarPilotNavigation','orderApplications','buildContentView','readOpenFolders','renderContentSection','foldersForCurrent','favoriteSidebarMarkup','favoriteButton',
  workspaceDirectorySource+'\n'+sidebarSource+';return sidebar();')(
  {boards:boards.slice(0,8),boardCatalogError:false,appOrder:null,context:{workspace_id:'11111111-1111-4111-8111-111111111111',user_id:'22222222-2222-4222-8222-222222222222'},workspaceDirectory:null},
- ()=>false,{search:''},()=>false,()=>null,()=>[] ,()=>'',renderWorkspaceSwitcher,()=>'',()=> 'Fixture workspace',()=> 'fixture-workspace',esc,()=>'',boardIcon,()=>sidebarPilotGroups(),orderApplications,buildContentView,scope=>readOpenFolders(scope,null),renderContentSection,foldersForCurrent);
+ ()=>false,{search:''},()=>false,()=>null,()=>[] ,()=>'',renderWorkspaceSwitcher,()=>'',()=> 'Fixture workspace',()=> 'fixture-workspace',esc,()=>'',boardIcon,()=>sidebarPilotGroups(),orderApplications,buildContentView,scope=>readOpenFolders(scope,null),renderContentSection,foldersForCurrent,()=>'',starMarkup);
 const render=new Function('state','name','e','overviewIcon','boardCard','empty','signedCrmRoleLabel','signedCrmIdentityLabel','workspaceRelationLabel',
  'TRADELINK_BOARD_ID','isStandaloneApplicationBoard',
  'boardCardActionState','BOARD_CARD_LIFECYCLE_ENABLED','trashBoardSelection','iconColor','publicBoardDescription','displayDate','boardIcon',
- 'dashboardApplications','sidebarIcon','oiIcon',
+ 'dashboardApplications','sidebarIcon','oiIcon','favorites','favoriteRef','navigationApplications','contentBoards',
  card+view+'\nreturn overview();');
 const dashboard=render({boards,roleVerified:true,context:{profile:{platform_role:'admin_general_manager'}}},()=> 'Lucky Ampalayohan',esc,overviewIcon,undefined,
  ()=>'<div>Empty</div>',()=> 'Workspace member',()=> 'member',()=> 'Workspace member','tl',()=>false,board=>board.id==='b0'?'MANAGE':'VIEW',true,new Set(),i=>['','green','orange','pink','blue','violet'][i%6],()=> 'Track your team’s work and updates.',()=> 'Nov 29, 2026',boardIcon,
- ()=>apps,()=>glyph('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12h8"/>'),()=>glyph('<path d="M8 4h8v4H8zM6 6H4v14h16V6h-2"/>'));
+ ()=>apps,()=>glyph('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12h8"/>'),()=>glyph('<path d="M8 4h8v4H8zM6 6H4v14h16V6h-2"/>'),
+ {has:()=>false,list:()=>[]},href=>href,()=>[],()=>[]);
 const index=readFileSync(join(repo,'index.html'),'utf8');
 const splash=index.slice(index.indexOf('<div id="apsyntra-init"'),index.indexOf('<div id="app"></div>'));
 const pages={
@@ -237,6 +239,8 @@ assert.ok(overviewMotion.sections.every(name=>name==='none'),'Overview sections 
   assert.equal(layout.coveredLabels,0,label+' app launch cues never cover app names');
   const cards=page.locator('.dash-app');
   await cards.first().focus();
+  await page.keyboard.press('Tab'); // the app's star
+  assert.equal(await page.evaluate(()=>document.activeElement.classList.contains('aps-star')),true,label+' the star follows its app');
   await page.keyboard.press('Tab');
   const focus=await cards.nth(1).evaluate(card=>({
    active: document.activeElement===card,

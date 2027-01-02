@@ -248,7 +248,7 @@
 }
 #app .aps-board-shell .tt-native .tt-clock-card.tt-attendance-console::before{
  top:0;left:24px;right:24px;
- background:linear-gradient(90deg,transparent,#746ff7,#65b2e9,transparent);
+ background:linear-gradient(90deg,transparent,#297bff,#65b2e9,transparent);
  height:2px;
 }
 #app .aps-board-shell .tt-native .tt-console-kicker{
@@ -266,9 +266,9 @@
  background:
   linear-gradient(90deg,#fff6 1px,transparent 1px),
   linear-gradient(#fff6 1px,transparent 1px),
-  linear-gradient(140deg,#5c68df,#8c8aff);
+  linear-gradient(140deg,#206eec,#5596ff);
  background-size:6px 6px,6px 6px,100% 100%;
- box-shadow:0 3px 10px #6d78e53a;
+ box-shadow:0 3px 10px #387ff13a;
 }
 #app .aps-board-shell .tt-native .tt-attendance-console .tt-clock-card-head{
  display:flex;
@@ -324,7 +324,7 @@
  color:#8293b2;
 }
 #app .aps-board-shell .tt-native .tt-attendance-console :is(input,select,textarea,button):focus-visible{
- outline:3px solid #7075e9;outline-offset:3px;
+ outline:3px solid #327df6;outline-offset:3px;
 }
 @media(max-width:1140px){
  #app .aps-board-shell .tt-native .tt-command-layout{
