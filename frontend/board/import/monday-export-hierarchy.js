@@ -54,6 +54,31 @@ export function detectMondayHierarchy(raw){
  if(entries[1].number!==entries[0].number+1||entries[2].number!==entries[1].number+1)return null;
  return {worksheet:String(raw.worksheet||raw.name||''),headerRow:entries[2].number};
 }
+/** Routing hint only. A Name/Subitems header followed by a child-shaped row
+ * or reversed subitem header is not a safe flat worksheet. Missing export
+ * metadata does not authorize guessing a group or parent. */
+export function inspectMondayHierarchy(raw){
+ const recognized=detectMondayHierarchy(raw),entries=raw?.entries;
+ if(!Array.isArray(entries))return null;
+ const index=entries.findIndex(entry=>folded(entry?.values?.[0])==='name'&&folded(entry?.values?.[1])==='subitems');
+ if(index<0)return null;
+ const nativeIdHeader=entries[index].values.some(value=>folded(value)===ITEM_ID);
+ const subitemRows=[],reversedRows=[],childRows=[];
+ let reversed=false;
+ for(let i=index+1;i<entries.length;i++){
+  const entry=entries[i],values=entry?.values;
+  if(folded(values?.[0])==='subitems'&&folded(values?.[1])==='name'){
+   reversed=true;reversedRows.push(entry.number);continue;
+  }
+  if(!clean(values?.[0])&&clean(values?.[1])&&(nativeIdHeader||reversed))childRows.push(entry.number);
+  if(clean(values?.[0]))reversed=false;
+ }
+ // An ordinary Name/Subitems column alone is not evidence of an export.
+ // Require native ID metadata or the explicit reversed header followed by a
+ // child-shaped row before blocking flat mode on an incomplete worksheet.
+ if(nativeIdHeader||reversedRows.length&&childRows.length)subitemRows.push(...new Set([...reversedRows,...childRows].sort((a,b)=>a-b)));
+ return recognized||subitemRows.length?{recognized:!!recognized,headerRow:entries[index].number,subitemRows}:null;
+}
 export function classifyMondayHierarchy(raw){
  const detected=detectMondayHierarchy(raw);
  if(!detected)throw Error('The selected sheet does not contain the recognized Monday export hierarchy headers.');
