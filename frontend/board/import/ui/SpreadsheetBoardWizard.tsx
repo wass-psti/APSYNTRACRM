@@ -8,7 +8,7 @@ type Props={
  workspaceLabel:string;folderLabel?:string;workspaceId:string;
  parse:(file:File)=>Promise<any>;headers:(sheet:any)=>{row:number;headers:string[]}[];
  selectHeader:(sheet:any,row:number)=>any;suggest:(sheet:any,index:number)=>string[];
- stagedFormulaReview?:boolean;loadPeople?:()=>Promise<any>;review:(data:any)=>any;commit:(review:any,progress:(p:any)=>void)=>Promise<any>;
+ stagedFormulaReview?:boolean;formulaCreationEnabled?:boolean;loadPeople?:()=>Promise<any>;review:(data:any)=>any;commit:(review:any,progress:(p:any)=>void)=>Promise<any>;
  hierarchyActorId?:string;hierarchyExtendedReferences?:boolean;commitHierarchy?:(plan:any,progress:(p:any)=>void,signal:AbortSignal)=>Promise<any>;
  onClose:()=>void;onComplete:(result:any)=>Promise<void>;
 };
@@ -124,7 +124,7 @@ export function SpreadsheetBoardWizard(props:Props){
   }catch(e:any){setError(e.message);}
  };
  const commit=async()=>{
-  if(review?.formulaSetupPending){setError("Formula setup is not yet certified. No Board was created.");return;}
+  if(review?.formulaSetupPending&&!props.formulaCreationEnabled){setError("Formula setup is not yet certified. No Board was created.");return;}
   setBusy(true);setLocked(true);setError("");
   try{const result=await props.commit(review,setProgress);await props.onComplete(result);}
   catch(e:any){
@@ -200,7 +200,7 @@ export function SpreadsheetBoardWizard(props:Props){
    <p>{review.preview.newItems} items · {review.columns.length+(review.formulaReview?.formulas.length??0)} columns · {review.types.filter((t:string)=>t==="skip").length} excluded columns</p>
    <p>Item names from {review.primaryLabel}. No Board is created until you confirm.</p>
    {review.columns.map((c:any)=><p key={c.name}>{c.name} — {c.data_type}{c.data_type==="status"?" ("+c.config.labels.length+" labels)":c.data_type==="date"?(c.config.include_time?" (wall-clock minute)":" (calendar date only)"):c.data_type==="dropdown"?" ("+c.config.options.length+" options)":c.data_type==="people"?" (reviewed identity mapping)": ""}</p>)}
-   {review.formulaReview&&<section aria-label="Reviewed Formula columns">{review.formulaReview.formulas.map((f:any)=><p key={f.position}>{review.formulaReview.columns.find((c:any)=>c.position===f.position)?.name} — Formula: {f.expression}</p>)}<p role="status">Formula setup is not yet certified. This review cannot create a Board.</p></section>}
+   {review.formulaReview&&<section aria-label="Reviewed Formula columns">{review.formulaReview.formulas.map((f:any)=><p key={f.position}>{review.formulaReview.columns.find((c:any)=>c.position===f.position)?.name} — Formula: {f.expression}</p>)}{!props.formulaCreationEnabled&&<p role="status">Formula setup is not yet certified. This review cannot create a Board.</p>}</section>}
    {progress&&<div role="status"><progress max={progress.rows} value={progress.completed}/>{progress.completed} / {progress.rows} verified</div>}
    {locked&&!busy&&<p role="status">Resume uses the same reviewed creation request. Existing verified rows are checked before remaining ones are imported.</p>}
   </section>}
@@ -210,7 +210,7 @@ export function SpreadsheetBoardWizard(props:Props){
    {step===2&&activeHierarchy&&!locked&&<button className="secondary" disabled={busy} onClick={()=>{setStep(1);setError("");}}>Choose another file</button>}
    {step>1&&!locked&&!activeHierarchy&&<button className="secondary" disabled={busy} onClick={()=>{setStep(step-1);setError("");}}><ChevronLeft size={16}/> Back</button>}
    {step>1&&step<5&&!activeHierarchy&&<button className="primary" disabled={busy||!flatAllowed||(step===2&&!sheet)} onClick={next}>Next <ChevronRight size={16}/></button>}
-   {step===5&&<button className="primary" disabled={busy||review?.formulaSetupPending===true} onClick={()=>void commit()}>{busy?"Importing…":locked?"Resume import":"Create Board"}</button>}
+   {step===5&&<button className="primary" disabled={busy||(review?.formulaSetupPending===true&&!props.formulaCreationEnabled)} onClick={()=>void commit()}>{busy?"Importing…":locked?"Resume import":"Create Board"}</button>}
   </footer>
  </div>;
 }

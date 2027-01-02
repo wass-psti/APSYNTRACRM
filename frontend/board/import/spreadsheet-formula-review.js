@@ -82,3 +82,29 @@ export function bindSpreadsheetFormulas(review,actualColumns){
   return {position:formula.position,columnId:column.ref,config:storeFormula(formula.expression,columns)};
  });
 }
+
+/** Build a positional creation manifest. Quoted brace text stays literal;
+ * only native parser references become destination references. */
+export function spreadsheetFormulaCreationManifest(review){
+ const physical=review.columns.filter(column=>column.type!=='item');
+ const columns=review.columns.map(column=>({...column,ref:column.type==='item'?'record':'p'+physical.indexOf(column)}));
+ return review.formulas.map(formula=>{
+  const stored=storeFormula(formula.expression,columns).formula;
+  const tokens=/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\{([^{}]*)\}/g;
+  const parts=[];let end=0;
+  for(const match of stored.matchAll(tokens)){
+   if(match[1]===undefined)continue;
+   if(match.index>end)parts.push(stored.slice(end,match.index));
+   const [ref,suffix='']=match[1].split('#');
+   if(ref==='record')parts.push({record:true});
+   else {
+    const position=Number(ref.slice(1));
+    if(!/^p\d+$/.test(ref)||!physical[position])fail('Unresolved Formula creation reference.');
+    parts.push({position,...(suffix?{suffix}:{})});
+   }
+   end=match.index+match[0].length;
+  }
+  if(end<stored.length)parts.push(stored.slice(end));
+  return {position:physical.findIndex(column=>column.position===formula.position),parts};
+ });
+}

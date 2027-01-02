@@ -53,3 +53,19 @@ test('staged wizard review omits cached Formula cells and legacy commit stops be
  assert.equal(result.formulaSetupPending,true);
  await assert.rejects(createSpreadsheetBoard({review:result}),/No Board was created/);
 });
+
+import {spreadsheetFormulaCreationManifest} from '../board/import/spreadsheet-formula-review.js';
+test('creation manifest preserves quoted expressions and maps physical positions',()=>{
+ const r=review([[3,'"{p0}"&{Name}&{Quantity}'],[4,'{Total}+1']]);
+ assert.deepEqual(spreadsheetFormulaCreationManifest(r),[
+  {position:1,parts:['"{p0}"&',{record:true},'&',{position:0}]},
+  {position:2,parts:[{position:1},'+1']}
+ ]);
+});
+test('creation manifest retains timeline endpoints and forward dependency order',()=>{
+ const r=reviewSpreadsheetFormulas(['Name','Period','First','Second'],['item','timeline','formula','formula'],new Map([[2,'{Second}+1'],[3,'{Period#End}']]));
+ assert.deepEqual(spreadsheetFormulaCreationManifest(r),[
+  {position:2,parts:[{position:0,suffix:'end'}]},
+  {position:1,parts:[{position:2},'+1']}
+ ]);
+});

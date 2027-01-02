@@ -1,5 +1,5 @@
 // Genuine loopback browser acceptance: requires already successful 01D4C backend replay.
-// No migration or user-supplied fixture is executed here. All actors ephemeral.
+// All actors ephemeral. The opt-in Formula candidate runs only after the existing signed acceptance on this disposable stack.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {randomUUID,randomBytes} from 'node:crypto';
@@ -46,7 +46,7 @@ const root=resolve(import.meta.dirname,'..'),server=createServer(async(req,res)=
  try{res.end(await readFile(file));}catch{res.writeHead(404).end();}
 });
 const names={create:'wm_spreadsheet_hierarchy_create_once_v1',parent:'wm_spreadsheet_hierarchy_parent_batch_once_v1',child:'wm_spreadsheet_hierarchy_subitems_once_v1',progress:'wm_spreadsheet_hierarchy_progress_v1'};
-const mutationNames=new Set([names.create,names.parent,names.child,'wm_spreadsheet_board_create_once','wm_spreadsheet_board_batch_once']);
+const mutationNames=new Set([names.create,names.parent,names.child,'wm_spreadsheet_board_create_once','wm_spreadsheet_formula_board_create_once','wm_spreadsheet_board_batch_once']);
 let browser;
 try{
  assert.equal((await one("select to_regprocedure('public.wm_spreadsheet_hierarchy_create_once_v1(uuid,uuid,uuid,text,text,text,jsonb,jsonb)') is not null ok")).ok,true);
@@ -55,7 +55,7 @@ try{
  const viewer=await actor('viewer','viewer'),foreign=await actor('foreign',null);
  const rows=[['Synthetic hierarchy'],['First group'],['Name','Subitems','Note','Status','Item ID (auto generated)'],['Duplicate item','Child one','First note','Open','123'],['Subitems','Name','Status','Date','Item ID (auto generated)'],['','Child one','In progress','2026-12-30','099'],['Duplicate item','','','Open','122'],['','','Retained note','',''],[],['Second group'],['Name','Subitems','Note','Status','Item ID (auto generated)'],['Duplicate item','','Second note','Closed','121']];
  const csv=Buffer.from(rows.map(row=>row.map(v=>'"'+v.replaceAll('"','""')+'"').join(',')).join('\n'));
- async function open(user,width,theme,drop){
+ async function open(user,width,theme,drop,formulaCandidate=false){
   const context=await browser.newContext({viewport:{width,height:850},colorScheme:theme,isMobile:width===390,hasTouch:width===390});
   const page=await context.newPage();page.setDefaultTimeout(25000);
   const mutations=[],errors=[],outbound=[];let dropped=false;
@@ -95,13 +95,19 @@ try{
    const key='apsyntra:monday-hierarchy:v1:'+c.userId+':'+c.workspace;
    window.fixtureMarker=()=>localStorage.getItem(key);
    window.fixtureResult=null;
+   window.readImportedFormula=async boardId=>{
+    const detail=await api.board(boardId,{importVerification:true});
+    const {formulaValue}=await import('/frontend/board/columns/derived-values.js');
+    const formulas=detail.columns.filter(c=>c.data_type==='formula');
+    return {columns:detail.columns,values:detail.values,results:detail.items.sort((a,b)=>a.position-b.position).map(item=>formulas.map(column=>formulaValue(detail,item,column)))};
+   };
    // Invoke the actual production wizard entry; only signed transport and the
    // final navigation/completion callback are fixture-owned.
    document.querySelector('#open').onclick=()=>openSpreadsheetBoardWizard({
-    api,auth,workspaceId:c.workspace,workspaceLabel:'Disposable workspace',
+    api,auth,workspaceId:c.workspace,workspaceLabel:'Disposable workspace',stagedFormulaReview:c.formulaCandidate,formulaCreationEnabled:c.formulaCandidate,
     onComplete:async result=>{window.fixtureResult=result;document.querySelector('main').insertAdjacentHTML('beforeend','<p id="completed">Import verified</p>');}
    });
-  },{base:base.origin,key:anon,token:user.token,userId:user.id,workspace:ws,theme});
+  },{base:base.origin,key:anon,token:user.token,userId:user.id,workspace:ws,theme,formulaCandidate});
   await page.getByRole('button',{name:'New Board from spreadsheet'}).click();
   return {context,page,mutations,errors,outbound,get dropped(){return dropped;}};
  }
@@ -180,4 +186,63 @@ try{
   assert.equal(Number((await one('select count(*) n from public.work_board_items where board_id=$1',[result.boardId])).n),2);
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.outbound,[]);console.log('GENUINE_FLAT_PRODUCT_HOST_REGRESSION_PASS');
  }finally{await f.context.close();}
+ if(process.env.CP_FORMULA_CANDIDATE==='1'){
+  // This file is already guarded to the GitHub-hosted loopback replay stack.
+  await db.query(await readFile(resolve(root,'supabase/migration-candidates/board-spreadsheet-formula-create-once.sql'),'utf8'));
+  await db.query("NOTIFY pgrst, 'reload schema'");
+  const formulaRpc='wm_spreadsheet_formula_board_create_once';
+  // PostgREST reloads its local schema cache asynchronously.
+  const invalid={p_request_id:null,p_workspace_id:ws,p_folder_id:null,p_name:'',p_description:'',p_primary_label:'Name',p_columns:[],p_source_digest:'',p_formulas:[]};
+  let schemaReady=false;
+  for(let attempt=0;attempt<20;attempt++){
+   const check=await rpc(flatOwner,formulaRpc,invalid);
+   if(check.status===400){schemaReady=true;break;}
+   if(check.status!==404)throw Error('Unexpected Formula candidate schema probe status '+check.status);
+   await new Promise(ok=>setTimeout(ok,250));
+  }
+  assert.ok(schemaReady,'Formula candidate schema cache not ready');
+  for(const [width,theme,drop] of [[1440,'light',formulaRpc],[390,'dark',null]]){
+   const fixture=await open(flatOwner,width,theme,drop,true),{page}=fixture;
+   try{
+    await page.locator('[data-spreadsheet-file]').setInputFiles({name:'Formula-'+randomUUID()+'.csv',mimeType:'text/csv',buffer:Buffer.from('Name,Qty,Total,Adjusted\nOne,21,999,888\nTwo,10,777,666')});
+    const next=page.getByRole('button',{name:'Next',exact:true});
+    await next.click();await next.click();
+    await page.getByLabel('Type for Qty').selectOption('number');
+    await page.getByLabel('Type for Total').selectOption('formula');
+    await page.getByLabel('Type for Adjusted').selectOption('formula');
+    await page.getByLabel('Formula for Total').fill('{Qty}*2');
+    await page.getByLabel('Formula for Adjusted').fill('{Total}+1');
+    await page.getByLabel('Use these native expressions instead of saved spreadsheet results').check();
+    await next.click();
+    assert.equal(fixture.mutations.length,0);
+    await page.getByRole('button',{name:'Create Board',exact:true}).click();
+    await page.locator('#completed').waitFor();
+    const result=await page.evaluate(()=>window.fixtureResult);
+    assert.equal(result.rows,2);assert.equal(result.columns,3);
+    const signed=await page.evaluate(boardId=>window.readImportedFormula(boardId),result.boardId);
+    assert.deepEqual(signed.results,[[42,43],[20,21]]);
+    const [qty,total,adjusted]=signed.columns.sort((a,b)=>a.position-b.position);
+    assert.equal(total.config.formula,'{'+qty.id+'}*2');
+    assert.deepEqual(total.config.refs,{[qty.id]:'Qty'});
+    assert.equal(adjusted.config.formula,'{'+total.id+'}+1');
+    assert.equal(signed.values.filter(v=>v.column_id===total.id||v.column_id===adjusted.id).length,0);
+    assert.equal(Number((await one('select count(*) n from public.work_board_items where board_id=$1',[result.boardId])).n),2);
+    const creates=fixture.mutations.filter(x=>x.name===formulaRpc);
+    assert.equal(creates.length,drop?2:1);
+    if(drop){assert.ok(fixture.dropped);assert.deepEqual(creates[0].args,creates[1].args);}
+    assert.equal(fixture.mutations.filter(x=>x.name==='wm_spreadsheet_board_batch_once').length,1);
+    assert.equal(Number((await one('select count(*) n from public.work_board_item_values where column_id=any($1::uuid[])',[[total.id,adjusted.id]])).n),0);
+    for(const outsider of [viewer,foreign,null])expect(await rpc(outsider,formulaRpc,creates[0].args),[401,403]);
+    const fresh=await open(flatOwner,width,theme,null,true);
+    try{
+     const persisted=await fresh.page.evaluate(boardId=>window.readImportedFormula(boardId),result.boardId);
+     assert.deepEqual(persisted.results,signed.results);
+     assert.deepEqual(persisted.columns.sort((a,b)=>a.position-b.position),signed.columns);
+     assert.equal(fresh.mutations.length,0);
+    }finally{await fresh.context.close();}
+    assert.deepEqual(fixture.errors,[]);assert.deepEqual(fixture.outbound,[]);
+    console.log('GENUINE_FORMULA_CANDIDATE_PASS',JSON.stringify({width,theme,drop,rows:2,formulaColumns:2,calculatedResults:true,physicalFormulaValues:0}));
+   }finally{await fixture.context.close();}
+  }
+ }
 }finally{await browser?.close();if(server.listening){server.closeAllConnections();await new Promise(ok=>server.close(ok));}await db.end();}

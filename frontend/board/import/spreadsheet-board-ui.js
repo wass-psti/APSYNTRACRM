@@ -6,7 +6,7 @@ import {spreadsheetHeaderChoices,selectSpreadsheetHeader,suggestSpreadsheetTypes
 
 let wizardActive=false;
 
-export async function openSpreadsheetBoardWizard({api,auth,workspaceId,workspaceLabel,folderId=null,folderLabel='',onComplete,stagedFormulaReview=false}){
+export async function openSpreadsheetBoardWizard({api,auth,workspaceId,workspaceLabel,folderId=null,folderLabel='',onComplete,stagedFormulaReview=false,formulaCreationEnabled=false}){
  // Protect the entire entry path, including its asynchronous signed context check.
  if(wizardActive)return;
  wizardActive=true;
@@ -26,7 +26,7 @@ export async function openSpreadsheetBoardWizard({api,auth,workspaceId,workspace
  document.body.append(overlay);
  const close=()=>{try{dispose?.();}finally{overlay.remove();wizardActive=false;}};
   dispose=mountSpreadsheetBoardReact(overlay,{
-   workspaceId,workspaceLabel,folderLabel,stagedFormulaReview,
+   workspaceId,workspaceLabel,folderLabel,stagedFormulaReview,formulaCreationEnabled,
    hierarchyActorId:signed.id,hierarchyExtendedReferences:api.extendedRefsSupported===true,
    commitHierarchy:(plan,onProgress,signal)=>executeHierarchyImport({api,auth,plan,folderId,onProgress,signal,enabled:true}),
    parse:file=>parseImportFile(file,{rawRows:true,includeRowNumbers:true}),
@@ -40,7 +40,7 @@ export async function openSpreadsheetBoardWizard({api,auth,workspaceId,workspace
     return verifyImportPeopleDirectory(raw,{actorId:signed.id,workspaceId});
    },
    review:data=>(stagedFormulaReview?reviewSpreadsheetBoardWithFormulas:reviewSpreadsheetBoard)({...data,extendedReferences:api.extendedRefsSupported===true}),
-   commit:(review,onProgress)=>createSpreadsheetBoard({api,auth,review,folderId,onProgress}),
+   commit:(review,onProgress)=>createSpreadsheetBoard({api,auth,review,folderId,onProgress,formulaCreationEnabled}),
    onClose:close,onComplete:async result=>{close();await onComplete(result);}
   });
  }catch(error){overlay?.remove();wizardActive=false;throw error;}
