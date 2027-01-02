@@ -168,3 +168,15 @@ test('signed submit postflight refuses missing or mismatched authoritative row',
  assert.throws(()=>verifyFuelTrackSubmission(result,{...valid,rows:[{id,state:'approved',revision:2}]}),/reconciled/);
  assert.throws(()=>verifyFuelTrackSubmission(result,{...valid,status:'UNKNOWN'}),/reconciled/);
 });
+
+
+test('signed replay reconciles an already-processed request without claiming a fresh submission',()=>{
+ const id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+ for(const state of ['approved','rejected','refueling_done','completed']){
+  const result={id,state,revision:3,idempotent:true};
+  const snapshot={status:'VERIFIED_READ',rows:[{id,state,revision:3}]};
+  assert.equal(verifyFuelTrackSubmission(result,snapshot).state,state);
+  assert.throws(()=>verifyFuelTrackSubmission({...result,idempotent:false},snapshot),/reconciled/);
+  assert.throws(()=>verifyFuelTrackSubmission(result,{...snapshot,rows:[{id,state,revision:4}]}),/reconciled/);
+ }
+});

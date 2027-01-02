@@ -4,6 +4,7 @@
  */
 const STORAGE_KEY='apsyntra:fueltrack:v3:pending-submissions:v1';
 const MAX_PENDING=100;
+const STORAGE_ERROR='FuelTrack cannot safely save the submission recovery key in this tab. Your inputs are retained. Restore browser session storage and retry from this same tab.';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function fingerprintKey(value){
@@ -24,18 +25,28 @@ function validEntry(entry){
   typeof entry.key==='string'&&UUID.test(entry.key);
 }
 function readEntries(storage){
- if(!storage||typeof storage.getItem!=='function')return [];
+ if(!storage||typeof storage.getItem!=='function')throw new Error(STORAGE_ERROR);
  try{
-  const parsed=JSON.parse(storage.getItem(STORAGE_KEY)||'[]');
-  return Array.isArray(parsed)?parsed.filter(validEntry).slice(-MAX_PENDING):[];
- }catch{return [];}
+  const raw=storage.getItem(STORAGE_KEY);
+  const parsed=raw===null?[]:JSON.parse(raw);
+  if(!Array.isArray(parsed)||parsed.length>MAX_PENDING||!parsed.every(validEntry))
+   throw new Error('Invalid stored recovery keys');
+  return parsed;
+ }catch{throw new Error(STORAGE_ERROR);}
+}
+function writeEntries(storage,entries){
+ try{
+  const raw=JSON.stringify(entries);
+  storage.setItem(STORAGE_KEY,raw);
+  if(storage.getItem(STORAGE_KEY)!==raw)throw new Error('Recovery key readback mismatch');
+ }catch{throw new Error(STORAGE_ERROR);}
 }
 function submissionScope({userId,workspaceId,boardId}){
  return [boardId,workspaceId,userId].join('|');
 }
 
 export function getFuelTrackSubmissionKey({
- fingerprint,userId,workspaceId,boardId,storage,createId
+ fingerprint,userId,workspaceId,boardId,storage,createId,expectedKey
 }={}){
  if(typeof fingerprint!=='string'||!fingerprint||
   typeof userId!=='string'||!userId||
@@ -49,17 +60,15 @@ export function getFuelTrackSubmissionKey({
  const entries=readEntries(activeStorage);
  const existing=entries.find(entry=>
   entry.scope===scope&&entry.fingerprintKey===keyFingerprint);
+ // An in-memory pending identity must never silently become a different key.
+ if(expectedKey!==undefined&&existing?.key!==expectedKey)throw new Error(STORAGE_ERROR);
  if(existing)return {fingerprint,key:existing.key,scope};
-
+ if(entries.length>=MAX_PENDING)
+  throw new Error('Too many unresolved FuelTrack submissions in this tab. Reconcile an earlier request before creating another.');
  const key=createId();
  if(typeof key!=='string'||!UUID.test(key))
   throw new TypeError('Invalid FuelTrack idempotency key.');
- const next=entries.filter(entry=>
-  !(entry.scope===scope&&entry.fingerprintKey===keyFingerprint));
- next.push({scope,fingerprintKey:keyFingerprint,key});
- if(activeStorage&&typeof activeStorage.setItem==='function'){
-  try{activeStorage.setItem(STORAGE_KEY,JSON.stringify(next.slice(-MAX_PENDING)));}catch{}
- }
+ writeEntries(activeStorage,[...entries,{scope,fingerprintKey:keyFingerprint,key}]);
  return {fingerprint,key,scope};
 }
 
@@ -74,51 +83,12 @@ export function clearFuelTrackSubmissionKey({
  const scope=submissionScope({userId,workspaceId,boardId});
  const keyFingerprint=fingerprintKey(fingerprint);
  const activeStorage=resolveStorage(storage);
- const entries=readEntries(activeStorage);
- const next=entries.filter(entry=>
-  !(entry.scope===scope&&entry.fingerprintKey===keyFingerprint&&entry.key===key));
- if(next.length===entries.length)return false;
- if(activeStorage&&typeof activeStorage.setItem==='function'){
-  try{
-   if(next.length)activeStorage.setItem(STORAGE_KEY,JSON.stringify(next));
-   else if(typeof activeStorage.removeItem==='function')activeStorage.removeItem(STORAGE_KEY);
-   else activeStorage.setItem(STORAGE_KEY,'[]');
-  }catch{}
- }
- return true;
-}
-
-/** Replace a stale pending key after the server confirms it replays a terminal
- * request. This preserves retry idempotency while allowing a new request with
- * identical details after the earlier request has completed or been rejected.
- */
-export function replaceFuelTrackSubmissionKey({
- fingerprint,userId,workspaceId,boardId,storage,createId
-}={}){
- if(typeof fingerprint!=='string'||!fingerprint||
-  typeof userId!=='string'||!userId||
-  typeof workspaceId!=='string'||!workspaceId||
-  typeof boardId!=='string'||!boardId||
-  typeof createId!=='function')
-  throw new TypeError('Invalid FuelTrack submission identity.');
- const key=createId();
- if(typeof key!=='string'||!UUID.test(key))
-  throw new TypeError('Invalid FuelTrack idempotency key.');
- const scope=submissionScope({userId,workspaceId,boardId});
- const keyFingerprint=fingerprintKey(fingerprint);
- const activeStorage=resolveStorage(storage);
- const entries=readEntries(activeStorage).filter(entry=>
-  !(entry.scope===scope&&entry.fingerprintKey===keyFingerprint));
- const next=[...entries,{scope,fingerprintKey:keyFingerprint,key}].slice(-MAX_PENDING);
- if(activeStorage&&typeof activeStorage.setItem==='function'){
-  try{activeStorage.setItem(STORAGE_KEY,JSON.stringify(next));}catch{}
- }
- return {fingerprint,key,scope};
-}
-
-/** Only completed and rejected requests are terminal for repeat submission.
- * Approved and refueling_done requests must retain their original idempotency key.
- */
-export function isFuelTrackTerminalRequestState(state){
- return state==='completed'||state==='rejected';
+ try{
+  const entries=readEntries(activeStorage);
+  const next=entries.filter(entry=>
+   !(entry.scope===scope&&entry.fingerprintKey===keyFingerprint&&entry.key===key));
+  if(next.length===entries.length)return false;
+  writeEntries(activeStorage,next);
+  return true;
+ }catch{return false;}
 }

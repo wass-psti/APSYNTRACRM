@@ -176,11 +176,11 @@ import {verifyFuelTrackBackendSnapshot,mergeFuelTrackSharedSummary,projectFuelTr
 import {renderFuelTrackAnalytics,normalizeFuelTrackAnalyticsView,normalizeFuelTrackAnalyticsRange,normalizeFuelTrackAnalyticsMetric} from './fueltrack-v3-analytics.js?v=cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219-cp-ft-monday-parity-02-20261223';
 import {renderFuelTrackRequests,fuelTrackRequestsModel,fuelTrackRequestsSummary,fuelTrackRequestsCsv,fuelTrackRequestQuickDates,FUELTRACK_REQUEST_FILTER_DEFAULTS} from './fueltrack-v3-requests.js?v=cp-crm-unified-visibility-vis01-20261213-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219-cp-ft-monday-parity-02-20261223';
 import {FUELTRACK_ACTIVITY_FILTER_DEFAULTS,fuelTrackActivityModel,fuelTrackActivityCsv,fuelTrackActivityTimeSignature} from './fueltrack-v3-activity.js?v=cp-ft-activity-ui-01-20261127-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219-cp-ft-monday-parity-02-20261223-cp-global-refresh-02i';
-import {FuelTrackV3DomainClient,verifyFuelTrackSubmission,verifyFuelTrackDecision} from './fueltrack-v3-native.js?v=cp-ft-ops-01a-m3-01-20261210-cp-crm-unified-visibility-vis01-20261213-cp-ft-vis-04-2-5-1-20261219-cp-ft-monday-parity-02-20261223';
-import {getFuelTrackSubmissionKey,clearFuelTrackSubmissionKey,replaceFuelTrackSubmissionKey,isFuelTrackTerminalRequestState} from './fueltrack-v3-submission-key.js?v=cp-ft-new-request-after-completion-02-20261229';
+import {FuelTrackV3DomainClient,verifyFuelTrackSubmission,verifyFuelTrackDecision} from './fueltrack-v3-native.js?v=cp-ft-ops-01a-m3-01-20261210-cp-crm-unified-visibility-vis01-20261213-cp-ft-vis-04-2-5-1-20261219-cp-ft-monday-parity-02-20261223-cp-crm-repo-audit-01c-recovery';
+import {getFuelTrackSubmissionKey,clearFuelTrackSubmissionKey} from './fueltrack-v3-submission-key.js?v=cp-crm-repo-audit-01c-recovery';
 import {runFuelTrackSignedPreflight} from './fueltrack-v3-signed-preflight.js?v=cp-ft-vis-04-2-5-1-20261219';
 import {fuelTrackNewRequestPayload} from './fueltrack-v3-new-request.js?v=cp-ft-new-request-redesign-01-20261126-cp-ft-user-own-refueling-01a3-20261219';
-import {FuelTrackV3ReceiptStorageClient,validFuelTrackReceiptFile,cleanupFuelTrackReceiptPaths,ensureFuelTrackCompletionReceipt} from './fueltrack-v3-receipt-storage.js?v=cp-ft-delete-01a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-ft-required-receipt-01a-cp-ft-monday-parity-02-20261223';
+import {FuelTrackV3ReceiptStorageClient,validFuelTrackReceiptFile,cleanupFuelTrackReceiptPaths,ensureFuelTrackCompletionReceipt} from './fueltrack-v3-receipt-storage.js?v=cp-ft-delete-01a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-ft-required-receipt-01a-cp-ft-monday-parity-02-20261223-cp-crm-repo-audit-01c-recovery';
 import {fuelTrackLightFuelsModel} from './fueltrack-v3-lightfuels.js?v=cp-ft-delete-01a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219-cp-ft-required-receipt-01a-cp-ft-monday-parity-02-20261223';
 import {TRADELINK_BOARD_ID,tradeLinkSetupStatus,configureTradeLinkColumns,
  isTradeLinkBoard} from './tradelink-board-items.js';
@@ -24886,31 +24886,19 @@ root.addEventListener('submit',event=>{
    const pending=state.fuelTrackPendingSubmission;
    const pendingMatches=pending?.fingerprint===fingerprint&&
     pending.userId===userId&&pending.workspaceId===workspaceId&&pending.boardId===FUELTRACK_V3_ID;
-   const submission=pendingMatches?pending:getFuelTrackSubmissionKey({
-    fingerprint,userId,workspaceId,boardId:FUELTRACK_V3_ID,createId:()=>crypto.randomUUID()
+   const submission=getFuelTrackSubmissionKey({
+    fingerprint,userId,workspaceId,boardId:FUELTRACK_V3_ID,createId:()=>crypto.randomUUID(),
+    expectedKey:pendingMatches?pending.key:undefined
    });
    key=submission.key;
    client=new FuelTrackV3DomainClient({api:db,auth,boardId:FUELTRACK_V3_ID,workspaceId});
    state.fuelTrackPendingSubmission={fingerprint,key,userId,workspaceId,boardId:FUELTRACK_V3_ID};
    showMessage('');setBusy(true);state.fuelTrackBackendBusy=true;
   }catch(err){showMessage(errorMessage(err));return;}
-  Promise.resolve().then(()=>{if(!same())return null;return client.submit({clientKey:key,...payload});}).then(async initialResult=>{
+  Promise.resolve().then(()=>{if(!same())return null;return client.submit({clientKey:key,...payload});}).then(async result=>{
    if(!same())return;
-   let result=initialResult;
-   // A retained idempotency key may resolve to an already-terminal request
-   // after an earlier ambiguous submission/readback. That is not a new request.
-   // Rotate only when the server explicitly confirms an idempotent replay.
-   if(result?.idempotent===true&&isFuelTrackTerminalRequestState(result.state)){
-    const replacement=replaceFuelTrackSubmissionKey({
-     fingerprint,userId,workspaceId,boardId:FUELTRACK_V3_ID,createId:()=>crypto.randomUUID()
-    });
-    key=replacement.key;
-    state.fuelTrackPendingSubmission={fingerprint,key,userId,workspaceId,boardId:FUELTRACK_V3_ID};
-    result=await client.submit({clientKey:key,...payload});
-   }
-   if(result?.state!=='submitted')
-    throw new Error('This request key belongs to an existing fuel request. A new submission could not be confirmed. Please refresh and try again.');
-   if(!same())return;
+   // A replay, even if already processed, is recovery of the original request.
+   // Never silently start another request with a new key after a lost response.
    const visibility=await readFuelTrackBackendSnapshot(client,{limit:200});
    if(!same())return;
    verifyFuelTrackSubmission(result,visibility.personalSnapshot);
@@ -24920,10 +24908,11 @@ root.addEventListener('submit',event=>{
     'Shared request summary is unavailable. Showing the existing signed request view.';
    if(!visibility.sharedSummaryAvailable&&snapshot.role==='User')
     state.fuelTrackRequestFilters={...FUELTRACK_REQUEST_FILTER_DEFAULTS,scope:'mine'};
-   clearFuelTrackSubmissionKey({fingerprint,userId,workspaceId,boardId:FUELTRACK_V3_ID,key});
+   const cleared=clearFuelTrackSubmissionKey({fingerprint,userId,workspaceId,boardId:FUELTRACK_V3_ID,key});
    state.fuelTrackPendingSubmission=null;
    form.reset();
-   toast('Fuel request submitted for approval.');
+   const confirmation=result.idempotent===true?'Existing fuel request recovered. No new request was created.':'Fuel request submitted for approval.';
+   toast(confirmation+(!cleared?' The recovery key could not be cleared; restore browser session storage before submitting again.':''));
    location.hash=fuelTrackHref('requests');
   }).catch(err=>{if(same())showMessage(errorMessage(err));}).finally(()=>{
    if(same()){
