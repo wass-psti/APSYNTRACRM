@@ -188,7 +188,7 @@ try{
  }finally{await f.context.close();}
  if(process.env.CP_FORMULA_CANDIDATE==='1'){
   // This file is already guarded to the GitHub-hosted loopback replay stack.
-  await db.query(await readFile(resolve(root,'supabase/migration-candidates/board-spreadsheet-formula-create-once.sql'),'utf8'));
+  await db.query(await readFile(resolve(root,'supabase/migrations/20270102065358_cp_board_import_formula_01d2.sql'),'utf8'));
   await db.query("NOTIFY pgrst, 'reload schema'");
   const formulaRpc='wm_spreadsheet_formula_board_create_once';
   // PostgREST reloads its local schema cache asynchronously.
