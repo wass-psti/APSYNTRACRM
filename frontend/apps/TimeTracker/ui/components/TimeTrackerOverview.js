@@ -1252,7 +1252,11 @@ function ReferenceTable({ headers, rows }) {
                 "tr",
                 { key: row.key || index },
                 row.cells.map((cell, cellIndex) =>
-                  h("td", { key: cellIndex, "data-label": headers[cellIndex] }, cell),
+                  h(
+                    "td",
+                    { key: cellIndex, "data-label": headers[cellIndex] },
+                    cell,
+                  ),
                 ),
               ),
             )
