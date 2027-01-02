@@ -8,18 +8,20 @@ permissions:
 jobs:
   signed-synthetic-editor:
     if: github.repository == 'wass-psti/APSYNTRACRM' && github.event_name == 'push' && github.ref == 'refs/heads/diagnostic/cp-oi-save-reliability-01'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - name: Verify exact candidate parent and diagnostic scope
         run: |
-          test "$(git rev-parse HEAD^)" = cc1fe71d774c6a6125a3d012d2733e764aec553a
+          test "$(git rev-parse HEAD^)" = efc62dba577ce6a0127230977e617add52104b04
+          test "$(git rev-parse HEAD^^)" = cc1fe71d774c6a6125a3d012d2733e764aec553a
+          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/cp-oi-save-reliability-synthetic.yml
           printf '%s\n' .github/workflows/cp-oi-save-reliability-synthetic.yml scripts/cp-oi-native-02f-disposable.sh scripts/cp-oi-native-02f-signed.mjs | LC_ALL=C sort > "$RUNNER_TEMP/oi-expected-paths"
-          git diff --name-only HEAD^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/oi-observed-paths"
+          git diff --name-only HEAD^^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/oi-observed-paths"
           diff -u "$RUNNER_TEMP/oi-expected-paths" "$RUNNER_TEMP/oi-observed-paths"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
