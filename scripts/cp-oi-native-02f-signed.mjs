@@ -96,7 +96,7 @@ await verifySignedRegistryBrowser({workspaceId:workspace,signedAuth:auth});
 
 if(process.env.OI_VERIFY_MUTATIONS==='1'){
  await verifyOrderEditorSigned({client,auth,api,sql,workspace});
- await verifyOrderEditorBrowser({auth,api,workspace});
+ await verifyOrderEditorBrowser({auth,api,workspace,sql});
  await verifyLifecycleSigned({auth,api,workspace,sql});
 }
 
