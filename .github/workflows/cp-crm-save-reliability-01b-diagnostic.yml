@@ -1,0 +1,43 @@
+name: CP-CRM-SAVE-RELIABILITY-01B isolated diagnostic
+on:
+  push:
+    branches: [diagnostic/cp-crm-save-reliability-01b]
+permissions:
+  contents: read
+jobs:
+  coordinator:
+    if: github.repository == 'wass-psti/APSYNTRACRM' && github.event_name == 'push' && github.ref == 'refs/heads/diagnostic/cp-crm-save-reliability-01b'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 5
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Verify isolated source and history
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD~4)" = "55110c6d50d940cca04f9858d11c6a2dbd39027e"
+          test "$(git rev-parse HEAD~3)" = "b25d8fda3fbfe78a29b2b6111fe30a1df4973484"
+          test "$(git rev-parse HEAD~2)" = "fc4cdde70be8ea21a2199730ad14f1c57adf30f3"
+          test "$(git rev-parse HEAD^)" = "72fd3fdfb75aed5b486c54ca67d2fa296435ea95"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/cp-crm-save-reliability-01b-diagnostic.yml"
+          expected="$(printf '%s\n' '.github/workflows/cp-crm-save-reliability-01b-diagnostic.yml' 'docs/CP-CRM-SAVE-RELIABILITY-01A-01B.md' 'frontend/react/mutations/mutation-coordinator.ts' 'frontend/tests/mutation-coordinator.test.mjs' | sort)"
+          actual="$(git diff --name-only HEAD~4 HEAD | sort)"
+          test "$actual" = "$expected"
+          revised="$(git diff --name-only HEAD~3 HEAD~2 | sort)"
+          test "$(git diff --name-only HEAD~2 HEAD^)" = "frontend/react/mutations/mutation-coordinator.ts"
+          test "$revised" = "$(printf '%s\n' 'docs/CP-CRM-SAVE-RELIABILITY-01A-01B.md' 'frontend/react/mutations/mutation-coordinator.ts' 'frontend/tests/mutation-coordinator.test.mjs' | sort)"
+          node --version
+      - name: Locked dependencies
+        run: npm ci
+      - name: Exact synthetic coordinator regression
+        run: node --experimental-strip-types --test frontend/tests/mutation-coordinator.test.mjs
+      - name: Existing frontend typecheck
+        run: ./node_modules/.bin/tsc --noEmit -p tsconfig.json
