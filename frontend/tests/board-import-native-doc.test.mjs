@@ -19,14 +19,15 @@ function review({mixed=false,docChoices=choices,sheet}={}){
  return reviewSpreadsheetBoard({sheet,types:['item','doc','doc',...(mixed?['number','formula']:[])],name:'Doc import',workspaceId,stagedDocReview:true,docChoices,docReviewer:reviewAuthorSuppliedDoc,
   ...(mixed?{stagedFormulaReview:true,formulaExpressions:{Total:'{Cost}*2'},formulaResultsConfirmed:true}:{})});
 }
-function fixture({loseDoc=false,stopDoc=false}={}){
+function fixture({loseDoc=false,stopDoc=false,swapBeforeDocs=false}={}){
  let detail,createCount=0,batchCount=0,docWrites=0,attempts=0,stopped=false,request;
- const documents=new Map(),memory=new Map(),docAttempts=[];
+ const documents=new Map(),memory=new Map(),docAttempts=[],receipts=[];
  const storage={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)};
  const api={context:async()=>context,allowed:async()=>true,board:async()=>structuredClone(detail),
   async rpc(name,args){
    if(name==='wm_board_ui_read')return {board_id:boardId};
-   if(name==='wm_spreadsheet_board_progress')return detail?.items.length??0;
+   if(name==='wm_spreadsheet_board_progress')return receipts.length;
+   if(name==='wm_spreadsheet_attachment_rows_v1')return {contract:'wm-spreadsheet-attachment-rows-v1',boardId:args.p_board_id,requestId:args.p_request_id,rows:structuredClone(receipts)};
    if(name==='wm_spreadsheet_formula_board_create_once'){
     if(request){assert.deepEqual(args,request);return boardId;}
     createCount++;request=structuredClone(args);
@@ -42,16 +43,20 @@ function fixture({loseDoc=false,stopDoc=false}={}){
    }
    if(name==='wm_spreadsheet_board_batch_once'){
     batchCount++;
+    assert.equal(args.p_payload.attachmentRowStart,receipts.length);
+    const createdIds=[];
     for(const row of args.p_payload.rows){
      const position=detail.items.length,id=uid(100+position);
      detail.items.push({id,board_id:boardId,group_id:groupId,title:row.title,position,archived_at:null,updated_at:detail.board.updated_at});
+     receipts.push({ordinal:position,itemId:id});createdIds.push(id);
      for(const mapping of args.p_payload.mappings)if(mapping.action==='existing'&&Object.hasOwn(row.values,mapping.source)){
       assert.notEqual(mapping.type,'doc');assert.notEqual(mapping.type,'formula');
       detail.values.push({item_id:id,column_id:mapping.columnId,value:row.values[mapping.source]});
      }
     }
     detail.board.updated_at=new Date(Date.parse(detail.board.updated_at)+1000).toISOString();
-    return {created:args.p_payload.rows.length,updated:0,skipped:0,columnsCreated:0,groupsCreated:0};
+    if(swapBeforeDocs)[detail.items[0].position,detail.items[1].position]=[1,0];
+    return {created:args.p_payload.rows.length,updated:0,skipped:0,columnsCreated:0,groupsCreated:0,attachmentRowStart:args.p_payload.attachmentRowStart,createdItemIds:createdIds};
    }
    if(name==='wm_board_doc_read_v1'){
     const key=args.p_item_id+':'+args.p_column_id;
@@ -127,7 +132,7 @@ test('ordinary swapped duplicate-title row identities cannot be used to resume',
  const r=review(),f=fixture({stopDoc:true});
  await assert.rejects(()=>run(f,r),/Interrupted Doc transport/);
  [f.detail.items[0].position,f.detail.items[1].position]=[1,0];
- await assert.rejects(()=>run(f,r),/Doc cell pointer differs|Doc target identities changed/);
+ await assert.rejects(()=>run(f,r),/identified import row receipt differs/);
  assert.equal(f.docWrites,1);assert.equal(f.memory.size,1);
 });
 
@@ -139,4 +144,10 @@ test('literal Doc source parsed through actual CSV entry remains exact, includin
  assert.equal(r.docReview.previews[1].text,'https://example.invalid/');
  const f=fixture();await run(f,r);
  assert.equal(f.detail.items[0].title,'0007');assert.equal(f.docWrites,2);
+});
+
+test('authoritative row receipt rejects swapped duplicate rows before the initial Doc target journal',async()=>{
+ const r=review(),f=fixture({swapBeforeDocs:true});
+ await assert.rejects(()=>run(f,r),/identified import row receipt differs/);
+ assert.equal(f.docWrites,0);assert.equal(f.memory.size,1);assert.equal(f.createCount,1);assert.equal(f.batchCount,1);
 });

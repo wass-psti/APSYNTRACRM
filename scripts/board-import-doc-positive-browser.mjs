@@ -130,12 +130,13 @@ try{
     const {formulaValue}=await import('/frontend/board/columns/derived-values.js');
     window.fixtureMarker=()=>localStorage.getItem('apsyntra:spreadsheet-board:'+c.userId+':'+c.workspace);
     window.fixtureResult=null;
-    window.readDocs=async id=>{
+    window.readDocs=async (id,requestId)=>{
      const detail=await api.board(id,{importVerification:true}),items=[...detail.items].sort((a,b)=>a.position-b.position),columns=[...detail.columns].sort((a,b)=>a.position-b.position);
      const docs=[];
      for(const item of items)for(const column of columns.filter(c=>c.data_type==='doc'))docs.push({itemId:item.id,columnId:column.id,name:column.name,doc:(await loadBoardDoc(api,id,item.id,column.id)).doc});
      const formula=columns.find(c=>c.data_type==='formula');
-     return {board:detail.board,items,columns,values:detail.values,docs,formula:formula?items.map(item=>formulaValue(detail,item,formula)):null};
+     const receipt=await api.rpc('wm_spreadsheet_attachment_rows_v1',{p_request_id:requestId,p_workspace_id:c.workspace,p_board_id:id},{requestKind:'read',freshRead:true});
+     return {board:detail.board,items,columns,values:detail.values,docs,receipt,formula:formula?items.map(item=>formulaValue(detail,item,formula)):null};
     };
     document.querySelector('#open').onclick=()=>openSpreadsheetBoardWizard({api,auth,workspaceId:c.workspace,workspaceLabel:'Disposable workspace',stagedFormulaReview:true,formulaCreationEnabled:true,stagedDocReview:true,docCreationEnabled:true,
      onComplete:async result=>{window.fixtureResult=result;document.querySelector('main').insertAdjacentHTML('beforeend','<p id="completed">Import verified</p>');}});
@@ -190,7 +191,10 @@ try{
    assert.equal(f.dropped,mode!==null);assert.ok(saves.every(s=>s.args.p_revision===0));
    const duplicates=await db.query('select count(*)::int as n from public.work_boards where workspace_id=$1 and name=$2',[workspace,boardName]);
    assert.equal(duplicates.rows[0].n,1);
-   const snapshot=await page.evaluate(id=>window.readDocs(id),result.boardId);
+   const requestId=creating[0].args.p_request_id;
+   assert.equal(batches[0].args.p_payload.attachmentRowStart,0);
+   const snapshot=await page.evaluate(({id,requestId})=>window.readDocs(id,requestId),{id:result.boardId,requestId});
+   assert.deepEqual(snapshot.receipt.rows,snapshot.items.map((item,ordinal)=>({itemId:item.id,ordinal})));
    assert.deepEqual(snapshot.items.map(i=>i.title),['Same','Same']);assert.equal(new Set(snapshot.items.map(i=>i.id)).size,2);
    const docs=snapshot.docs.filter(d=>d.doc);assert.equal(docs.length,3);assert.equal(new Set(docs.map(d=>d.doc.id)).size,3);
    assert.ok(docs.every(d=>d.doc.revision===1&&Object.keys(d.doc.images).length===0&&d.doc.title===d.name));
@@ -201,7 +205,7 @@ try{
    assert.deepEqual(snapshot.formula,mixed?[12,14]:null);
    if(mixed){const formula=snapshot.columns.find(c=>c.data_type==='formula');assert.equal(snapshot.values.filter(v=>v.column_id===formula.id).length,0);}
    await f.initialize();
-   const reopened=await page.evaluate(id=>window.readDocs(id),result.boardId);assert.deepEqual(reopened,snapshot);
+   const reopened=await page.evaluate(({id,requestId})=>window.readDocs(id,requestId),{id:result.boardId,requestId});assert.deepEqual(reopened,snapshot);
    assert.deepEqual(f.errors,[]);assert.deepEqual(f.outbound,[]);
    console.log('SIGNED_DOC_POSITIVE_PASS',JSON.stringify({format,width,theme,mode,mixed,rows:2,docs:3,oneBoard:true,exactNativeReadback:true,resumedExact:mode==='interrupt'}));
   }finally{await f.context.close();}

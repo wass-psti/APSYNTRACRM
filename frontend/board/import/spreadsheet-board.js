@@ -1,6 +1,6 @@
 /** New-board spreadsheet preparation is read-only until explicit commit. */
 import {createImportFormulaManifest,bindImportFormulas} from './import-formula-review.js';
-import {reviewSpreadsheetDocs,persistSpreadsheetDocs,verifySpreadsheetDocPointers} from './spreadsheet-doc-import.js';
+import {reviewSpreadsheetDocs,persistSpreadsheetDocs,verifySpreadsheetDocPointers,verifySpreadsheetDocRows} from './spreadsheet-doc-import.js';
 import {validateImportSheet} from './import-parse.js';
 import {buildImportPlan,inferImportType,hasPaddedIntegerText,valueAsType,MAX_IMPORT_DESTINATION_COLUMNS} from './import-core.js?v=cp-board-import-parity-01d2-cp-board-import-padded-identifiers-01';
 import {executeBoardImportBatched} from './import-batches.js?v=cp-board-import-parity-01d2';
@@ -301,14 +301,25 @@ export async function createSpreadsheetBoard({api,auth,review,folderId=null,stor
  if(detail.board?.id!==boardId)fail('The returned Board does not match its creation receipt.');
  const {completed}=checkExistingPrefix(review,detail);
  if(await readProgress()!==completed)fail('The Board rows differ from the signed import receipt. No duplicate rows were submitted.');
+ if(hasDocs)await verifySpreadsheetDocRows(api,progressParams,detail,completed);
  onProgress({boardId,completed,rows:review.sheet.rows.length});
  if(completed<review.sheet.rows.length){
   const sheet={...review.sheet,rows:review.sheet.rows.slice(completed),rowNumbers:review.sheet.rowNumbers.slice(completed)};
   const {mappings,group,plan}=planFor(sheet,detail,review.types,review.extendedReferences);
+  let nextOrdinal=completed;
   const wrapped=new Proxy(api,{get(target,property){
-   if(property==='rpc')return (name,args)=>['wm_import_board_wizard_atomic','wm_import_board_wizard_extended_atomic'].includes(name)?
-    retryExact(rpc,'wm_spreadsheet_board_batch_once',{p_request_id:intent.requestId,p_workspace_id:review.workspaceId,...args}):
-    rpc(name,args);
+   if(property==='rpc')return async (name,args)=>{
+    if(!['wm_import_board_wizard_atomic','wm_import_board_wizard_extended_atomic'].includes(name))return rpc(name,args);
+    const payload=hasDocs?{...args.p_payload,attachmentRowStart:nextOrdinal}:args.p_payload;
+    const result=await retryExact(rpc,'wm_spreadsheet_board_batch_once',{p_request_id:intent.requestId,p_workspace_id:review.workspaceId,...args,p_payload:payload});
+    if(hasDocs){
+     if(result.attachmentRowStart!==nextOrdinal||result.created!==payload.rows.length||!Array.isArray(result.createdItemIds)||
+      result.createdItemIds.length!==payload.rows.length||new Set(result.createdItemIds).size!==payload.rows.length||result.createdItemIds.some(id=>!validUuid(id)))
+      fail('Identified import batch receipt differs from the reviewed rows. No documents were submitted.');
+     nextOrdinal+=result.created;
+    }
+    return result;
+   };
    const value=target[property];return typeof value==='function'?value.bind(target):value;
   }});
   await executeBoardImportBatched({api:wrapped,auth,detail,sheet,mappings,group,matches,
@@ -319,11 +330,13 @@ export async function createSpreadsheetBoard({api,auth,review,folderId=null,stor
  if(final.board?.id!==boardId||checkExistingPrefix(review,final).completed!==review.sheet.rows.length||await readProgress()!==review.sheet.rows.length)
   fail('The created Board has not been fully reconciled. Reopen this import with the same reviewed source.');
  if(hasDocs){
+  await verifySpreadsheetDocRows(api,progressParams,final,review.sheet.rows.length);
   const saveJournal=docJournal=>{assertOwnership();const next={...intent,docJournal};const serialized=JSON.stringify(next);storage.setItem(storageKey,serialized);intent=next;owned=serialized;assertOwnership();};
   await persistSpreadsheetDocs({api,auth,actorId:actor.id,boardId,requestId:intent.requestId,review,detail:final,crypto,journal:intent.docJournal,saveJournal,onProgress,assertOwnership});
   const verified=await api.board(boardId,{importVerification:true});
   if(verified.board?.id!==boardId||checkExistingPrefix(review,verified).completed!==review.sheet.rows.length||await readProgress()!==review.sheet.rows.length)
    fail('The imported Board changed during Doc creation. Inspect it before continuing.');
+  await verifySpreadsheetDocRows(api,progressParams,verified,review.sheet.rows.length);
   if(!same(await verifySpreadsheetDocPointers({review,detail:verified,crypto,requestId:intent.requestId,complete:true}),intent.docJournal.binding))fail('The imported Doc target identities changed. Inspect the Board before continuing.');
  }
  const finalContext=await api.context();

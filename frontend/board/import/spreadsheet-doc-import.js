@@ -48,6 +48,20 @@ async function docId(crypto,requestId,itemId,columnId){
  return hex.slice(0,8)+'-'+hex.slice(8,12)+'-4'+hex.slice(13,16)+'-8'+hex.slice(17,20)+'-'+hex.slice(20,32);
 }
 
+/** Existing identified import receipt is authoritative even when two source
+ * rows have identical item names and literal cells. Never infer row identity
+ * from content or mutable order alone. */
+export async function verifySpreadsheetDocRows(api,params,detail,count){
+ const receipt=await api.rpc('wm_spreadsheet_attachment_rows_v1',params,{requestKind:'read',freshRead:true});
+ const items=[...(detail.items||[])].sort((a,b)=>a.position-b.position);
+ const rows=receipt?.rows;
+ if(receipt?.contract!=='wm-spreadsheet-attachment-rows-v1'||receipt.boardId!==params.p_board_id||
+  receipt.requestId!==params.p_request_id||!Array.isArray(rows)||rows.length!==count||items.length!==count||
+  new Set(rows.map(r=>r.itemId)).size!==count||rows.some((r,i)=>r.ordinal!==i||!validUuid(r.itemId)||r.itemId!==items[i].id||items[i].position!==i))
+  fail('The identified import row receipt differs from the actual Board. No documents were submitted.');
+ return rows.map(r=>r.itemId);
+}
+
 /** A compact journal binds the verified full row order and physical Doc column
  * IDs before any Doc writes. On recovery, compare the identical binding. */
 export function bindSpreadsheetDocTargets(review,detail){
