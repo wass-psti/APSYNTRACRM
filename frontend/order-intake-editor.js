@@ -125,9 +125,12 @@ export function matchesSavedOrder(row,order) {
 export function createOrderEditorSave({client,row=null,newId=()=>crypto.randomUUID(),isCurrent=()=>true}) {
  let requestId=null,serialized=null,busy=false,uncertain=false,savedId=null;
  if(row&&!nativeEditable(row))throw new Error('Historical records are read-only.');
- const save=async draft=>{
+ const save=async(draft,{isCurrent:invocationCurrent=()=>true}={})=>{
+  // The durable create state is workspace-scoped. Each mounted editor supplies
+  // its own immutable invocation guard so a closed or replaced modal never revives.
+  const current=()=>isCurrent()&&invocationCurrent();
   if(busy)throw new Error('A save is already in progress.');
-  if(!isCurrent())throw new Error('Order Intake session changed. Reopen the editor.');
+  if(!current())throw new Error('Order Intake session changed. Reopen the editor.');
   const {order,preview}=validateOrderDraft(draft);
   const next=JSON.stringify(order);
   if(uncertain&&serialized!==next)throw new Error('Previous save outcome is uncertain. Retry the original values or check All Orders before starting a different order.');
@@ -140,15 +143,16 @@ export function createOrderEditorSave({client,row=null,newId=()=>crypto.randomUU
      savedId=result.id;
     }catch(error){
      // A lost update response can be reconciled by authoritative revision and field readback.
-     if(row&&isCurrent()){
+     if(row&&current()){
       const actual=await client.detail(row.id).catch(()=>null);
       if(actual?.revision===row.revision+1&&matchesSavedOrder(actual,order))savedId=actual.id;
      }
      if(!savedId){uncertain=!(Number(error?.status)>=400&&Number(error?.status)<500&&![408,429].includes(Number(error.status)));throw error;}
     }
    }
-   if(!isCurrent())throw new Error('Save may have completed. Reopen Order Intake to verify.');
+   if(!current())throw new Error('Save may have completed. Reopen Order Intake to verify.');
    const actual=await client.detail(savedId);
+   if(!current())throw new Error('Save may have completed. Reopen Order Intake to verify.');
    if(!matchesSavedOrder(actual,order)||actual.vat_exclusive_amount!==preview.vatExclusiveAmount||
     actual.vat_amount!==preview.vatAmount||actual.gross_profit!==preview.grossProfit)throw new Error('Save outcome could not be reconciled. Retry readback using the original values.');
    uncertain=false;

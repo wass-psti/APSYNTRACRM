@@ -919,10 +919,11 @@ async function openOrderIntakeEditor(edit=false,selectedRow=orderIntakeRecord?.r
  const historical=edit&&historicalEditable(row);
  const client=new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]});
  const generation=orderIntakeEditorGeneration,originHash=location.hash;
- const current=()=>generation===orderIntakeEditorGeneration&&orderIntakeCurrent(scope)&&location.hash===originHash;
+ const scopeCurrent=()=>generation===orderIntakeEditorGeneration&&orderIntakeCurrent(scope);
+ const current=()=>scopeCurrent()&&location.hash===originHash;
  if(!edit&&orderIntakeCreateScope!==scope){orderIntakeCreateScope=scope;orderIntakeCreateSave=null;}
  const save=historical?createHistoricalEditorSave({client,row,isCurrent:current}):edit?createOrderEditorSave({client,row,isCurrent:current}):
-  (orderIntakeCreateSave??=createOrderEditorSave({client,isCurrent:current}));
+  (orderIntakeCreateSave??=createOrderEditorSave({client,isCurrent:scopeCurrent}));
  // Suggest values only from workspace-scoped active and archived registry rows; all fields remain editable.
  const activeSuggestions=orderIntakeRead.read(scope)?.rows??orderIntakeOverviewRead.read(scope)?.rows??orderIntakeListRead.read(scope)?.facets??[];
  const suggestionRows=[...activeSuggestions,...(orderIntakeArchived.read(scope)?.rows||[])];
@@ -937,10 +938,12 @@ async function openOrderIntakeEditor(edit=false,selectedRow=orderIntakeRecord?.r
  const suggestions=Object.fromEntries(Object.entries(suggestionColumns).map(([key,column])=>[key,suggestionRows.map(item=>key==='clientName'?(item.client_name||item.historical_client_name):item[column])]));
  let view;
  openModal(edit?'Edit '+row.po_number:'New purchase order',historical?historicalEditorMarkup(row):orderEditorMarkup(save.pendingDraft()||orderEditorDraft(row,{vatClassificationAvailable:vatClassificationAvailable}),suggestions),async fd=>{
+  const invocationCurrent=()=>current()&&modal===view&&view.isConnected;
   const feedback=view.querySelector('[data-oi-editor-error]');
   feedback.textContent='';
   try{
-   const saved=await save(Object.fromEntries(fd));
+   if(!invocationCurrent())return;
+   const saved=await save(Object.fromEntries(fd),{isCurrent:invocationCurrent});
    if(!edit&&orderIntakeCreateSave===save){orderIntakeCreateSave=null;}
    if(!current())return;
    if(currentOrderIntakeRead()!==orderIntakeOverviewRead)orderIntakeOverviewRead.clear();
@@ -953,6 +956,7 @@ async function openOrderIntakeEditor(edit=false,selectedRow=orderIntakeRecord?.r
    }else if(!edit)location.hash=orderIntakeHref('all-orders',{},saved.id);
    await currentOrderIntakeRead().refresh(scope,true);
   }catch(error){
+   if(!invocationCurrent())return;
    const message=errorMessage(error);
    feedback.textContent=message.includes('ORDER_INTAKE_REVISION_CONFLICT')?'This order changed elsewhere. Close, refresh and reopen it before editing again.':message;
    throw error;
@@ -1004,20 +1008,20 @@ function openOrderIntakeLifecycle(action,id,target=null){
  view=modal;view.dataset.oiEditor='true';
 }
 async function openOrderIntakeRecipient(id){
- const scope=orderIntakeScope(),generation=orderIntakeEditorGeneration,row=orderIntakeRecord?.row;
- const current=()=>generation===orderIntakeEditorGeneration&&orderIntakeCurrent(scope)&&orderIntakeRoute?.recordId===id;
- if(!current()||row?.id!==id)return;
+ const scope=orderIntakeScope(),generation=orderIntakeEditorGeneration,row=orderIntakeRecord?.row,run=orderIntakeActionRun,originHash=location.hash;
+ const current=()=>generation===orderIntakeEditorGeneration&&run===orderIntakeActionRun&&location.hash===originHash&&orderIntakeCurrent(scope)&&orderIntakeRoute?.recordId===id;
+ if(!current()||row?.id!==id||modal)return;
  const client=new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]});
  try{
   const directory=await client.recipientOptions(row);
-  if(!current())return;
+  if(!current()||modal)return;
   openModal('Notification recipient',recipientFields(directory),async fd=>{
    if(!current())throw new Error('Order context changed.');
    await client.bindRecipient(row,fd.get('recipient'));
    if(current())toast('Notification recipient confirmed.');
   },{submitLabel:'Confirm recipient',successMessage:'',orderIntakeIcons:true});
   modal.dataset.oiEditor='true';
- }catch(error){if(current())notice(error);}
+ }catch(error){if(current()&&!modal)notice(error);}
 }
 async function openOrderIntakeInbox(){
  const scope=orderIntakeScope(),generation=orderIntakeEditorGeneration;
