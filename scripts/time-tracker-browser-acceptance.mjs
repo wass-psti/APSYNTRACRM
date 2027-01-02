@@ -319,13 +319,13 @@ try {
   // accessible TimeTracker layout instead of the retired gradient dashboard.
   assert.equal(desktopLayout.appDisplay, "flex");
   assert.equal(desktopLayout.headerRadius, "16px 16px 0px 0px");
-  assert.equal(desktopLayout.brandColor, "rgb(7, 86, 216)");
+  assert.equal(desktopLayout.brandColor, "rgb(83, 74, 183)");
   assert.equal(desktopLayout.roleLabel, "Employee");
   assert.equal(desktopLayout.roleInitials, "E");
   assert.equal(desktopLayout.refreshText, "");
-  assert.equal(desktopLayout.shortcutColor, "rgb(229, 238, 251)");
-  // Persistent content tabs use the reference shell accent (brand blue).
-  assert.equal(desktopLayout.activeUnderline, "rgb(7, 86, 216)");
+  assert.equal(desktopLayout.shortcutColor, "rgb(238, 235, 252)");
+  // Persistent content tabs use the reference shell accent (#4f3fb8).
+  assert.equal(desktopLayout.activeUnderline, "rgb(79, 63, 184)");
   assert.equal(desktopLayout.headerBackground, "rgb(255, 255, 255)");
   assert.equal(desktopLayout.navOverflow, "auto");
   assert.equal(desktopLayout.clockLayout, "column");
@@ -1897,7 +1897,7 @@ try {
   assert.equal(referenceLayout.greeting, "Good evening, Example!");
   assert.match(referenceLayout.font, /^Poppins/);
   assert.equal(referenceLayout.loadedFont, true);
-  assert.equal(referenceLayout.textAlign, "left");
+  assert.equal(referenceLayout.textAlign, "center");
   assert.equal(referenceLayout.navDisplay, "flex");
   assert.ok(referenceLayout.overflow <= 1);
   assert.equal(referenceLayout.oneRow, true);

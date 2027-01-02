@@ -71,7 +71,8 @@ function ClockBanner({ referenceShell, displayName, access, greeting, busy }) {
         className: "tt-page-banner tt-clock-banner",
         "data-tt-banner": "clock",
       },
-      art("clock", "tt-page-banner-icon", 56, 56),
+      art("waves", "tt-page-banner-waves", 1000, 140),
+      art("clock", "tt-page-banner-icon", 120, 100),
       welcome,
       h(
         "p",

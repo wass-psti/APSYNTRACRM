@@ -20,7 +20,7 @@
  border:1px solid #587abb8a;
  background:
   radial-gradient(ellipse at 80% 37%,#5086d44d,transparent 52%),
-  linear-gradient(120deg,#0a1938 0%,#192f60 56%,#29487a 100%);
+  linear-gradient(120deg,#0a1938 0%,#192f60 56%,#3b4189 100%);
  color:#f5f9ff;
  box-shadow:0 18px 43px #203b7429,inset 0 1px #ffffff28;
 }
@@ -58,7 +58,7 @@
  border-radius:50%;
 }
 #app .aps-board-shell .tt-native .tt-calendar-command .tt-cal-orbit-outer{
- width:540px;height:540px;border-color:#81b2ff1a;
+ width:540px;height:540px;border-color:#a5a9ff1a;
 }
 #app .aps-board-shell .tt-native .tt-calendar-command .tt-cal-orbit-inner{
  width:192px;height:192px;border-color:#7eecff2d;
@@ -303,7 +303,7 @@
  box-shadow:inset 0 0 0 2px #6b79e5;
 }
 #app .aps-board-shell .tt-native .tt-calendar-command .tt-cal-selected-day{
- outline:2px solid #2366d2;outline-offset:1px;
+ outline:2px solid #535fd0;outline-offset:1px;
 }
 #app .aps-board-shell .tt-native .tt-calendar-command .tt-cal-count{
  background:#596bd5;color:#fff;

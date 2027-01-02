@@ -1,25 +1,25 @@
 /* CP-SHELL-04 — TimeTracker GPS page in the shared TimeTracker reference style.
  * Same structure as Calendar, Reports and My Hours: the shell's centred Montserrat
- * page title, white 14px cards on light blue lines and brand blue accents.
+ * page title, white 14px cards on #e7e4ef lines and purple (#4f3fb8) accents.
  * Colour is used only as an indicator: green = clock in / good accuracy,
  * blue = clock out, amber = fair accuracy, red = poor accuracy.
  * Map/tile requests, authorization and employee coordinates remain in the existing
  * Leaflet + signed GPS modules; this file is presentation only. */
 #app .aps-board-shell .tt-native .tt-gps.tt-gps-command{
  --gps-ink:#191e3b;--gps-muted:#606a7e;--gps-soft:#636b7d;
- --gps-line:#e2e5ee;--gps-surface:#fff;--gps-sunken:#f6f7fa;
- --gps-accent:#0756d8;--gps-accent-ink:#fff;--gps-selected:#dee9f9;--gps-hover:#eef3fa;
- --gps-title:#112d5b;
+ --gps-line:#e2e5ee;--gps-surface:#fff;--gps-sunken:#f7f7fb;
+ --gps-accent:#4c37c8;--gps-accent-ink:#fff;--gps-selected:#eae5fa;--gps-hover:#f3f1fb;
+ --gps-title:#2b2170;
  --gps-in:#10754f;--gps-in-bg:#e4f5ee;--gps-out:#3b6fd8;--gps-out-bg:#e8effc;
  --gps-fair:#8c570d;--gps-fair-bg:#fdf1db;--gps-poor:#c0392b;--gps-poor-bg:#fde7e4;
  max-width:none;min-width:0;margin:0;padding:0;
  background:transparent;color:var(--gps-ink);
 }
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-gps.tt-gps-command{
- --gps-ink:#e9f0fb;--gps-muted:#a8afcd;--gps-soft:#959cbc;
- --gps-line:#2d3154;--gps-surface:#171a31;--gps-sunken:#16243a;
- --gps-accent:#73a9ff;--gps-accent-ink:#0e1727;--gps-selected:#1f2e48;--gps-hover:#192944;
- --gps-title:#bed7ff;
+ --gps-ink:#eeeefc;--gps-muted:#a8afcd;--gps-soft:#959cbc;
+ --gps-line:#2d3154;--gps-surface:#171a31;--gps-sunken:#1e2140;
+ --gps-accent:#a99bff;--gps-accent-ink:#17142c;--gps-selected:#2d2950;--gps-hover:#22264a;
+ --gps-title:#d7d0ff;
  --gps-in:#4fd1a1;--gps-in-bg:#173a2f;--gps-out:#86a9ff;--gps-out-bg:#1d2a4a;
  --gps-fair:#f1bd5c;--gps-fair-bg:#3d2f14;--gps-poor:#ff8a7c;--gps-poor-bg:#45201c;
  background:transparent;color:var(--gps-ink);
@@ -75,7 +75,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-gps.tt-g
 #app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-stat.is-fair small{color:var(--gps-fair);font-weight:600}
 #app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-stat.is-poor small{color:var(--gps-poor);font-weight:600}
 
-/* View tabs — segmented control in brand blue */
+/* View tabs — segmented control in brand purple */
 #app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-tabs{
  display:flex;flex-wrap:wrap;gap:6px;max-width:none;margin:0 0 14px;padding:6px;
  border:1px solid var(--gps-line);border-radius:14px;background:var(--gps-surface);box-shadow:none;
@@ -117,7 +117,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-gps.tt-g
 }
 #app .aps-board-shell .tt-native .tt-gps.tt-gps-command :is(.tt-gps-map-stats,.tt-gps-map-modes,.tt-gps-map-zoom){
  border:1px solid var(--gps-line);border-radius:12px;background:var(--gps-surface);
- box-shadow:0 6px 18px #112d5b14;
+ box-shadow:0 6px 18px #2b217014;
 }
 #app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-map-stats .tt-gps-kpi{border-color:var(--gps-line)}
 #app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-map-stats .tt-gps-kpi span{color:var(--gps-soft);letter-spacing:.04em}
@@ -252,8 +252,8 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-gps.tt-g
 /* CP-TT-GEOFENCE-SCOPE-01 — the Geofence tab in the shared TimeTracker style.
  * The configuration block was the one part of this page still rendering with
  * browser defaults; it now uses the same white 14px cards, #e2e5ee lines and
- * blue accent as Calendar, Reports and My Hours, in light and dark mode.
- * Scope badges are indicators only: blue = universal, amber = needs a pin,
+ * purple accent as Calendar, Reports and My Hours, in light and dark mode.
+ * Scope badges are indicators only: purple = universal, amber = needs a pin,
  * grey = never checked. */
 #app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-fence-admin{
  display:flex;flex-direction:column;gap:16px;margin:0 0 18px;

@@ -95,7 +95,7 @@ test('privileged scope, map redaction, and tile origin policies remain unchanged
  assert.doesNotMatch(map,/maplibre|setHTML\(|innerHTML/);
 });
 test('GPS stylesheet is scoped, responsive, and reduced-motion accessible',()=>{
- assert.match(css,/--gps-accent:#0756d8/);
+ assert.match(css,/--gps-accent:#4c37c8/);
  assert.match(css,/html\[data-aps-monday-theme="dark"\] #app \.aps-board-shell \.tt-native \.tt-gps\.tt-gps-command\{/);
  for(const tone of ['is-good','is-fair','is-poor'])assert.ok(css.includes('.tt-gps-accuracy.'+tone),tone);
  assert.match(css,/\.tt-gps-record-pin\.is-out/);

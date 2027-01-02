@@ -1125,18 +1125,15 @@ html[data-aps-monday-theme="dark"] #app .shell.has-settings{
 }
 /* TimeTracker reference pages. These selectors cannot affect the shared sidebar. */
 #app .tt-native .tt-reference-pages{
- --ttr-bg:#f4f7ff;--ttr-card:#fff;--ttr-ink:#0b1a3a;--ttr-muted:#56637d;--ttr-line:#dde5f3;
- --ttr-field:#f5f8ff;--ttr-accent:#0756d8;--ttr-soft:#e3ecff;--ttr-bar:#b5a7eb;
- /* Logo colours carry the data: violet = time worked, mint = on time. */
- --ttr-time:#7c4dff;--ttr-on-time:#14b892;
+ --ttr-bg:#f4f5f9;--ttr-card:#fff;--ttr-ink:#191e3b;--ttr-muted:#606a7e;--ttr-line:#e2e5ee;
+ --ttr-field:#f7f7fb;--ttr-accent:#4c37c8;--ttr-soft:#eae5fa;--ttr-bar:#b5a7eb;
  --ttr-green:#08674d;--ttr-green-bg:#d9f2e8;--ttr-warn:#8a5700;--ttr-warn-bg:#fff0c9;
  --ttr-warning-card:#fff8e8;--ttr-warning-border:#efce84;--ttr-neutral:#e9ecf1;
  color:var(--ttr-ink);display:grid;gap:18px;width:100%;min-width:0;font-size:14px;
 }
 html[data-aps-monday-theme="dark"] #app .tt-native .tt-reference-pages{
- --ttr-bg:#0b0d12;--ttr-card:#1f232d;--ttr-ink:#e9f0fb;--ttr-muted:#a7b0c2;--ttr-line:#2f3540;
- --ttr-field:#262b38;--ttr-accent:#8dbdff;--ttr-soft:#1c2c4d;--ttr-bar:#346bc3;
- --ttr-time:#9d7bff;--ttr-on-time:#1fddb0;
+ --ttr-bg:#101223;--ttr-card:#171a31;--ttr-ink:#eeeefc;--ttr-muted:#a8afcd;--ttr-line:#2d3154;
+ --ttr-field:#1e2140;--ttr-accent:#a99bff;--ttr-soft:#2d2950;--ttr-bar:#6a5fc4;
  --ttr-green:#65e2b4;--ttr-green-bg:#1a3741;--ttr-warn:#f1cb78;--ttr-warn-bg:#463b28;
  --ttr-warning-card:#2a2935;--ttr-warning-border:#635018;--ttr-neutral:#2d3150;
 }
@@ -1152,7 +1149,7 @@ html[data-aps-monday-theme="dark"] #app .tt-native .tt-reference-pages{
 }
 #app .tt-native .tt-reference-pages .ttr-button{cursor:pointer}
 #app .tt-native .tt-reference-pages .ttr-button:hover{background:var(--ttr-soft)}
-#app .tt-native .tt-reference-pages .ttr-button.ttr-primary{background:#0756d8;color:#fff;border-color:#0756d8}
+#app .tt-native .tt-reference-pages .ttr-button.ttr-primary{background:#4c37c8;color:#fff;border-color:#4c37c8}
 #app .tt-native .tt-reference-pages .ttr-button:disabled{opacity:.55;cursor:not-allowed}
 #app .tt-native .tt-reference-pages .ttr-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 #app .tt-native .tt-reference-pages :is(.ttr-metric,.ttr-panel,.ttr-filterbar,.ttr-legacy){
@@ -1171,14 +1168,14 @@ html[data-aps-monday-theme="dark"] #app .tt-native .tt-reference-pages{
 #app .tt-native .tt-reference-pages .ttr-panel>header>span{color:var(--ttr-muted);font-size:13px}
 #app .tt-native .tt-reference-pages .ttr-bars{display:block;width:100%;height:auto;max-height:220px;padding:0 16px 12px;overflow:visible}
 #app .tt-native .tt-reference-pages .ttr-bars text{font-size:12px;fill:var(--ttr-muted);font-family:inherit}
-#app .tt-native .tt-reference-pages .ttr-bars .ttr-bar{fill:var(--ttr-time)}
+#app .tt-native .tt-reference-pages .ttr-bars .ttr-bar{fill:var(--ttr-accent)}
 #app .tt-native .tt-reference-pages .ttr-bars .ttr-bar-empty{fill:var(--ttr-line)}
 #app .tt-native .tt-reference-pages .ttr-donut-wrap{display:grid;grid-template-columns:145px minmax(0,1fr);gap:16px;padding:6px 20px 22px;align-items:center;min-height:180px}
 #app .tt-native .tt-reference-pages .ttr-donut-wrap svg{width:100%;max-width:145px;height:auto}
 #app .tt-native .tt-reference-pages .ttr-donut-wrap svg text{fill:var(--ttr-muted);font-size:9px}
 #app .tt-native .tt-reference-pages .ttr-donut-wrap svg .ttr-donut-number{font-size:24px;fill:var(--ttr-ink);font-weight:750}
 #app .tt-native .tt-reference-pages .ttr-donut-base{stroke:var(--ttr-line)}
-#app .tt-native .tt-reference-pages .ttr-donut-0{stroke:var(--ttr-on-time)}
+#app .tt-native .tt-reference-pages .ttr-donut-0{stroke:var(--ttr-accent)}
 #app .tt-native .tt-reference-pages .ttr-donut-1{stroke:#e4a000}
 #app .tt-native .tt-reference-pages .ttr-donut-2{stroke:#c4c9d8}
 #app .tt-native .tt-reference-pages .ttr-donut-3{stroke:#1aa37a}
@@ -1186,7 +1183,7 @@ html[data-aps-monday-theme="dark"] #app .tt-native .tt-reference-pages{
 #app .tt-native .tt-reference-pages .ttr-legend{display:grid;gap:10px}
 #app .tt-native .tt-reference-pages .ttr-legend>div{display:grid;grid-template-columns:10px 1fr auto;align-items:center;gap:8px;font-size:13px}
 #app .tt-native .tt-reference-pages .ttr-legend i{height:10px;border-radius:3px}
-#app .tt-native .tt-reference-pages .ttr-key-0{background:var(--ttr-on-time)}
+#app .tt-native .tt-reference-pages .ttr-key-0{background:var(--ttr-accent)}
 #app .tt-native .tt-reference-pages .ttr-key-1{background:#e4a000}
 #app .tt-native .tt-reference-pages .ttr-key-2{background:#c4c9d8}
 #app .tt-native .tt-reference-pages .ttr-table-scroll{overflow:auto;min-width:0}
@@ -1210,7 +1207,7 @@ html[data-aps-monday-theme="dark"] #app .tt-native .tt-reference-pages{
 #app .tt-native .tt-reference-pages .ttr-filterbar .ttr-button{border-radius:999px;min-height:34px}
 #app .tt-native .tt-reference-pages .ttr-horizontal{display:grid;gap:14px;padding:0 20px 22px}
 #app .tt-native .tt-reference-pages .ttr-horizontal>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) 55px;align-items:center;gap:10px;font-size:13px}
-#app .tt-native .tt-reference-pages .ttr-horizontal progress{width:100%;height:10px;accent-color:#0756d8}
+#app .tt-native .tt-reference-pages .ttr-horizontal progress{width:100%;height:10px;accent-color:#4c37c8}
 #app .tt-native .tt-reference-pages .ttr-calendar-scroll{overflow-x:auto}
 #app .tt-native .tt-reference-pages :is(.ttr-weekdays,.ttr-calendar-grid){display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-width:640px}
 #app .tt-native .tt-reference-pages .ttr-weekdays{background:var(--ttr-field);border-block:1px solid var(--ttr-line)}
@@ -1222,7 +1219,7 @@ html[data-aps-monday-theme="dark"] #app .tt-native .tt-reference-pages{
 }
 #app .tt-native .tt-reference-pages .ttr-day:is(:hover,[aria-pressed="true"]){background:var(--ttr-soft)}
 #app .tt-native .tt-reference-pages .ttr-day-out{background:var(--ttr-field);color:var(--ttr-muted)}
-#app .tt-native .tt-reference-pages .ttr-day-today>span:first-child{background:#0756d8;color:white;border-radius:50%;min-width:27px;min-height:27px;display:grid;place-items:center}
+#app .tt-native .tt-reference-pages .ttr-day-today>span:first-child{background:#4c37c8;color:white;border-radius:50%;min-width:27px;min-height:27px;display:grid;place-items:center}
 #app .tt-native .tt-reference-pages .ttr-day .ttr-chip{white-space:normal;text-align:left;font-size:11px;padding:4px 7px}
 #app .tt-native .tt-reference-pages .ttr-holiday{display:block;background:var(--ttr-soft);color:var(--ttr-accent);font-size:11px;padding:4px 7px;border-radius:6px;width:100%;overflow-wrap:anywhere}
 #app .tt-native .tt-reference-pages .ttr-note{padding:12px 20px;margin:0;text-align:right;color:var(--ttr-muted);font-size:12px;border-top:1px solid var(--ttr-line)}
