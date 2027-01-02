@@ -4,7 +4,7 @@ import {valueAsType} from '../board/import/import-core.js';
 import {parseImportFile} from '../board/import/import-parse.js';
 import {SUPPORTED_COLUMN_TYPE_IDS} from '../board/columns/column-catalog.js';
 import {spreadsheetHeaderChoices,selectSpreadsheetHeader,suggestSpreadsheetTypes,
- reviewSpreadsheetBoard,createSpreadsheetBoard,spreadsheetBoardTypes} from '../board/import/spreadsheet-board.js';
+ reviewSpreadsheetBoard,reviewSpreadsheetBoardWithFormulas,createSpreadsheetBoard,spreadsheetBoardTypes} from '../board/import/spreadsheet-board.js';
 const uid=n=>'10000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const [ws,actor,bid,gid,folder]=[1,2,3,4,5].map(uid);
 const auth={userId:actor,getVerifiedUser:async()=>({id:actor})};
@@ -56,7 +56,7 @@ function service({loseCreate=false,loseBatch=false,stopAt=0,rejectCreate=[],reje
    if(name==='apsyntra_teams_v2')return {contract:'apsyntra-teams-v2',actorId:actor,workspaceId:ws,people:[{id:actor,name:'Person One'}]};
    if(name==='wm_board_ui_read')return {board_id:bid};
    if(name==='wm_spreadsheet_board_progress')return [...receipts.values()].reduce((n,r)=>n+r.created,0);
-   if(name==='wm_spreadsheet_board_create_once'){
+   if(['wm_spreadsheet_board_create_once','wm_spreadsheet_formula_board_create_once'].includes(name)){
     createAttempts++;
     const reject=rejectCreate.shift();if(reject){const error=Error('Rejected creation');error.status=reject;throw error;}
     const old=intents.get(args.p_request_id);if(old){if(JSON.stringify(old)!==JSON.stringify(args)){const error=Error('Original intent digest differs');error.status=409;throw error;}if(rejectReplay){const error=Error('Rejected replay');error.status=rejectReplay;throw error;}return bid;}
@@ -65,6 +65,18 @@ function service({loseCreate=false,loseBatch=false,stopAt=0,rejectCreate=[],reje
     detail={board:{id:bid,name:args.p_name,description:args.p_description,status:'active',workspace_id:ws,updated_at:'2026-12-25T00:00:00Z'},
      columns:args.p_columns.map((c,i)=>({...c,config:normalizeConfigFixture(c),id:uid(20+i),column_key:'col_'+i,system_key:null,position:i,visible:true})),
      groups:[{id:gid,title:'Main group'}],items:[],values:[]};
+    if(name==='wm_spreadsheet_formula_board_create_once'){
+     for(const formula of args.p_formulas){
+      const refs={};
+      const expression=formula.parts.map(part=>{
+       if(typeof part==='string')return part;
+       if(part.record)return '{record}';
+       const column=detail.columns[part.position];refs[column.id]=column.name;
+       return '{'+column.id+(part.suffix?'#'+part.suffix:'')+'}';
+      }).join('');
+      detail.columns[formula.position].config={...normalizeConfigFixture({data_type:'number'}),formula:expression,refs};
+     }
+    }
     if(loseCreate)throw Error('Lost creation response');return bid;
    }
    assert.equal(name,'wm_spreadsheet_board_batch_once');batchAttempts++;
@@ -362,4 +374,30 @@ test('an unresolved hierarchy intent blocks flat creation without altering eithe
  await assert.rejects(()=>createSpreadsheetBoard({api:f.api,auth,review,folderId:folder,storage:f.storage}),/unfinished hierarchy/);
  assert.equal(f.createAttempts,0);assert.equal(f.writes,0);assert.equal(f.storage.getItem(hierarchyKey),'prior hierarchy marker');
  assert.equal(f.memory.size,1);
+});
+
+
+test('staged Formula candidate verifies real destination references after lost creation and batch replies',async()=>{
+ const raw=await parse('Name,Qty,Total,Adjusted\nOne,21,999,888\nTwo,10,777,666');
+ const sheet=selectSpreadsheetHeader(raw,1);
+ const review=reviewSpreadsheetBoardWithFormulas({sheet,types:['item','number','formula','formula'],name:'Formula QA',workspaceId:ws,formulaResultsConfirmed:true,formulaExpressions:new Map([[2,'{Qty}*2'],[3,'{Total}+1']])});
+ const f=service({loseCreate:true,loseBatch:true});
+ const result=await createSpreadsheetBoard({api:f.api,auth,review,folderId:folder,storage:f.storage,formulaCreationEnabled:true});
+ assert.deepEqual(result,{boardId:bid,rows:2,columns:3});
+ assert.equal(f.creates,1);assert.equal(f.createAttempts,2);assert.equal(f.writes,1);
+ assert.deepEqual(f.detail.columns[1].config.refs,{[uid(20)]:'Qty'});
+ assert.equal(f.detail.columns[2].config.formula,'{'+uid(21)+'}+1');
+ assert.deepEqual(f.detail.values.map(v=>v.value),[21,10]);
+ assert.equal(f.memory.size,0);
+});
+test('staged Formula candidate refuses resumed import after configuration drift',async()=>{
+ const raw=await parse('Name,Qty,Total\n'+Array.from({length:201},(_,i)=>'Item '+i+',21,999').join('\n'));
+ const sheet=selectSpreadsheetHeader(raw,1);
+ const review=reviewSpreadsheetBoardWithFormulas({sheet,types:['item','number','formula'],name:'Formula QA',workspaceId:ws,formulaResultsConfirmed:true,formulaExpressions:new Map([[2,'{Qty}*2']])});
+ const f=service({stopAt:1});
+ const run=()=>createSpreadsheetBoard({api:f.api,auth,review,folderId:folder,storage:f.storage,formulaCreationEnabled:true});
+ await assert.rejects(run,/Cancelled by fixture/);
+ f.detail.columns[1].config.formula='1';
+ await assert.rejects(run,/configuration differs/);
+ assert.equal(f.detail.items.length,200);assert.equal(f.creates,1);assert.equal(f.writes,1);assert.equal(f.memory.size,1);
 });

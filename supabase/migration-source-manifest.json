@@ -4536,6 +4536,13 @@
       "file": "20270102044617_cp_board_import_hierarchy_receipts_01d4c.sql",
       "bytes": 53231,
       "sha256": "32a6a6c0c7c964327c079cb66e6bcff1afd85b847953b481742835463ee4e306"
+    },
+    {
+      "version": "20270102065358",
+      "name": "cp_board_import_formula_01d2",
+      "file": "20270102065358_cp_board_import_formula_01d2.sql",
+      "bytes": 5843,
+      "sha256": "f54bf196e1baa04f083fed2c06d4b92a6dea1173d99a42b15d8c498bb86c9c0d"
     }
   ],
   "applied_only": [

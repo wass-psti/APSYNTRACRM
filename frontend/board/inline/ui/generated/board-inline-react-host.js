@@ -37641,7 +37641,7 @@ function NT(e, t, n) {
 			action: "item",
 			type: "text"
 		};
-		if (t[r] === "skip") return {
+		if (t[r] === "skip" || t[r] === "formula") return {
 			source: e,
 			action: "skip",
 			type: "text"
@@ -38471,25 +38471,25 @@ function sE(e) {
 }
 var cE = (e) => String(e ?? "").slice(0, 150);
 function lE(e) {
-	let [t, n] = (0, O.useState)(null), [r, i] = (0, O.useState)(!1), [a, o] = (0, O.useState)(!1), [s, c] = (0, O.useState)(!1), [l, u] = (0, O.useState)(null), [d, f] = (0, O.useState)(0), [p, m] = (0, O.useState)(0), [h, g] = (0, O.useState)(0), [_, v] = (0, O.useState)(0), [y, b] = (0, O.useState)([]), [x, S] = (0, O.useState)({}), [C, w] = (0, O.useState)({}), [T, E] = (0, O.useState)({}), [D, k] = (0, O.useState)(null), [A, j] = (0, O.useState)(!1), [M, N] = (0, O.useState)(""), [P, F] = (0, O.useState)(""), [I, L] = (0, O.useState)(0), [R, ee] = (0, O.useState)(""), [z, B] = (0, O.useState)(""), [V, te] = (0, O.useState)(1), [H, ne] = (0, O.useState)(!1), [re, U] = (0, O.useState)(""), [ie, ae] = (0, O.useState)(!1), [oe, W] = (0, O.useState)(!1), [se, ce] = (0, O.useState)(null), [le, ue] = (0, O.useState)(null), G = (0, O.useRef)(null), K = (0, O.useRef)(null), fe = (0, O.useRef)(document.activeElement), pe = (0, O.useRef)(null);
+	let [t, n] = (0, O.useState)(null), [r, i] = (0, O.useState)(!1), [a, o] = (0, O.useState)(!1), [s, c] = (0, O.useState)(!1), [l, u] = (0, O.useState)(null), [d, f] = (0, O.useState)(0), [p, m] = (0, O.useState)(0), [h, g] = (0, O.useState)(0), [_, v] = (0, O.useState)(0), [y, b] = (0, O.useState)([]), [x, S] = (0, O.useState)({}), [C, w] = (0, O.useState)({}), [T, E] = (0, O.useState)({}), [D, k] = (0, O.useState)(null), [A, j] = (0, O.useState)(!1), [M, N] = (0, O.useState)(""), [P, F] = (0, O.useState)(""), [I, L] = (0, O.useState)(0), [R, ee] = (0, O.useState)(""), [z, B] = (0, O.useState)(""), [V, te] = (0, O.useState)(1), [H, ne] = (0, O.useState)(!1), [re, U] = (0, O.useState)(""), [ie, ae] = (0, O.useState)({}), [oe, W] = (0, O.useState)(!1), [se, ce] = (0, O.useState)(!1), [le, ue] = (0, O.useState)(!1), [G, K] = (0, O.useState)(null), [fe, pe] = (0, O.useState)(null), me = (0, O.useRef)(null), ge = (0, O.useRef)(null), ve = (0, O.useRef)(document.activeElement), ye = (0, O.useRef)(null);
 	(0, O.useEffect)(() => {
-		let e = pe.current, t = e?.querySelector("[aria-current=\"step\"]");
+		let e = ye.current, t = e?.querySelector("[aria-current=\"step\"]");
 		if (!e || !t) return;
 		let n = e.getBoundingClientRect(), r = t.getBoundingClientRect();
 		r.right > n.right ? e.scrollLeft += r.right - n.right : r.left < n.left && (e.scrollLeft -= n.left - r.left);
-	}, [V]), (0, O.useEffect)(() => (K.current?.focus(), () => {
-		fe.current?.focus?.();
+	}, [V]), (0, O.useEffect)(() => (ge.current?.focus(), () => {
+		ve.current?.focus?.();
 	}), []);
-	let me = l?.sheets[d], ge = (0, O.useMemo)(() => me ? kC(me) : null, [me]), ve = !!e.hierarchyActorId && ge?.recognized === !0, ye = V === 2 && r && ve && !!t, be = !!ge && (ge.subitemRows.length > 0 || ge.recognized && !ve), xe = !be && (!ve || s), Se = ge?.subitemRows.slice(0, 8).join(", ") || "", Ce = (0, O.useMemo)(() => me ? e.headers(me) : [], [me]), we = (0, O.useMemo)(() => new Set(Ce.map((e) => e.row)), [Ce]), Te = me?.entries || [], Ee = Te.slice(p * 20, p * 20 + 20), De = Math.min(100, Ee.reduce((e, t) => Math.max(e, t.values.length), 0)), Oe = (t) => {
-		v(t), b(e.suggest(ke, t)), S({}), w({}), E({}), F(""), U("");
-	}, ke = (0, O.useMemo)(() => {
-		if (!me || !h) return null;
+	let be = l?.sheets[d], xe = (0, O.useMemo)(() => be ? kC(be) : null, [be]), Se = !!e.hierarchyActorId && xe?.recognized === !0, Ce = V === 2 && r && Se && !!t, we = !!xe && (xe.subitemRows.length > 0 || xe.recognized && !Se), Te = !we && (!Se || s), Ee = xe?.subitemRows.slice(0, 8).join(", ") || "", De = (0, O.useMemo)(() => be ? e.headers(be) : [], [be]), Oe = (0, O.useMemo)(() => new Set(De.map((e) => e.row)), [De]), ke = be?.entries || [], Ae = ke.slice(p * 20, p * 20 + 20), je = Math.min(100, Ae.reduce((e, t) => Math.max(e, t.values.length), 0)), Me = (t) => {
+		v(t), b(e.suggest(Ne, t)), S({}), w({}), E({}), F(""), ae({}), W(!1), U("");
+	}, Ne = (0, O.useMemo)(() => {
+		if (!be || !h) return null;
 		try {
-			return e.selectHeader(me, h);
+			return e.selectHeader(be, h);
 		} catch {
 			return null;
 		}
-	}, [me, h]), Ae = y.includes("people"), je = async () => {
+	}, [be, h]), Pe = y.includes("people"), Fe = async () => {
 		if (!(A || D)) {
 			if (!e.loadPeople) N("Signed People directory unavailable.");
 			else {
@@ -38506,18 +38506,18 @@ function lE(e) {
 		}
 	};
 	(0, O.useEffect)(() => {
-		V === 4 && Ae && !D && !A && !M && je();
+		V === 4 && Pe && !D && !A && !M && Fe();
 	}, [
 		V,
-		Ae,
+		Pe,
 		D,
 		A,
 		M
 	]);
-	let Me = (0, O.useMemo)(() => {
-		if (!ke || !Ae || !D) return [];
+	let Ie = (0, O.useMemo)(() => {
+		if (!Ne || !Pe || !D) return [];
 		let e = $T(D.people), t = /* @__PURE__ */ new Set();
-		for (let e of ke.rows) for (let n = 0; n < y.length; n++) if (y[n] === "people") {
+		for (let e of Ne.rows) for (let n = 0; n < y.length; n++) if (y[n] === "people") {
 			let r = String(e[n] ?? "").trim();
 			r && r !== "<NULL>" && t.add(r);
 		}
@@ -38531,45 +38531,45 @@ function lE(e) {
 			};
 		});
 	}, [
-		ke,
+		Ne,
 		y,
-		Ae,
+		Pe,
 		D
-	]), Ne = Me.filter((e) => e.needsApproval), Pe = Me.filter((e) => e.candidates.length !== 1), Fe = JSON.stringify(Ne.map((e) => [e.token, e.person?.id]));
+	]), Le = Ie.filter((e) => e.needsApproval), Re = Ie.filter((e) => e.candidates.length !== 1), ze = JSON.stringify(Le.map((e) => [e.token, e.person?.id]));
 	(0, O.useEffect)(() => {
 		L(0);
-	}, [Fe]);
-	let Ie = (t, n) => {
-		if (g(n), v(0), b([]), S({}), w({}), E({}), F(""), ae(!1), U(""), !n) U("No valid header rows in this worksheet. Choose another worksheet.");
+	}, [ze]);
+	let Be = (t, n) => {
+		if (g(n), v(0), b([]), S({}), w({}), E({}), F(""), ce(!1), ae({}), W(!1), U(""), !n) U("No valid header rows in this worksheet. Choose another worksheet.");
 		else try {
 			let r = e.selectHeader(t, n), i = r.headers.findIndex((e) => /^(item|name|title|item name|record)$/i.test(e)), a = i < 0 ? 0 : i;
 			v(a), b(e.suggest(r, a));
 		} catch (e) {
 			U(e.message || "Select a valid header row.");
 		}
-	}, Le = (t) => {
+	}, Ve = (t) => {
 		let n = kC(t), r = !!e.hierarchyActorId && n?.recognized === !0;
 		i(r), o(r), c(!1), n && U("");
-	}, Re = (t) => {
+	}, He = (t) => {
 		let n = l.sheets[t];
-		f(t), m(0), Ie(n, e.headers(n)[0]?.row || 0), Le(n);
-	}, ze = async (t) => {
-		if (!(H || oe)) {
+		f(t), m(0), Be(n, e.headers(n)[0]?.row || 0), Ve(n);
+	}, Ue = async (t) => {
+		if (!(H || le)) {
 			ne(!0), U("");
 			try {
 				let r = await e.parse(t), i = r.sheets[0], a = e.headers(i);
-				u(r), n(t), f(0), m(0), Ie(i, a[0]?.row || 0), Le(i), ee(t.name.replace(/\.[^.]+$/, "").slice(0, 120)), te(2);
+				u(r), n(t), f(0), m(0), Be(i, a[0]?.row || 0), Ve(i), ee(t.name.replace(/\.[^.]+$/, "").slice(0, 120)), te(2);
 			} catch (e) {
 				U(e.message || "File could not be read.");
 			} finally {
 				ne(!1);
 			}
 		}
-	}, Be = () => {
+	}, We = () => {
 		try {
-			if (V >= 2 && !xe) throw Error("Use Preserve Monday hierarchy or choose a corrected worksheet before continuing.");
+			if (V >= 2 && !Te) throw Error("Use Preserve Monday hierarchy or choose a corrected worksheet before continuing.");
 			if (V === 2) {
-				if (!ke) throw Error("Select a valid header row.");
+				if (!Ne) throw Error("Select a valid header row.");
 				te(3);
 				return;
 			}
@@ -38578,46 +38578,51 @@ function lE(e) {
 				return;
 			}
 			if (V === 4) {
-				if (Ae && (!D || Pe.length || Ne.length && P !== Fe)) throw Error("Resolve and approve the People identities before reviewing.");
-				let t = new Map(Ne.map((e) => [e.token, e.person.id])), n = e.review({
-					sheet: ke,
+				if (Pe && (!D || Re.length || Le.length && P !== ze)) throw Error("Resolve and approve the People identities before reviewing.");
+				let t = new Map(Le.map((e) => [e.token, e.person.id])), n = e.review({
+					sheet: Ne,
 					types: y,
 					name: R,
 					description: z,
 					workspaceId: e.workspaceId,
-					formulaConfirmed: ie,
+					formulaConfirmed: se,
 					dateModes: x,
 					peopleDirectory: D,
 					peopleMappings: t,
 					dropdownLimits: C,
-					peopleLimits: T
+					peopleLimits: T,
+					formulaExpressions: new Map(y.flatMap((e, t) => e === "formula" ? [[t, ie[t] ?? ""]] : [])),
+					formulaResultsConfirmed: oe
 				});
-				ue(n), te(5), U("");
+				pe(n), te(5), U("");
 			}
 		} catch (e) {
 			U(e.message);
 		}
-	}, Ve = async () => {
-		ne(!0), W(!0), U("");
-		try {
-			let t = await e.commit(le, ce);
-			await e.onComplete(t);
-		} catch (e) {
-			e.canEditReview ? (W(!1), ce(null), e.peopleReviewStale && (k(null), N(""), F("")), te(4), U((e.message || "Board creation was rejected.") + " Review your configuration and try again.")) : U((e.message || "Import could not be verified.") + " Reselect the same file and mapping to resume without duplicate records.");
-		} finally {
-			ne(!1);
+	}, Ge = async () => {
+		if (fe?.formulaSetupPending && !e.formulaCreationEnabled) U("Formula setup is not yet certified. No Board was created.");
+		else {
+			ne(!0), ue(!0), U("");
+			try {
+				let t = await e.commit(fe, K);
+				await e.onComplete(t);
+			} catch (e) {
+				e.canEditReview ? (ue(!1), K(null), e.peopleReviewStale && (k(null), N(""), F("")), te(4), U((e.message || "Board creation was rejected.") + " Review your configuration and try again.")) : U((e.message || "Import could not be verified.") + " Reselect the same file and mapping to resume without duplicate records.");
+			} finally {
+				ne(!1);
+			}
 		}
 	};
 	return /* @__PURE__ */ (0, q.jsxs)("div", {
 		className: "aps-import-dialog spreadsheet-board-dialog",
-		ref: K,
+		ref: ge,
 		tabIndex: -1,
 		role: "dialog",
 		"aria-modal": "true",
 		"aria-label": "Create board from spreadsheet",
 		onKeyDown: (t) => {
 			if (t.key === "Escape" && !H && (t.preventDefault(), e.onClose()), t.key === "Tab") {
-				let e = Array.from(K.current?.querySelectorAll("button:not([disabled]),input:not([disabled]):not([hidden]),select:not([disabled]),textarea:not([disabled])") || []).filter((e) => e.getClientRects().length > 0 && !e.closest("[inert]")), n = e[0], r = e.at(-1);
+				let e = Array.from(ge.current?.querySelectorAll("button:not([disabled]),input:not([disabled]):not([hidden]),select:not([disabled]),textarea:not([disabled])") || []).filter((e) => e.getClientRects().length > 0 && !e.closest("[inert]")), n = e[0], r = e.at(-1);
 				t.shiftKey && document.activeElement === n ? (t.preventDefault(), r?.focus()) : !t.shiftKey && document.activeElement === r && (t.preventDefault(), n?.focus());
 			}
 		},
@@ -38627,7 +38632,7 @@ function lE(e) {
 				children: [
 					/* @__PURE__ */ (0, q.jsxs)("strong", { children: [/* @__PURE__ */ (0, q.jsx)(Ze, { size: 18 }), " Import a new Board"] }),
 					/* @__PURE__ */ (0, q.jsx)("nav", {
-						ref: pe,
+						ref: ye,
 						className: "aps-import-steps",
 						"aria-label": "Import progress",
 						children: [
@@ -38673,22 +38678,22 @@ function lE(e) {
 							className: "aps-import-drop",
 							onDragOver: (e) => e.preventDefault(),
 							onDrop: (e) => {
-								e.preventDefault(), e.dataTransfer.files.length === 1 && ze(e.dataTransfer.files[0]);
+								e.preventDefault(), e.dataTransfer.files.length === 1 && Ue(e.dataTransfer.files[0]);
 							},
 							children: [
 								/* @__PURE__ */ (0, q.jsx)(tt, { size: 34 }),
 								/* @__PURE__ */ (0, q.jsx)("input", {
 									"data-spreadsheet-file": !0,
-									ref: G,
+									ref: me,
 									hidden: !0,
 									type: "file",
 									accept: ".csv,.xlsx",
-									onChange: (e) => e.target.files?.[0] && void ze(e.target.files[0])
+									onChange: (e) => e.target.files?.[0] && void Ue(e.target.files[0])
 								}),
 								/* @__PURE__ */ (0, q.jsx)("button", {
 									className: "primary",
 									disabled: H,
-									onClick: () => G.current?.click(),
+									onClick: () => me.current?.click(),
 									children: H ? "Reading file…" : "Browse"
 								}),
 								/* @__PURE__ */ (0, q.jsx)("h2", { children: "or drag and drop your spreadsheet" }),
@@ -38701,22 +38706,22 @@ function lE(e) {
 						children: /* @__PURE__ */ (0, q.jsxs)("label", { children: ["Worksheet", /* @__PURE__ */ (0, q.jsx)("select", {
 							"aria-label": "Worksheet",
 							value: d,
-							disabled: H || oe,
-							onChange: (e) => Re(Number(e.target.value)),
+							disabled: H || le,
+							onChange: (e) => He(Number(e.target.value)),
 							children: l.sheets.map((e, t) => /* @__PURE__ */ (0, q.jsx)("option", {
 								value: t,
 								children: e.name
 							}, t))
 						})] })
 					}),
-					V === 2 && ve && /* @__PURE__ */ (0, q.jsxs)("div", {
+					V === 2 && Se && /* @__PURE__ */ (0, q.jsxs)("div", {
 						className: "mh-mode",
 						"aria-label": "Import mode",
 						children: [/* @__PURE__ */ (0, q.jsx)("button", {
 							className: "secondary",
 							type: "button",
-							"aria-pressed": !ye,
-							disabled: H || oe,
+							"aria-pressed": !Ce,
+							disabled: H || le,
 							onClick: () => {
 								i(!1), c(!1), U("");
 							},
@@ -38724,22 +38729,22 @@ function lE(e) {
 						}), /* @__PURE__ */ (0, q.jsx)("button", {
 							className: "secondary",
 							type: "button",
-							"aria-pressed": ye,
-							disabled: H || oe,
+							"aria-pressed": Ce,
+							disabled: H || le,
 							onClick: () => {
 								i(!0), o(!0), c(!1), U("");
 							},
 							children: "Preserve Monday hierarchy"
 						})]
 					}),
-					V === 2 && ge && !ye && /* @__PURE__ */ (0, q.jsx)("section", {
+					V === 2 && xe && !Ce && /* @__PURE__ */ (0, q.jsx)("section", {
 						className: "aps-import-config",
 						"aria-label": "Hierarchy import guidance",
-						children: be ? /* @__PURE__ */ (0, q.jsxs)("p", {
+						children: we ? /* @__PURE__ */ (0, q.jsxs)("p", {
 							role: "alert",
 							children: [
-								ve ? "This worksheet contains subitem rows that cannot be imported as ordinary item names. Choose Preserve Monday hierarchy to retain the original groups and subitems." : "This worksheet appears to contain a Monday hierarchy, but its complete export headers or hierarchy review are unavailable. Choose another worksheet or upload a complete Monday export with the original Board, group, Name/Subitems and Item ID headers.",
-								Se ? " Review physical rows " + Se + "." : "",
+								Se ? "This worksheet contains subitem rows that cannot be imported as ordinary item names. Choose Preserve Monday hierarchy to retain the original groups and subitems." : "This worksheet appears to contain a Monday hierarchy, but its complete export headers or hierarchy review are unavailable. Choose another worksheet or upload a complete Monday export with the original Board, group, Name/Subitems and Item ID headers.",
+								Ee ? " Review physical rows " + Ee + "." : "",
 								" No rows have been imported."
 							]
 						}) : /* @__PURE__ */ (0, q.jsxs)(q.Fragment, { children: [/* @__PURE__ */ (0, q.jsx)("p", {
@@ -38751,11 +38756,11 @@ function lE(e) {
 							onChange: (e) => c(e.target.checked)
 						}), " I have reviewed this worksheet and want to import it as flat items."] })] })
 					}),
-					V === 2 && ve && a && t && /* @__PURE__ */ (0, q.jsx)("div", {
-						hidden: !ye,
-						inert: !ye,
+					V === 2 && Se && a && t && /* @__PURE__ */ (0, q.jsx)("div", {
+						hidden: !Ce,
+						inert: !Ce,
 						children: /* @__PURE__ */ (0, q.jsx)(aE, {
-							raw: me,
+							raw: be,
 							source: t,
 							workspaceId: e.workspaceId,
 							actorId: e.hierarchyActorId,
@@ -38763,28 +38768,28 @@ function lE(e) {
 							loadPeople: e.loadPeople,
 							commitHierarchy: e.commitHierarchy,
 							onBusy: ne,
-							onLocked: W,
+							onLocked: ue,
 							onComplete: e.onComplete
 						}, d)
 					}),
 					V === 2 && /* @__PURE__ */ (0, q.jsxs)("section", {
 						className: "aps-import-config",
-						hidden: ye,
-						inert: ye,
+						hidden: Ce,
+						inert: Ce,
 						children: [
 							/* @__PURE__ */ (0, q.jsx)("h2", { children: "Select the header row" }),
 							/* @__PURE__ */ (0, q.jsx)("p", { children: "Choose the numbered row containing your column names." }),
 							/* @__PURE__ */ (0, q.jsxs)("label", { children: ["Jump to header row", /* @__PURE__ */ (0, q.jsxs)("select", {
 								value: h,
-								disabled: !Ce.length,
+								disabled: !De.length,
 								onChange: (e) => {
 									let t = Number(e.target.value);
-									m(Math.floor(Te.findIndex((e) => e.number === t) / 20)), Ie(me, t);
+									m(Math.floor(ke.findIndex((e) => e.number === t) / 20)), Be(be, t);
 								},
-								children: [!Ce.length && /* @__PURE__ */ (0, q.jsx)("option", {
+								children: [!De.length && /* @__PURE__ */ (0, q.jsx)("option", {
 									value: 0,
 									children: "No valid headers"
-								}), Ce.map((e) => /* @__PURE__ */ (0, q.jsxs)("option", {
+								}), De.map((e) => /* @__PURE__ */ (0, q.jsxs)("option", {
 									value: e.row,
 									children: [
 										"Row ",
@@ -38801,10 +38806,10 @@ function lE(e) {
 								children: /* @__PURE__ */ (0, q.jsxs)("table", { children: [/* @__PURE__ */ (0, q.jsx)("thead", { children: /* @__PURE__ */ (0, q.jsxs)("tr", { children: [/* @__PURE__ */ (0, q.jsx)("th", {
 									scope: "col",
 									children: "Row"
-								}), Array.from({ length: De }, (e, t) => /* @__PURE__ */ (0, q.jsx)("th", {
+								}), Array.from({ length: je }, (e, t) => /* @__PURE__ */ (0, q.jsx)("th", {
 									scope: "col",
 									children: sE(t)
-								}, t))] }) }), /* @__PURE__ */ (0, q.jsx)("tbody", { children: Ee.map((e) => /* @__PURE__ */ (0, q.jsxs)("tr", {
+								}, t))] }) }), /* @__PURE__ */ (0, q.jsx)("tbody", { children: Ae.map((e) => /* @__PURE__ */ (0, q.jsxs)("tr", {
 									"data-selected": e.number === h,
 									children: [/* @__PURE__ */ (0, q.jsx)("th", {
 										scope: "row",
@@ -38813,17 +38818,17 @@ function lE(e) {
 											className: "spreadsheet-grid-pick",
 											"aria-label": "Select header row " + e.number,
 											"aria-pressed": e.number === h,
-											disabled: !we.has(e.number),
-											onClick: () => Ie(me, e.number),
+											disabled: !Oe.has(e.number),
+											onClick: () => Be(be, e.number),
 											children: [e.number, e.number === h && /* @__PURE__ */ (0, q.jsx)(de, {
 												size: 14,
 												"aria-hidden": "true"
 											})]
 										})
-									}), Array.from({ length: De }, (t, n) => /* @__PURE__ */ (0, q.jsx)("td", { children: cE(e.values[n]) }, n))]
+									}), Array.from({ length: je }, (t, n) => /* @__PURE__ */ (0, q.jsx)("td", { children: cE(e.values[n]) }, n))]
 								}, e.number)) })] })
 							}),
-							Te.length > 20 && /* @__PURE__ */ (0, q.jsxs)("div", {
+							ke.length > 20 && /* @__PURE__ */ (0, q.jsxs)("div", {
 								className: "spreadsheet-grid-pages",
 								children: [
 									/* @__PURE__ */ (0, q.jsx)("button", {
@@ -38835,29 +38840,29 @@ function lE(e) {
 									/* @__PURE__ */ (0, q.jsxs)("span", { children: [
 										p * 20 + 1,
 										"–",
-										Math.min((p + 1) * 20, Te.length),
+										Math.min((p + 1) * 20, ke.length),
 										" of ",
-										Te.length
+										ke.length
 									] }),
 									/* @__PURE__ */ (0, q.jsx)("button", {
 										className: "secondary",
-										disabled: (p + 1) * 20 >= Te.length,
+										disabled: (p + 1) * 20 >= ke.length,
 										onClick: () => m(p + 1),
 										children: "Next rows"
 									})
 								]
 							}),
-							ke && /* @__PURE__ */ (0, q.jsxs)("p", { children: [
-								ke.rows.length,
+							Ne && /* @__PURE__ */ (0, q.jsxs)("p", { children: [
+								Ne.rows.length,
 								" rows below header ",
-								ke.headerRow,
+								Ne.headerRow,
 								". ",
-								ke.omittedAbove.length,
+								Ne.omittedAbove.length,
 								" populated row(s) above it will not import."
 							] })
 						]
 					}),
-					V === 3 && ke && /* @__PURE__ */ (0, q.jsxs)("section", {
+					V === 3 && Ne && /* @__PURE__ */ (0, q.jsxs)("section", {
 						className: "aps-import-config",
 						children: [
 							/* @__PURE__ */ (0, q.jsx)("h2", { children: "Select the item name column" }),
@@ -38869,7 +38874,7 @@ function lE(e) {
 								children: /* @__PURE__ */ (0, q.jsxs)("table", { children: [/* @__PURE__ */ (0, q.jsxs)("thead", { children: [/* @__PURE__ */ (0, q.jsxs)("tr", { children: [/* @__PURE__ */ (0, q.jsx)("th", {
 									scope: "col",
 									children: "Row"
-								}), ke.headers.map((e, t) => /* @__PURE__ */ (0, q.jsx)("th", {
+								}), Ne.headers.map((e, t) => /* @__PURE__ */ (0, q.jsx)("th", {
 									scope: "col",
 									"data-selected": t === _,
 									children: /* @__PURE__ */ (0, q.jsxs)("button", {
@@ -38877,7 +38882,7 @@ function lE(e) {
 										className: "spreadsheet-grid-pick",
 										"aria-label": "Select item column " + sE(t) + ": " + e,
 										"aria-pressed": t === _,
-										onClick: () => Oe(t),
+										onClick: () => Me(t),
 										children: [sE(t), t === _ && /* @__PURE__ */ (0, q.jsx)(de, {
 											size: 14,
 											"aria-hidden": "true"
@@ -38885,14 +38890,14 @@ function lE(e) {
 									})
 								}, t))] }), /* @__PURE__ */ (0, q.jsxs)("tr", { children: [/* @__PURE__ */ (0, q.jsx)("th", {
 									scope: "row",
-									children: ke.headerRow
-								}), ke.headers.map((e, t) => /* @__PURE__ */ (0, q.jsx)("th", {
+									children: Ne.headerRow
+								}), Ne.headers.map((e, t) => /* @__PURE__ */ (0, q.jsx)("th", {
 									scope: "col",
 									"data-selected": t === _,
 									children: e
-								}, t))] })] }), /* @__PURE__ */ (0, q.jsx)("tbody", { children: ke.rows.slice(0, 8).map((e, t) => /* @__PURE__ */ (0, q.jsxs)("tr", { children: [/* @__PURE__ */ (0, q.jsx)("th", {
+								}, t))] })] }), /* @__PURE__ */ (0, q.jsx)("tbody", { children: Ne.rows.slice(0, 8).map((e, t) => /* @__PURE__ */ (0, q.jsxs)("tr", { children: [/* @__PURE__ */ (0, q.jsx)("th", {
 									scope: "row",
-									children: ke.rowNumbers[t]
+									children: Ne.rowNumbers[t]
 								}), e.map((e, t) => /* @__PURE__ */ (0, q.jsx)("td", {
 									"data-selected": t === _,
 									children: cE(e)
@@ -38900,7 +38905,7 @@ function lE(e) {
 							}),
 							/* @__PURE__ */ (0, q.jsxs)("p", {
 								role: "status",
-								children: ["Item name: ", /* @__PURE__ */ (0, q.jsx)("strong", { children: ke.headers[_] })]
+								children: ["Item name: ", /* @__PURE__ */ (0, q.jsx)("strong", { children: Ne.headers[_] })]
 							})
 						]
 					}),
@@ -38927,7 +38932,7 @@ function lE(e) {
 								children: /* @__PURE__ */ (0, q.jsxs)("table", { children: [/* @__PURE__ */ (0, q.jsxs)("thead", { children: [/* @__PURE__ */ (0, q.jsxs)("tr", { children: [/* @__PURE__ */ (0, q.jsx)("th", {
 									scope: "col",
 									children: "Row"
-								}), ke.headers.map((e, t) => /* @__PURE__ */ (0, q.jsxs)("th", {
+								}), Ne.headers.map((e, t) => /* @__PURE__ */ (0, q.jsxs)("th", {
 									scope: "col",
 									"data-selected": t === _,
 									children: [
@@ -38938,29 +38943,36 @@ function lE(e) {
 								}, t))] }), /* @__PURE__ */ (0, q.jsxs)("tr", { children: [/* @__PURE__ */ (0, q.jsx)("th", {
 									scope: "row",
 									children: "Type"
-								}), ke.headers.map((e, t) => /* @__PURE__ */ (0, q.jsx)("td", {
-									"data-selected": t === _,
-									children: t === _ ? /* @__PURE__ */ (0, q.jsx)("strong", { children: "Item name" }) : /* @__PURE__ */ (0, q.jsxs)(q.Fragment, { children: [
+								}), Ne.headers.map((t, n) => /* @__PURE__ */ (0, q.jsx)("td", {
+									"data-selected": n === _,
+									children: n === _ ? /* @__PURE__ */ (0, q.jsx)("strong", { children: "Item name" }) : /* @__PURE__ */ (0, q.jsxs)(q.Fragment, { children: [
 										/* @__PURE__ */ (0, q.jsx)("select", {
-											"aria-label": "Type for " + e,
-											value: y[t],
+											"aria-label": "Type for " + t,
+											value: y[n],
 											onChange: (e) => {
-												b(y.map((n, r) => r === t ? e.target.value : n)), S((e) => {
-													let n = { ...e };
-													return delete n[t], n;
+												b(y.map((t, r) => r === n ? e.target.value : t)), W(!1), ae((e) => {
+													let t = { ...e };
+													return delete t[n], t;
+												}), S((e) => {
+													let t = { ...e };
+													return delete t[n], t;
 												});
 											},
-											children: oE.map(([e, t]) => /* @__PURE__ */ (0, q.jsx)("option", {
+											children: (e.stagedFormulaReview ? [
+												...oE.slice(0, -1),
+												["formula", "Formula"],
+												oE.at(-1)
+											] : oE).map(([e, t]) => /* @__PURE__ */ (0, q.jsx)("option", {
 												value: e,
 												children: t
 											}, e))
 										}),
-										y[t] === "date" && /* @__PURE__ */ (0, q.jsxs)("select", {
-											"aria-label": "Date format for " + e,
-											value: x[t] ?? (ke.rows.some((e) => /\d{2}:\d{2}/.test(String(e[t] ?? ""))) ? "" : "date-only"),
-											onChange: (e) => S((n) => ({
-												...n,
-												[t]: e.target.value
+										y[n] === "date" && /* @__PURE__ */ (0, q.jsxs)("select", {
+											"aria-label": "Date format for " + t,
+											value: x[n] ?? (Ne.rows.some((e) => /\d{2}:\d{2}/.test(String(e[n] ?? ""))) ? "" : "date-only"),
+											onChange: (e) => S((t) => ({
+												...t,
+												[n]: e.target.value
 											})),
 											children: [
 												/* @__PURE__ */ (0, q.jsx)("option", {
@@ -38978,20 +38990,20 @@ function lE(e) {
 												})
 											]
 										}),
-										y[t] === "dropdown" && /* @__PURE__ */ (0, q.jsxs)("label", { children: [/* @__PURE__ */ (0, q.jsx)("input", {
+										y[n] === "dropdown" && /* @__PURE__ */ (0, q.jsxs)("label", { children: [/* @__PURE__ */ (0, q.jsx)("input", {
 											type: "checkbox",
-											checked: C[t] === !0,
-											onChange: (e) => w((n) => ({
-												...n,
-												[t]: e.target.checked
+											checked: C[n] === !0,
+											onChange: (e) => w((t) => ({
+												...t,
+												[n]: e.target.checked
 											}))
 										}), " Single selection"] }),
-										y[t] === "people" && /* @__PURE__ */ (0, q.jsxs)("select", {
-											"aria-label": "People limit for " + e,
-											value: T[t] ?? "",
-											onChange: (e) => E((n) => ({
-												...n,
-												[t]: e.target.value ? Number(e.target.value) : null
+										y[n] === "people" && /* @__PURE__ */ (0, q.jsxs)("select", {
+											"aria-label": "People limit for " + t,
+											value: T[n] ?? "",
+											onChange: (e) => E((t) => ({
+												...t,
+												[n]: e.target.value ? Number(e.target.value) : null
 											})),
 											children: [/* @__PURE__ */ (0, q.jsx)("option", {
 												value: "",
@@ -39002,16 +39014,42 @@ function lE(e) {
 											}, t))]
 										})
 									] })
-								}, t))] })] }), /* @__PURE__ */ (0, q.jsx)("tbody", { children: ke.rows.slice(0, 8).map((e, t) => /* @__PURE__ */ (0, q.jsxs)("tr", { children: [/* @__PURE__ */ (0, q.jsx)("th", {
+								}, n))] })] }), /* @__PURE__ */ (0, q.jsx)("tbody", { children: Ne.rows.slice(0, 8).map((e, t) => /* @__PURE__ */ (0, q.jsxs)("tr", { children: [/* @__PURE__ */ (0, q.jsx)("th", {
 									scope: "row",
-									children: ke.rowNumbers[t]
+									children: Ne.rowNumbers[t]
 								}), e.map((e, t) => /* @__PURE__ */ (0, q.jsx)("td", {
 									"data-selected": t === _,
 									"data-excluded": y[t] === "skip",
 									children: cE(e)
 								}, t))] }, t)) })] })
 							}),
-							Ae && /* @__PURE__ */ (0, q.jsxs)("section", {
+							e.stagedFormulaReview && y.includes("formula") && /* @__PURE__ */ (0, q.jsxs)("section", {
+								"aria-label": "Review Formula expressions",
+								children: [
+									/* @__PURE__ */ (0, q.jsx)("h3", { children: "Configure Formula columns" }),
+									/* @__PURE__ */ (0, q.jsx)("p", { children: "Enter native Board expressions explicitly. Use column names in braces. Saved spreadsheet results are not imported into calculated columns." }),
+									Ne.headers.map((e, t) => y[t] === "formula" ? /* @__PURE__ */ (0, q.jsxs)("label", { children: [
+										"Formula for ",
+										e,
+										/* @__PURE__ */ (0, q.jsx)("textarea", {
+											value: ie[t] ?? "",
+											maxLength: 4e3,
+											onChange: (e) => {
+												W(!1), ae((n) => ({
+													...n,
+													[t]: e.target.value
+												}));
+											}
+										})
+									] }, t) : null),
+									/* @__PURE__ */ (0, q.jsxs)("label", { children: [/* @__PURE__ */ (0, q.jsx)("input", {
+										type: "checkbox",
+										checked: oe,
+										onChange: (e) => W(e.target.checked)
+									}), " Use these native expressions instead of saved spreadsheet results"] })
+								]
+							}),
+							Pe && /* @__PURE__ */ (0, q.jsxs)("section", {
 								"aria-label": "Review People identities",
 								children: [
 									/* @__PURE__ */ (0, q.jsx)("h3", { children: "Review People identities" }),
@@ -39027,25 +39065,25 @@ function lE(e) {
 											" ",
 											/* @__PURE__ */ (0, q.jsx)("button", {
 												className: "secondary",
-												onClick: () => void je(),
+												onClick: () => void Fe(),
 												children: "Retry People directory"
 											})
 										]
 									}),
 									D && /* @__PURE__ */ (0, q.jsxs)(q.Fragment, { children: [
 										/* @__PURE__ */ (0, q.jsxs)("p", { children: [
-											Me.length,
+											Ie.length,
 											" distinct identities · ",
-											Pe.length,
+											Re.length,
 											" unresolved or ambiguous · ",
-											Ne.length,
+											Le.length,
 											" require approval"
 										] }),
 										/* @__PURE__ */ (0, q.jsx)("div", {
 											className: "spreadsheet-table-wrap spreadsheet-grid",
-											children: /* @__PURE__ */ (0, q.jsxs)("table", { children: [/* @__PURE__ */ (0, q.jsx)("thead", { children: /* @__PURE__ */ (0, q.jsxs)("tr", { children: [/* @__PURE__ */ (0, q.jsx)("th", { children: "Source value" }), /* @__PURE__ */ (0, q.jsx)("th", { children: "Matched person" })] }) }), /* @__PURE__ */ (0, q.jsx)("tbody", { children: Me.slice(I * 20, I * 20 + 20).map((e) => /* @__PURE__ */ (0, q.jsxs)("tr", { children: [/* @__PURE__ */ (0, q.jsx)("td", { children: e.token }), /* @__PURE__ */ (0, q.jsx)("td", { children: e.person ? e.person.name + " · " + (e.person.email || e.person.id) : e.candidates.length ? "Ambiguous — use exact UUID" : "Not in workspace — correct source" })] }, e.token)) })] })
+											children: /* @__PURE__ */ (0, q.jsxs)("table", { children: [/* @__PURE__ */ (0, q.jsx)("thead", { children: /* @__PURE__ */ (0, q.jsxs)("tr", { children: [/* @__PURE__ */ (0, q.jsx)("th", { children: "Source value" }), /* @__PURE__ */ (0, q.jsx)("th", { children: "Matched person" })] }) }), /* @__PURE__ */ (0, q.jsx)("tbody", { children: Ie.slice(I * 20, I * 20 + 20).map((e) => /* @__PURE__ */ (0, q.jsxs)("tr", { children: [/* @__PURE__ */ (0, q.jsx)("td", { children: e.token }), /* @__PURE__ */ (0, q.jsx)("td", { children: e.person ? e.person.name + " · " + (e.person.email || e.person.id) : e.candidates.length ? "Ambiguous — use exact UUID" : "Not in workspace — correct source" })] }, e.token)) })] })
 										}),
-										Me.length > 20 && /* @__PURE__ */ (0, q.jsxs)("div", {
+										Ie.length > 20 && /* @__PURE__ */ (0, q.jsxs)("div", {
 											className: "spreadsheet-grid-pages",
 											children: [
 												/* @__PURE__ */ (0, q.jsx)("button", {
@@ -39057,83 +39095,94 @@ function lE(e) {
 												/* @__PURE__ */ (0, q.jsxs)("span", { children: [
 													I * 20 + 1,
 													"–",
-													Math.min((I + 1) * 20, Me.length),
+													Math.min((I + 1) * 20, Ie.length),
 													" of ",
-													Me.length
+													Ie.length
 												] }),
 												/* @__PURE__ */ (0, q.jsx)("button", {
 													className: "secondary",
-													disabled: (I + 1) * 20 >= Me.length,
+													disabled: (I + 1) * 20 >= Ie.length,
 													onClick: () => L(I + 1),
 													children: "Next identities"
 												})
 											]
 										}),
-										Ne.length > 0 && /* @__PURE__ */ (0, q.jsxs)("label", { children: [
+										Le.length > 0 && /* @__PURE__ */ (0, q.jsxs)("label", { children: [
 											/* @__PURE__ */ (0, q.jsx)("input", {
 												type: "checkbox",
-												checked: P === Fe,
-												disabled: Pe.length > 0,
-												onChange: (e) => F(e.target.checked ? Fe : "")
+												checked: P === ze,
+												disabled: Re.length > 0,
+												onChange: (e) => F(e.target.checked ? ze : "")
 											}),
 											" Approve all ",
-											Ne.length,
+											Le.length,
 											" unique People mappings"
 										] })
 									] })
 								]
 							}),
 							y.includes("dropdown") && /* @__PURE__ */ (0, q.jsx)("p", { children: "Dropdown cells use their whole literal value as one option. Commas and semicolons are preserved, not split." }),
-							ke.formulaWarnings.length > 0 && /* @__PURE__ */ (0, q.jsxs)("label", { children: [
+							Ne.formulaWarnings.length > 0 && /* @__PURE__ */ (0, q.jsxs)("label", { children: [
 								/* @__PURE__ */ (0, q.jsx)("input", {
 									type: "checkbox",
-									checked: ie,
-									onChange: (e) => ae(e.target.checked)
+									checked: se,
+									onChange: (e) => ce(e.target.checked)
 								}),
 								" Import ",
-								ke.formulaWarnings.length,
+								Ne.formulaWarnings.length,
 								" uncached formula cells as blank"
 							] })
 						]
 					}),
-					V === 5 && le && /* @__PURE__ */ (0, q.jsxs)("section", {
+					V === 5 && fe && /* @__PURE__ */ (0, q.jsxs)("section", {
 						className: "aps-import-config",
 						children: [
 							/* @__PURE__ */ (0, q.jsx)("h2", { children: "Review before creating the Board" }),
-							/* @__PURE__ */ (0, q.jsxs)("p", { children: ["Board: ", /* @__PURE__ */ (0, q.jsx)("strong", { children: le.name })] }),
+							/* @__PURE__ */ (0, q.jsxs)("p", { children: ["Board: ", /* @__PURE__ */ (0, q.jsx)("strong", { children: fe.name })] }),
 							/* @__PURE__ */ (0, q.jsxs)("p", { children: [
-								le.preview.newItems,
+								fe.preview.newItems,
 								" items · ",
-								le.columns.length,
+								fe.columns.length + (fe.formulaReview?.formulas.length ?? 0),
 								" columns · ",
-								le.types.filter((e) => e === "skip").length,
+								fe.types.filter((e) => e === "skip").length,
 								" excluded columns"
 							] }),
 							/* @__PURE__ */ (0, q.jsxs)("p", { children: [
 								"Item names from ",
-								le.primaryLabel,
+								fe.primaryLabel,
 								". No Board is created until you confirm."
 							] }),
-							le.columns.map((e) => /* @__PURE__ */ (0, q.jsxs)("p", { children: [
+							fe.columns.map((e) => /* @__PURE__ */ (0, q.jsxs)("p", { children: [
 								e.name,
 								" — ",
 								e.data_type,
 								e.data_type === "status" ? " (" + e.config.labels.length + " labels)" : e.data_type === "date" ? e.config.include_time ? " (wall-clock minute)" : " (calendar date only)" : e.data_type === "dropdown" ? " (" + e.config.options.length + " options)" : e.data_type === "people" ? " (reviewed identity mapping)" : ""
 							] }, e.name)),
-							se && /* @__PURE__ */ (0, q.jsxs)("div", {
+							fe.formulaReview && /* @__PURE__ */ (0, q.jsxs)("section", {
+								"aria-label": "Reviewed Formula columns",
+								children: [fe.formulaReview.formulas.map((e) => /* @__PURE__ */ (0, q.jsxs)("p", { children: [
+									fe.formulaReview.columns.find((t) => t.position === e.position)?.name,
+									" — Formula: ",
+									e.expression
+								] }, e.position)), !e.formulaCreationEnabled && /* @__PURE__ */ (0, q.jsx)("p", {
+									role: "status",
+									children: "Formula setup is not yet certified. This review cannot create a Board."
+								})]
+							}),
+							G && /* @__PURE__ */ (0, q.jsxs)("div", {
 								role: "status",
 								children: [
 									/* @__PURE__ */ (0, q.jsx)("progress", {
-										max: se.rows,
-										value: se.completed
+										max: G.rows,
+										value: G.completed
 									}),
-									se.completed,
+									G.completed,
 									" / ",
-									se.rows,
+									G.rows,
 									" verified"
 								]
 							}),
-							oe && !H && /* @__PURE__ */ (0, q.jsx)("p", {
+							le && !H && /* @__PURE__ */ (0, q.jsx)("p", {
 								role: "status",
 								children: "Resume uses the same reviewed creation request. Existing verified rows are checked before remaining ones are imported."
 							})
@@ -39149,9 +39198,9 @@ function lE(e) {
 						className: "secondary",
 						disabled: H,
 						onClick: e.onClose,
-						children: oe ? "Close" : "Cancel"
+						children: le ? "Close" : "Cancel"
 					}),
-					V === 2 && ye && !oe && /* @__PURE__ */ (0, q.jsx)("button", {
+					V === 2 && Ce && !le && /* @__PURE__ */ (0, q.jsx)("button", {
 						className: "secondary",
 						disabled: H,
 						onClick: () => {
@@ -39159,7 +39208,7 @@ function lE(e) {
 						},
 						children: "Choose another file"
 					}),
-					V > 1 && !oe && !ye && /* @__PURE__ */ (0, q.jsxs)("button", {
+					V > 1 && !le && !Ce && /* @__PURE__ */ (0, q.jsxs)("button", {
 						className: "secondary",
 						disabled: H,
 						onClick: () => {
@@ -39167,17 +39216,17 @@ function lE(e) {
 						},
 						children: [/* @__PURE__ */ (0, q.jsx)(he, { size: 16 }), " Back"]
 					}),
-					V > 1 && V < 5 && !ye && /* @__PURE__ */ (0, q.jsxs)("button", {
+					V > 1 && V < 5 && !Ce && /* @__PURE__ */ (0, q.jsxs)("button", {
 						className: "primary",
-						disabled: H || !xe || V === 2 && !ke,
-						onClick: Be,
+						disabled: H || !Te || V === 2 && !Ne,
+						onClick: We,
 						children: ["Next ", /* @__PURE__ */ (0, q.jsx)(_e, { size: 16 })]
 					}),
 					V === 5 && /* @__PURE__ */ (0, q.jsx)("button", {
 						className: "primary",
-						disabled: H,
-						onClick: () => void Ve(),
-						children: H ? "Importing…" : oe ? "Resume import" : "Create Board"
+						disabled: H || fe?.formulaSetupPending === !0 && !e.formulaCreationEnabled,
+						onClick: () => void Ge(),
+						children: H ? "Importing…" : le ? "Resume import" : "Create Board"
 					})
 				]
 			})
