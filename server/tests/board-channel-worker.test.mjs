@@ -7,6 +7,9 @@ const id='00000000-0000-4000-8000-000000000001',lease='00000000-0000-4000-8000-0
 const row=(provider='slack',kind='test')=>({id,lease,provider,kind,webhook:provider==='slack'?slack:teams,boardName:'DO NOT SEND',content:'PRIVATE CONTENT'});
 test('current Slack and Teams callbacks only; no alternate hosts, query injection or redirect syntax',()=>{
  assert.equal(validWebhook('slack',slack),true);assert.equal(validWebhook('teams',teams),true);assert.equal(validWebhook('teams',teams.replace('/cu/20','')),true);
+ assert.equal(validWebhook('teams',teams.replace('default-test.environment','default-test.g6.environment').replace('powerplatform.com/','powerplatform.com:443/').replace('invoke?','invoke/?')),true);
+ assert.equal(validWebhook('teams',teams.replace('powerplatform.com/','powerplatform.com:8443/')),false);
+ assert.equal(validWebhook('teams',teams.replace('default-test.environment','default-test.a.b.environment')),false);
  for(const url of [slack+'\n',slack+'?a=1',slack+'#fragment',slack.replace('hooks.slack.com','hooks.slack.com.evil.invalid'),slack.replace('https:','http:'),slack.replace('hooks.slack.com','hooks.slack.com@evil.invalid'),slack.replace('hooks.slack.com','hooks.slack.com:443')])assert.equal(validWebhook('slack',url),false);
  for(const url of [teams+'&sig=abc',teams.replace('api-version=1','x=1'),teams.replace('environment.api.powerplatform.com','environment.api.powerplatform.com.evil.invalid'),teams.replace('manual/paths','%2e%2e/paths'),teams+'#a',teams.replace('powerplatform.com','logic.azure.com')])assert.equal(validWebhook('teams',url),false);
 });

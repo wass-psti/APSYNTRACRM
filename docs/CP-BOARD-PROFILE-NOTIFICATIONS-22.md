@@ -17,7 +17,7 @@ Signed RPCs return only provider status, revision, event preferences and last te
 
 ## Installation
 
-1. Apply `sql/cp-board-profile-notifications-22/apply.sql` after CP20 and CP21. It is a one-time migration for each project; the production migration is recorded by Supabase.
+1. Apply `sql/cp-board-profile-notifications-22/apply.sql` after CP20 and CP21, followed by `teams_callback_compat.sql` (generated regional shard, explicit HTTPS port 443, and trailing slash variants). It is a one-time migration for each project; the production migration is recorded by Supabase.
 2. Deploy `apsyntra-board-channels` Edge Function with `verify_jwt=false` because it authenticates its one-time scheduler challenge using a service-role-only RPC; it rejects all other requests. It uses the managed Supabase server secret and does not require a new global provider token.
 3. Apply `schedule.sql` for the production project after the Edge deployment. The job targets the production URL; for disposable development projects use their own project URL. Status becomes ready after a successful worker heartbeat.
 4. Merge the PR and deploy the frontend using the existing pipeline. The connection UI gracefully reports unavailable signed service when the backend is absent.

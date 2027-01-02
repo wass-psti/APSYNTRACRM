@@ -13,7 +13,7 @@ const labels=Object.freeze({
 export function validWebhook(provider,url){
  if(typeof url!=='string'||url.length<30||url.length>2048)return false;
  if(provider==='slack')return /^https:\/\/hooks\.slack\.com\/services\/[A-Z0-9]+\/[A-Z0-9]+\/[A-Za-z0-9_-]+$/.test(url)&&!/[\r\n]/.test(url);
- if(provider!=='teams'||!/^https:\/\/[a-z0-9-]+\.environment\.api\.powerplatform\.com\/powerautomate\/automations\/direct(?:\/cu\/[0-9]+)?\/workflows\/[a-f0-9]{32}\/triggers\/manual\/paths\/invoke\?[A-Za-z0-9_%=&./-]+$/.test(url)||/[\r\n]/.test(url))return false;
+ if(provider!=='teams'||!/^https:\/\/[a-z0-9-]+(?:\.[a-z0-9]{1,8})?\.environment\.api\.powerplatform\.com(?::443)?\/powerautomate\/automations\/direct(?:\/cu\/[0-9]+)?\/workflows\/[a-f0-9]{32}\/triggers\/manual\/paths\/invoke\/?\?[A-Za-z0-9_%=&./-]+$/.test(url)||/[\r\n]/.test(url))return false;
  const values=url.split('?')[1].split('&');
  return values.length===4&&new Set(values.map(v=>v.split('=')[0])).size===4&&values.every(v=>/^(api-version=1|sp=%2[Ff]triggers%2[Ff]manual%2[Ff]run|sv=1\.0|sig=[A-Za-z0-9_-]+)$/.test(v));
 }

@@ -8,6 +8,7 @@ CREATE FUNCTION vault.create_secret(p_secret text,p_name text DEFAULT NULL,p_des
  INSERT INTO vault.secrets(name,decrypted_secret) VALUES(p_name,p_secret) RETURNING id
 $$;
 \ir apply.sql
+\ir teams_callback_compat.sql
 DO $$
 DECLARE
  w uuid:='00000000-0000-4000-8000-000000000002'; a uuid:='00000000-0000-4000-8000-000000000003';
@@ -15,7 +16,7 @@ DECLARE
  board uuid:='00000000-0000-4000-8000-000000000001'; item uuid:='00000000-0000-4000-8000-000000000041';
  off jsonb:=private.apsyntra_board_channel_off_v1(); prefs jsonb:=off||'{"mention":true,"owned":true,"assigned":true,"reminder":true}'::jsonb;
  slack text:='https://hooks.slack.com/services/TTEST/BTEST/fictional_fixture_token';
- teams text:='https://default-test.environment.api.powerplatform.com/powerautomate/automations/direct/cu/20/workflows/0123456789abcdef0123456789abcdef/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=synthetic_fixture_token';
+ teams text:='https://default-test.f0.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/20/workflows/0123456789abcdef0123456789abcdef/triggers/manual/paths/invoke/?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=synthetic_fixture_token';
  r jsonb; result jsonb; challenge text; token text; qid uuid; lease uuid; rev bigint; sid uuid; oldgen uuid;
 BEGIN
  PERFORM set_config('fixture.workspace',w::text,false); PERFORM set_config('fixture.board',board::text,false);
