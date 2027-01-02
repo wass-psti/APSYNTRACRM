@@ -41,8 +41,9 @@ export interface MutationJournal {
   /** Atomic compare-generation when empty, or match the existing exact key/intent/digest.
    * Return acquired=true only for a new atomic reservation; otherwise the authoritative existing snapshot. Never replace a different pending key. */
   reserve(slot: string, expectedGeneration: string, metadata: MutationMetadata, reservationId:string): Promise<JournalReservation>;
-  /** Atomic compare-key and exact intent/digest clear; preserve any different current reservation. Return authoritative snapshot. */
-  clear(slot: string, metadata: MutationMetadata): Promise<JournalSnapshot>;
+  /** Atomic compare-key and exact intent/digest clear. When reservationId is supplied,
+   * also compare the exact owner; preserve any other reservation. Return authoritative snapshot. */
+  clear(slot: string, metadata: MutationMetadata, reservationId?: string): Promise<JournalSnapshot>;
 }
 export interface MutationAdapter<P, Receipt, R> {
   /** Cheap local signed-principal/workspace check; deliberately not tied to a token or view. */
