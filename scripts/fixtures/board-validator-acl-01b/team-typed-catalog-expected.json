@@ -1,0 +1,492 @@
+[
+  {
+    "identity": "private.wm_board_column_recovery_safe_v1",
+    "args": "p_old work_board_columns, p_new work_board_columns",
+    "owner": "postgres",
+    "prosecdef": true,
+    "provolatile": "s",
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ],
+    "anon": false,
+    "authenticated": false,
+    "service": false,
+    "normalized_definition_md5": "5551edc24717b23072bccafa03a0b06d"
+  },
+  {
+    "identity": "private.wm_board_connect_sides_v1",
+    "args": "p_board uuid",
+    "owner": "postgres",
+    "prosecdef": true,
+    "provolatile": "s",
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ],
+    "anon": false,
+    "authenticated": false,
+    "service": false,
+    "normalized_definition_md5": "fc94b892beda4585d0178c304d09aaa9"
+  },
+  {
+    "identity": "private.wm_board_doc_cell_v1",
+    "args": "",
+    "owner": "postgres",
+    "prosecdef": true,
+    "provolatile": "v",
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ],
+    "anon": false,
+    "authenticated": false,
+    "service": false,
+    "normalized_definition_md5": "1df2792ff0bb6f77e15eec07e87eb36f"
+  },
+  {
+    "identity": "private.wm_board_typed_cell_v1",
+    "args": "p_board uuid, p_item uuid, p_column uuid, p_type text, p_permission text",
+    "owner": "postgres",
+    "prosecdef": true,
+    "provolatile": "s",
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ],
+    "anon": false,
+    "authenticated": false,
+    "service": false,
+    "normalized_definition_md5": "3e346c2d5baaf2da5801ab7c006f0698"
+  },
+  {
+    "identity": "private.wm_column_access_target_v1",
+    "args": "p_board uuid, p_column uuid",
+    "owner": "postgres",
+    "prosecdef": true,
+    "provolatile": "s",
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ],
+    "anon": false,
+    "authenticated": false,
+    "service": false,
+    "normalized_definition_md5": "3bb7408e3fe038f462c12ba37d6e0fa1"
+  },
+  {
+    "identity": "private.wm_status_view_eligible_v1",
+    "args": "p_board uuid",
+    "owner": "postgres",
+    "prosecdef": true,
+    "provolatile": "s",
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ],
+    "anon": false,
+    "authenticated": false,
+    "service": false,
+    "normalized_definition_md5": "f302055ae15d8185a269d67a3a06d5e9"
+  },
+  {
+    "identity": "private.wm_status_view_schema_guard_v1",
+    "args": "",
+    "owner": "postgres",
+    "prosecdef": true,
+    "provolatile": "v",
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ],
+    "anon": false,
+    "authenticated": false,
+    "service": false,
+    "normalized_definition_md5": "62f55bfcc8c7cef7b14e0ed9b62d8ef0"
+  },
+  {
+    "identity": "public.wm_board_column_access_indicators_v2",
+    "args": "p_board_id uuid",
+    "owner": "postgres",
+    "prosecdef": true,
+    "provolatile": "s",
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ],
+      [
+        "postgres",
+        "authenticated",
+        "EXECUTE",
+        false
+      ]
+    ],
+    "anon": false,
+    "authenticated": true,
+    "service": false,
+    "normalized_definition_md5": "6a5b6c32fb0f379e84d4004250b05eb1"
+  },
+  {
+    "identity": "public.wm_board_column_duplicate_v1",
+    "args": "p_board_id uuid, p_column_id uuid, p_expected_updated_at timestamp with time zone, p_with_values boolean",
+    "owner": "postgres",
+    "prosecdef": true,
+    "provolatile": "v",
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ],
+      [
+        "postgres",
+        "authenticated",
+        "EXECUTE",
+        false
+      ]
+    ],
+    "anon": false,
+    "authenticated": true,
+    "service": false,
+    "normalized_definition_md5": "fd05c5f413d406225b0edcf9eb8912d1"
+  },
+  {
+    "identity": "public.wm_board_connect_boards_v1",
+    "args": "p_board_id uuid",
+    "owner": "postgres",
+    "prosecdef": true,
+    "provolatile": "s",
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ],
+      [
+        "postgres",
+        "authenticated",
+        "EXECUTE",
+        false
+      ]
+    ],
+    "anon": false,
+    "authenticated": true,
+    "service": false,
+    "normalized_definition_md5": "68bffd270b071bde3accabce7ee881b8"
+  },
+  {
+    "identity": "public.wm_board_connect_items_v1",
+    "args": "p_board_id uuid, p_column_id uuid, p_query text",
+    "owner": "postgres",
+    "prosecdef": true,
+    "provolatile": "s",
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ],
+      [
+        "postgres",
+        "authenticated",
+        "EXECUTE",
+        false
+      ]
+    ],
+    "anon": false,
+    "authenticated": true,
+    "service": false,
+    "normalized_definition_md5": "83463c83f1325ca9b83f5eb67a305cd3"
+  },
+  {
+    "identity": "public.wm_board_connect_read_v1",
+    "args": "p_board_id uuid",
+    "owner": "postgres",
+    "prosecdef": true,
+    "provolatile": "s",
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ],
+      [
+        "postgres",
+        "authenticated",
+        "EXECUTE",
+        false
+      ]
+    ],
+    "anon": false,
+    "authenticated": true,
+    "service": false,
+    "normalized_definition_md5": "fc00805d12d3d0cca3a9b853fffb2371"
+  },
+  {
+    "identity": "public.wm_board_connect_set_v1",
+    "args": "p_board_id uuid, p_item_id uuid, p_column_id uuid, p_item_ids uuid[]",
+    "owner": "postgres",
+    "prosecdef": true,
+    "provolatile": "v",
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ],
+      [
+        "postgres",
+        "authenticated",
+        "EXECUTE",
+        false
+      ]
+    ],
+    "anon": false,
+    "authenticated": true,
+    "service": false,
+    "normalized_definition_md5": "a1479586208fbc0860f5d06a373b42ad"
+  },
+  {
+    "identity": "public.wm_board_connect_setup_v1",
+    "args": "p_board_id uuid, p_column_id uuid, p_board_ids uuid[]",
+    "owner": "postgres",
+    "prosecdef": true,
+    "provolatile": "v",
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ],
+      [
+        "postgres",
+        "authenticated",
+        "EXECUTE",
+        false
+      ]
+    ],
+    "anon": false,
+    "authenticated": true,
+    "service": false,
+    "normalized_definition_md5": "1ebfbdcb08e522d3faebd3a27751a5de"
+  },
+  {
+    "identity": "public.wm_board_doc_read_v1",
+    "args": "p_board_id uuid, p_item_id uuid, p_column_id uuid",
+    "owner": "postgres",
+    "prosecdef": true,
+    "provolatile": "s",
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ],
+      [
+        "postgres",
+        "authenticated",
+        "EXECUTE",
+        false
+      ]
+    ],
+    "anon": false,
+    "authenticated": true,
+    "service": false,
+    "normalized_definition_md5": "96502f3294025951418c952c08fa4273"
+  },
+  {
+    "identity": "public.wm_board_doc_remove_v1",
+    "args": "p_board_id uuid, p_item_id uuid, p_column_id uuid, p_doc_id uuid",
+    "owner": "postgres",
+    "prosecdef": true,
+    "provolatile": "v",
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ],
+      [
+        "postgres",
+        "authenticated",
+        "EXECUTE",
+        false
+      ]
+    ],
+    "anon": false,
+    "authenticated": true,
+    "service": false,
+    "normalized_definition_md5": "e68553f7358a4b255c905f8a83edfdf2"
+  },
+  {
+    "identity": "public.wm_board_doc_save_v1",
+    "args": "p_board_id uuid, p_item_id uuid, p_column_id uuid, p_doc_id uuid, p_revision integer, p_title text, p_content jsonb, p_images jsonb",
+    "owner": "postgres",
+    "prosecdef": true,
+    "provolatile": "v",
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "acl": [
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ],
+      [
+        "postgres",
+        "authenticated",
+        "EXECUTE",
+        false
+      ]
+    ],
+    "anon": false,
+    "authenticated": true,
+    "service": false,
+    "normalized_definition_md5": "a6cbe881aabac7b2a019b76d0298b5bd"
+  },
+  {
+    "identity": "public.work_board_normalize_column_shape",
+    "args": "p_type text, p_config jsonb",
+    "owner": "postgres",
+    "prosecdef": false,
+    "provolatile": "i",
+    "proconfig": [
+      "search_path=public"
+    ],
+    "acl": [
+      [
+        "postgres",
+        "PUBLIC",
+        "EXECUTE",
+        false
+      ],
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ],
+    "anon": true,
+    "authenticated": true,
+    "service": true,
+    "normalized_definition_md5": "40a8a75248c673de86cd8fb345159596"
+  },
+  {
+    "identity": "public.work_board_validate_column_type",
+    "args": "p_board_id uuid, p_column_id uuid, p_value jsonb",
+    "owner": "postgres",
+    "prosecdef": true,
+    "provolatile": "s",
+    "proconfig": [
+      "search_path=public"
+    ],
+    "acl": [
+      [
+        "postgres",
+        "PUBLIC",
+        "EXECUTE",
+        false
+      ],
+      [
+        "postgres",
+        "postgres",
+        "EXECUTE",
+        false
+      ]
+    ],
+    "anon": true,
+    "authenticated": true,
+    "service": true,
+    "normalized_definition_md5": "2549a671a6e2780f633064ad058b4b75"
+  }
+]

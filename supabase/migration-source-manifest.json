@@ -4515,6 +4515,20 @@
       "file": "20270101135046_cp_board_match_position_01.sql",
       "bytes": 3256,
       "sha256": "6ef590b8fe2a13511cdc61521912bd2d99cc68175b9cc3eeceb00bd35e5a5e3b"
+    },
+    {
+      "version": "20270102011712",
+      "name": "cp_crm_repo_audit_board_validator_acl_01b",
+      "file": "20270102011712_cp_crm_repo_audit_board_validator_acl_01b.sql",
+      "bytes": 2459,
+      "sha256": "b48b394de846f2c62e9ada6a724457a7d71ef43f999b01577dfb1100816ede65"
+    },
+    {
+      "version": "20270102012029",
+      "name": "cp_board_import_identified_row_receipt_core_01d3",
+      "file": "20270102012029_cp_board_import_identified_row_receipt_core_01d3.sql",
+      "bytes": 56660,
+      "sha256": "b946b5f955789db3fe47f989d1473fd442816406eb3689a0fab0f9ae0004a226"
     }
   ],
   "applied_only": [
