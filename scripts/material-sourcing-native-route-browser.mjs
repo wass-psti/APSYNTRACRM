@@ -120,47 +120,64 @@ try{
     // Sample one mounted register across consecutive animation frames. The fallback
     // renderer may replace it as authorized scope/pricing reads finish. Keep the
     // original assertions on a stable snapshot rather than stale locator handles.
+    const sampleGeometry=async({width,theme})=>{
+     function sample(){
+      if(innerWidth!==width||document.documentElement.dataset.apsMondayTheme!==theme)return null;
+      const startup=document.getElementById('apsyntra-init');
+      if(startup&&startup.getAttribute('aria-hidden')!=='true')return null;
+      const tables=document.querySelectorAll('.ms-native-table');
+      if(tables.length!==1)return null;
+      const el=tables[0],scroll=el.parentElement,region=el.closest('.ms-native-sourcing');
+      if(!el.isConnected||!scroll?.matches('.ms-native-table-scroll')||!region)return null;
+      const rect=node=>{const r=node.getBoundingClientRect();return [r.left,r.top,r.width,r.height];};
+      const visible=node=>node?.isConnected&&node.getClientRects().length&&getComputedStyle(node).visibility!=='hidden'&&node.getBoundingClientRect().width>0&&node.getBoundingClientRect().height>0;
+      const rows=[...el.querySelectorAll('tbody tr[data-ms-item]')];
+      const headings=[...el.querySelectorAll('thead th')];
+      const shown=headings.filter(th=>th.getClientRects().length);
+      if(!visible(el)||!visible(scroll)||!rows.length||!rows.every(visible)||!shown.length||!shown.every(visible))return null;
+      const bounds=scroll.getBoundingClientRect();
+      const contained=shown.filter(th=>{
+       const r=th.getBoundingClientRect();return r.left>=bounds.left-1&&r.right<=bounds.right+1;
+      }).map(th=>th.dataset.msCol);
+      const actionElements=[...rows[0].querySelectorAll(':is(.mrh-part-link,.ms-native-read)')];
+      const actions=actionElements.map(action=>({
+       height:visible(action)?action.getBoundingClientRect().height:null,
+       scrollWidth:action.scrollWidth,width:action.clientWidth
+      }));
+      const edges=[...region.querySelectorAll('.ms-native-table-caption,.ms-native-archived > summary')];
+      const nodes=[el,scroll,...rows,...headings,...actionElements,...edges];
+      const geometry={visible:shown.length,total:headings.length,contained,scrollWidth:scroll.scrollWidth,width:scroll.clientWidth,
+       doc:document.documentElement.scrollWidth,viewport:innerWidth,rows:rows.length,actions};
+      return {nodes,geometry,signature:JSON.stringify([geometry,nodes.map(rect)])};
+     }
+     await new Promise(requestAnimationFrame);
+     const first=sample();
+     if(!first)return null;
+     await new Promise(requestAnimationFrame);
+     const second=sample();
+     if(!second||first.signature!==second.signature||first.nodes.length!==second.nodes.length||
+      first.nodes.some((node,i)=>node!==second.nodes[i]||!node.isConnected))return null;
+     return second.geometry;
+    };
     const readGeometry=async(width,theme)=> {
-     const result=await page.waitForFunction(async({width,theme})=>{
-      function sample(){
-       if(innerWidth!==width||document.documentElement.dataset.apsMondayTheme!==theme)return null;
-       const startup=document.getElementById('apsyntra-init');
-       if(startup&&startup.getAttribute('aria-hidden')!=='true')return null;
-       const tables=document.querySelectorAll('.ms-native-table');
-       if(tables.length!==1)return null;
-       const el=tables[0],scroll=el.parentElement,region=el.closest('.ms-native-sourcing');
-       if(!el.isConnected||!scroll?.matches('.ms-native-table-scroll')||!region)return null;
-       const rect=node=>{const r=node.getBoundingClientRect();return [r.left,r.top,r.width,r.height];};
-       const visible=node=>node?.isConnected&&node.getClientRects().length&&getComputedStyle(node).visibility!=='hidden'&&node.getBoundingClientRect().width>0&&node.getBoundingClientRect().height>0;
-       const rows=[...el.querySelectorAll('tbody tr[data-ms-item]')];
-       const headings=[...el.querySelectorAll('thead th')];
-       const shown=headings.filter(th=>th.getClientRects().length);
-       if(!visible(el)||!visible(scroll)||!rows.length||!rows.every(visible)||!shown.length||!shown.every(visible))return null;
-       const bounds=scroll.getBoundingClientRect();
-       const contained=shown.filter(th=>{
-        const r=th.getBoundingClientRect();return r.left>=bounds.left-1&&r.right<=bounds.right+1;
-       }).map(th=>th.dataset.msCol);
-       const actionElements=[...rows[0].querySelectorAll(':is(.mrh-part-link,.ms-native-read)')];
-       const actions=actionElements.map(action=>({
-        height:visible(action)?action.getBoundingClientRect().height:null,
-        scrollWidth:action.scrollWidth,width:action.clientWidth
-       }));
-       const edges=[...region.querySelectorAll('.ms-native-table-caption,.ms-native-archived > summary')];
-       const nodes=[el,scroll,...rows,...headings,...actionElements,...edges];
-       const geometry={visible:shown.length,total:headings.length,contained,scrollWidth:scroll.scrollWidth,width:scroll.clientWidth,
-        doc:document.documentElement.scrollWidth,viewport:innerWidth,rows:rows.length,actions};
-       return {nodes,geometry,signature:JSON.stringify([geometry,nodes.map(rect)])};
-      }
-      await new Promise(requestAnimationFrame);
-      const first=sample();
-      if(!first)return false;
-      await new Promise(requestAnimationFrame);
-      const second=sample();
-      if(!second||first.signature!==second.signature||first.nodes.length!==second.nodes.length||
-       first.nodes.some((node,i)=>node!==second.nodes[i]||!node.isConnected))return false;
-      return second.geometry;
-     },{width,theme},{timeout:12000,polling:'raf'});
-     try{return await result.jsonValue();}finally{await result.dispose();}
+     const deadline=performance.now()+12000;
+     // Await the actual evaluation result on the host. waitForFunction treats a
+     // pending async predicate as truthy; its JSON value can be false.
+     while(performance.now()<deadline){
+      let timer;
+      const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Material register geometry did not settle within 12000ms.')),Math.max(0,deadline-performance.now()));});
+      let geometry;
+      try{
+       geometry=await Promise.race([page.evaluate(sampleGeometry,{width,theme}),timeout]);
+      }finally{clearTimeout(timer);}
+      if(geometry===null)continue;
+      assert.ok(geometry&&typeof geometry==='object'&&Number.isInteger(geometry.rows)&&Number.isInteger(geometry.visible)&&Number.isInteger(geometry.total)&&
+       [geometry.scrollWidth,geometry.width,geometry.doc,geometry.viewport].every(Number.isFinite)&&Array.isArray(geometry.contained)&&Array.isArray(geometry.actions)&&
+       geometry.actions.every(action=>(action.height===null||Number.isFinite(action.height))&&Number.isFinite(action.scrollWidth)&&Number.isFinite(action.width)),
+       'Invalid Material register geometry snapshot.');
+      return geometry;
+     }
+     throw Error('Material register geometry did not settle within 12000ms.');
     };
     for(const theme of ['light','dark'])for(const width of [320,390,768,834,1440]){
      await page.setViewportSize({width,height:840});
